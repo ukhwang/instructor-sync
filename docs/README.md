@@ -38,6 +38,7 @@
 | `EXERCISE_HOMEWORK_GO_TO_MARKET_PLAN.md` | 참고/일부 오래됨 | 2026-09-05 당시 구현 감사와 GTM 가설. 날짜·가격·파일럿 수치는 현재 확정값이 아님 |
 | `REVIEW_FRONTEND_FIELD_2026-09-10.md` | 참고/검증 자료 | 프론트·현장 리스크와 제안의 근거를 찾을 때만 읽음 |
 | `REVIEW_MARKET_FINANCE_2026-09-10.md` | 참고/검증 자료 | 시장·가격·단위경제 가설을 검토할 때만 읽음 |
+| [CARE_PROGRAM_EXPANSION_DESIGN.md](CARE_PROGRAM_EXPANSION_DESIGN.md) | 제안/2026-11-26 | 집중 케어 프로그램·스트릭·발급권 확장 설계. 기준 문서 개정(결제·알림 제외 해제, 랭킹 토큰 예외) 승인 전에는 구현 기준이 아님 |
 
 ## 보관 문서
 
