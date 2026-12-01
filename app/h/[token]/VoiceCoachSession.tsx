@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { normalizeCoachItem } from "@/lib/coach";
 import { resolveCoachingCues, isCoachingBeat, DEFAULT_COACHING_CUES } from "@/lib/voice-coach/coaching-cues";
 import {
@@ -121,6 +121,21 @@ export async function unlockAudioFromGesture(): Promise<AudioContext | null> {
 /** 음성 코치가 끝났을 때 회원 기록에 넘기는 요약. */
 export type { VoiceCoachSummary };
 
+/** 진행 위치 (이어하기·'좀 있다 할게요' 저장용) */
+export interface VoiceCoachProgress {
+  itemIndex: number;
+  setIndex: number;
+  completedItemIds: string[];
+  completedSets: number;
+}
+
+/** 위에 띄운 시트가 코치를 다시 움직일 때 쓰는 손잡이 */
+export interface VoiceCoachControls {
+  resume: () => void;
+  skipToNextItem: () => void;
+  finish: () => void;
+}
+
 interface VoiceCoachSessionProps {
   items: HomeworkItem[];
   audioCtx: AudioContext | null;
@@ -128,6 +143,20 @@ interface VoiceCoachSessionProps {
   onFinished: (summary?: VoiceCoachSummary) => void;
   /** 세트 1회 완료를 회원 기록으로 남길 때 (선택) */
   onSetComplete?: (item: HomeworkItem, setNumber: number, totalSets: number) => void;
+  /** 이어하기 시작 위치 (선택, 기본 처음부터) */
+  startAt?: VoiceCoachProgress | null;
+  /** 진행 위치가 바뀔 때마다 알려준다 (선택, 기기에 저장용) */
+  onProgress?: (progress: VoiceCoachProgress) => void;
+  /** '아파요 · 질문' — 코치를 멈춘 뒤 부른다 (선택) */
+  onReportIssue?: (progress: VoiceCoachProgress) => void;
+  /** '좀 있다 할게요' — 코치를 멈춘 뒤 부른다 (선택) */
+  onLater?: (progress: VoiceCoachProgress) => void;
+  /** 동작 영상·GIF 영역 (선택) */
+  renderMedia?: (item: HomeworkItem) => ReactNode;
+  /** 쉬는 시간에 보여줄 버디 (선택) */
+  mascot?: ReactNode;
+  /** 화면 위에 띄울 시트 (선택) */
+  overlay?: (controls: VoiceCoachControls) => ReactNode;
 }
 
 export function VoiceCoachSession({
@@ -136,6 +165,13 @@ export function VoiceCoachSession({
   onClose,
   onFinished,
   onSetComplete,
+  startAt = null,
+  onProgress,
+  onReportIssue,
+  onLater,
+  renderMedia,
+  mascot,
+  overlay,
 }: VoiceCoachSessionProps) {
   const coachItems = useMemo(
     () =>
@@ -179,8 +215,8 @@ export function VoiceCoachSession({
   const cueTimerRef = useRef<number | null>(null);
   const cueVoiceTimerRef = useRef<number | null>(null);
   // 회원 기록용 진행 상황
-  const completedSetsRef = useRef(0);
-  const completedItemsRef = useRef<string[]>([]);
+  const completedSetsRef = useRef(startAt?.completedSets ?? 0);
+  const completedItemsRef = useRef<string[]>([...(startAt?.completedItemIds ?? [])]);
 
   const item = coachItems[itemIndex];
   const totalSets = item?.target_sets ?? 3;
@@ -497,9 +533,21 @@ export function VoiceCoachSession({
 
   useEffect(() => {
     if (!coachItems.length) return;
-    stageWork(0, 0, coachItems[0].per_side ? "left" : "none");
+    const startIndex = Math.min(Math.max(0, startAt?.itemIndex ?? 0), coachItems.length - 1);
+    const startSet = Math.max(0, startAt?.setIndex ?? 0);
+    stageWork(startIndex, startSet, coachItems[startIndex].per_side ? "left" : "none");
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // 진행 위치를 바깥(기기 저장)에 알린다. 세트·동작이 바뀔 때만.
+  useEffect(() => {
+    onProgress?.({
+      itemIndex,
+      setIndex,
+      completedItemIds: [...completedItemsRef.current],
+      completedSets: completedSetsRef.current,
+    });
+  }, [itemIndex, setIndex, phase, onProgress]);
 
   useEffect(() => {
     clearTimer();
@@ -568,133 +616,316 @@ export function VoiceCoachSession({
     if (next) stageWork(itemIndex + 1, 0, next.per_side ? "left" : "none");
   };
 
+  const snapshot = (): VoiceCoachProgress => ({
+    itemIndex: itemIndexRef.current,
+    setIndex: setIndexRef.current,
+    completedItemIds: [...completedItemsRef.current],
+    completedSets: completedSetsRef.current,
+  });
+
+  /** 쉬는 시간 +30초 (타이머만 늘린다) */
+  const extendRest = () => {
+    if (phaseRef.current !== "rest") return;
+    displayRef.current += 30;
+    setDisplay(displayRef.current);
+  };
+
+  const controls: VoiceCoachControls = {
+    resume: () => {
+      if (pausedRef.current) void resumeSession();
+    },
+    skipToNextItem: () => {
+      const nextIdx = itemIndexRef.current + 1;
+      const next = coachItems[nextIdx];
+      if (!next) {
+        finishAll();
+        return;
+      }
+      stageWork(nextIdx, 0, next.per_side ? "left" : "none");
+      if (pausedRef.current) void resumeSession();
+    },
+    finish: finishAll,
+  };
+
+  const nextItem = coachItems[itemIndex + 1];
+  const restNextLabel =
+    setIndex + 1 < totalSets
+      ? `다음 · ${item.name} ${setIndex + 2}세트 ${item.effort_kind === "hold" ? `${item.hold_seconds ?? 30}초` : `${item.reps ?? 10}회`}`
+      : nextItem
+        ? `다음 · ${nextItem.name}`
+        : "다음 · 마무리";
+  const phaseWord =
+    phase === "work" ? (item.effort_kind === "hold" ? "버티기" : null) : null;
+  const repMs = Math.max(500, (item.seconds_per_rep || 3) * 1000);
+  const pausedNow = paused || needsResume;
+  const itemProgress = coachItems.map((entry, index) =>
+    index < itemIndex ? 1 : index > itemIndex ? 0 : Math.min(1, setIndex / Math.max(1, entry.target_sets || 3))
+  );
+
   return (
-    <div className="fixed inset-0 z-50 bg-white text-[#111111] flex flex-col">
-      <header className="px-5 pb-3 pt-[max(env(safe-area-inset-top),12px)] border-b border-[#E8EAED] flex items-center justify-between">
-        <div className="flex items-center gap-2">
-          <span className="text-sm font-bold">음성 코치</span>
-          <span
-            className="rounded-full bg-[#F5F6F8] px-2.5 py-1 text-[11px] font-semibold text-[#4B5563]"
-            role="status"
-          >
-            {countAudio === "ready"
-              ? "카운트 준비됨"
-              : countAudio === "loading"
-                ? "카운트 준비 중…"
-                : countAudio === "unavailable"
-                  ? "기본 음성 사용"
-                  : "카운트 확인 중"}
-          </span>
+    <div className="fixed inset-0 z-50 flex flex-col bg-white text-[#111111]">
+      <header className="px-5 pt-[max(env(safe-area-inset-top),14px)]">
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <h1 className="truncate text-[24px] font-bold tracking-tight">
+              {phase === "rest" ? "쉬는 시간" : item.name}
+            </h1>
+            <div className="mt-0.5 text-[15px] font-medium tabular-nums text-[#4B5563]">
+              동작 {itemIndex + 1} / {coachItems.length} · 세트 {setIndex + 1} / {totalSets}
+              {sideLabel ? ` · ${sideLabel}` : ""}
+            </div>
+          </div>
+          <div className="flex shrink-0 items-center gap-1.5">
+            <span
+              className="rounded-full bg-[#F5F6F8] px-3 py-1.5 text-xs font-semibold text-[#374151]"
+              role="status"
+            >
+              {countAudio === "ready"
+                ? "카운트 준비됨"
+                : countAudio === "loading"
+                  ? "카운트 준비 중…"
+                  : countAudio === "unavailable"
+                    ? "기본 음성 사용"
+                    : "카운트 확인 중"}
+            </span>
+            <button
+              type="button"
+              onClick={() => {
+                pauseSession();
+                onClose();
+              }}
+              className="min-h-11 rounded-full px-3 text-sm font-semibold text-[#4B5563] transition-transform active:scale-[0.98]"
+            >
+              닫기
+            </button>
+          </div>
         </div>
-        <button
-          type="button"
-          onClick={() => {
-            pauseSession();
-            onClose();
-          }}
-          className="min-h-11 rounded-full bg-[#F5F6F8] px-4 text-sm font-semibold text-[#111111] active:scale-[0.98] transition-transform"
-        >
-          닫기
-        </button>
+        <div className="mt-3 flex gap-1.5" aria-hidden>
+          {itemProgress.map((value, index) => (
+            <span key={index} className="h-1 flex-1 overflow-hidden rounded-full bg-[#E8EAED]">
+              <span
+                className="block h-full origin-left rounded-full bg-[#111111] transition-transform duration-300 ease-out"
+                style={{ transform: `scaleX(${value})` }}
+              />
+            </span>
+          ))}
+        </div>
       </header>
 
-      <main className="relative flex-1 flex flex-col items-center justify-center px-6 text-center gap-4">
-        <div className="text-sm font-semibold tabular-nums text-[#6B7280]">
-          동작 {itemIndex + 1} / {coachItems.length} · 세트 {setIndex + 1} / {totalSets}
-          {sideLabel ? ` · ${sideLabel}` : ""}
-        </div>
-        <h1 className="text-[28px] sm:text-3xl font-bold tracking-tight">{item.name}</h1>
-        {item.cue ? (
-          <p className="text-base font-medium text-[#4B5563] max-w-md">{item.cue}</p>
+      <main className="relative flex flex-1 flex-col overflow-y-auto px-5 pb-3 pt-4">
+        {phase !== "rest" && renderMedia ? (
+          <div className="relative">
+            {renderMedia(item)}
+            {coachCue ? (
+              <span
+                role="status"
+                data-testid="coach-cue-badge"
+                className="absolute inset-x-3 bottom-3 rounded-2xl bg-[#111111]/80 px-4 py-2.5 text-[17px] font-bold leading-snug text-white transition-opacity duration-200"
+              >
+                <span className="block text-[11px] font-medium text-white/80">원장님</span>
+                “{coachCue}”
+              </span>
+            ) : null}
+          </div>
         ) : null}
 
-        <div className="mt-4">
-          <div className="text-sm font-semibold text-[#6B7280] mb-2">
-            {phase === "prepare" ? "오른쪽 준비 · 초" : phase === "rest" ? "휴식" : workUnit}
-          </div>
-          <div className="text-7xl sm:text-8xl font-bold tabular-nums leading-none tracking-tight">
-            {phase === "ready" ? "준비" : phase !== "work" ? display : workLabel}
-          </div>
-          {phase === "rest" ? (
-            <div className="mt-3 text-base font-semibold text-[#6B7280]">다음 세트 전 휴식</div>
-          ) : null}
-          {phase === "prepare" ? (
-            <div className="mt-3 text-base font-semibold text-[#6B7280]">반대쪽(오른쪽) 준비하세요</div>
-          ) : null}
-        </div>
-
-        {/* 코칭 멘트 배지: 카운트 사이에 원장님 코칭 포인트를 크게 보여준다 */}
-        <div className="pointer-events-none absolute inset-x-0 top-3 flex justify-center px-6">
-          {coachCue ? (
-            <span
-              role="status"
-              data-testid="coach-cue-badge"
-              className="max-w-full truncate rounded-2xl bg-[#111111]/85 px-5 py-2.5 text-base font-bold text-white transition-opacity duration-200"
-            >
-              {coachCue}
-            </span>
-          ) : null}
-        </div>
-
-        {phase === "ready" ? (
-          <button
-            type="button"
-            onClick={() => startWork(itemIndex, setIndex, side)}
-            className="w-full max-w-md min-h-16 rounded-2xl bg-[#2563EB] px-5 py-4 text-lg font-bold text-white active:scale-[0.98] transition-transform"
+        {phase !== "rest" && !renderMedia && coachCue ? (
+          <span
+            role="status"
+            data-testid="coach-cue-badge"
+            className="rounded-2xl bg-[#F5F6F8] px-4 py-3 text-[17px] font-bold leading-snug transition-opacity duration-200"
           >
-            {itemIndex > 0 && setIndex === 0 ? "다음 동작 시작" : `${setIndex + 1}세트 시작`}
-          </button>
+            “{coachCue}”
+          </span>
+        ) : null}
+
+        {phase !== "rest" && !renderMedia && item.cue ? (
+          <p className="mt-3 text-base font-medium leading-relaxed text-[#374151]">{item.cue}</p>
+        ) : null}
+
+        <div className={phase === "rest" ? "mt-2 text-center" : "mt-6 flex items-end justify-between gap-3"}>
+          <div className={phase === "rest" ? "" : "min-w-0"}>
+            <div className="mb-1 text-sm font-semibold text-[#4B5563]">
+              {phase === "prepare" ? "오른쪽 준비 · 초" : phase === "rest" ? "쉬는 시간" : phase === "ready" ? "준비되면 시작해요" : item.effort_kind === "hold" ? `남은 시간 · ${workUnit}` : "지금 횟수"}
+            </div>
+            <div className="flex items-baseline justify-center gap-1">
+              <div className="text-7xl font-bold leading-none tracking-tight tabular-nums sm:text-8xl">
+                {phase === "ready" ? (
+                  "준비"
+                ) : phase !== "work" ? (
+                  display
+                ) : item.effort_kind === "hold" ? (
+                  workLabel
+                ) : (
+                  <>
+                    {display}
+                    <span className="text-4xl font-semibold text-[#4B5563]"> / {item.reps ?? 10}</span>
+                  </>
+                )}
+              </div>
+              {phase === "rest" || phase === "prepare" ? (
+                <span className="text-2xl font-bold text-[#4B5563]">초</span>
+              ) : phase === "work" && item.effort_kind !== "hold" ? (
+                <span className="text-xl font-semibold text-[#4B5563]">회</span>
+              ) : null}
+            </div>
+            {phase === "rest" ? (
+              <div className="mt-3 text-base font-semibold text-[#374151]">{restNextLabel}</div>
+            ) : null}
+            {phase === "prepare" ? (
+              <div className="mt-3 text-base font-semibold text-[#374151]">반대쪽(오른쪽) 준비하세요</div>
+            ) : null}
+          </div>
+
+          {phase === "work" ? (
+            <div className="relative h-12 min-w-[96px] text-right text-[34px] font-bold leading-none" aria-hidden>
+              {phaseWord ? (
+                <span>{phaseWord}</span>
+              ) : (
+                <>
+                  <span
+                    key={`up-${display}`}
+                    className="ds-rep-up absolute right-0 top-0"
+                    style={{ animationDuration: `${repMs}ms` }}
+                  >
+                    올리고
+                  </span>
+                  <span
+                    key={`down-${display}`}
+                    className="ds-rep-down absolute right-0 top-0"
+                    style={{ animationDuration: `${repMs}ms` }}
+                  >
+                    내리고
+                  </span>
+                </>
+              )}
+            </div>
+          ) : null}
+        </div>
+
+        {phase === "rest" ? (
+          <div className="mt-6 flex flex-col items-center gap-3">
+            {mascot}
+            {item.cue || coachCue ? (
+              <div className="w-full rounded-[20px] bg-[#F5F6F8] px-5 py-4 text-center">
+                <p className="text-xs font-semibold text-[#4B5563]">원장님</p>
+                <p className="mt-1 text-[19px] font-bold leading-snug">“{coachCue ?? item.cue}”</p>
+                <p className="mt-1.5 text-sm text-[#4B5563]">숨 고르세요. 준비되면 바로 시작해도 돼요.</p>
+              </div>
+            ) : null}
+          </div>
         ) : null}
 
         {needsResume ? (
-          <p className="text-sm font-semibold text-[#4B5563] mt-2 rounded-xl bg-[#F5F6F8] px-3 py-2">
+          <p className="mt-4 rounded-xl bg-[#F5F6F8] px-3 py-2 text-sm font-semibold text-[#374151]">
             화면이 꺼졌거나 앱이 백그라운드로 갔습니다. 이어서를 누르세요.
           </p>
         ) : null}
         {audioUnavailable ? (
-          <p role="status" className="text-sm font-semibold text-[#4B5563] mt-2 rounded-xl bg-[#F5F6F8] px-3 py-2">
+          <p role="status" className="mt-4 rounded-xl bg-[#F5F6F8] px-3 py-2 text-sm font-semibold text-[#374151]">
             소리를 재개하지 못했습니다. 화면 타이머를 보며 계속 진행하세요.
           </p>
         ) : null}
       </main>
 
-      <footer className="px-5 pt-3 pb-[max(env(safe-area-inset-bottom),16px)] grid grid-cols-2 sm:grid-cols-4 gap-2">
-        <button
-          type="button"
-          onClick={goPrev}
-          className="min-h-14 rounded-2xl bg-[#F5F6F8] text-[15px] font-semibold text-[#111111] active:scale-[0.98] transition-transform"
-        >
-          이전 동작
-        </button>
-        <button
-          type="button"
-          onClick={() => {
-            if (pausedRef.current) {
-              void resumeSession();
-              return;
+      <footer className="space-y-2 px-5 pb-[max(env(safe-area-inset-bottom),16px)] pt-2">
+        {phase === "ready" ? (
+          <button
+            type="button"
+            onClick={() => startWork(itemIndex, setIndex, side)}
+            className="min-h-16 w-full rounded-2xl bg-[#2563EB] px-5 text-lg font-bold text-white transition-transform active:scale-[0.98]"
+          >
+            {itemIndex > 0 && setIndex === 0 ? "다음 동작 시작" : `${setIndex + 1}세트 시작`}
+          </button>
+        ) : phase === "rest" ? (
+          <button
+            type="button"
+            onClick={extendRest}
+            disabled={pausedNow}
+            className="min-h-14 w-full rounded-2xl bg-[#F5F6F8] px-5 text-[17px] font-bold text-[#111111] transition-transform active:scale-[0.98] disabled:opacity-40"
+          >
+            조금 더 쉴게요 +30초
+          </button>
+        ) : null}
+
+        <div className="grid grid-cols-2 gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              if (pausedRef.current) {
+                void resumeSession();
+                return;
+              }
+              pauseSession();
+            }}
+            disabled={resuming}
+            className={
+              pausedNow
+                ? "min-h-14 rounded-2xl bg-[#2563EB] text-[16px] font-bold text-white transition-transform active:scale-[0.98] disabled:opacity-60"
+                : "min-h-14 rounded-2xl bg-[#F5F6F8] text-[16px] font-bold text-[#111111] transition-transform active:scale-[0.98] disabled:opacity-40"
             }
-            pauseSession();
-          }}
-          disabled={resuming}
-          className="min-h-14 rounded-2xl border border-[#111111] bg-white text-[15px] font-bold text-[#111111] active:scale-[0.98] transition-transform disabled:opacity-40"
-        >
-          {resuming ? "재개 중…" : needsResume || paused ? "이어서" : "일시정지"}
-        </button>
-        <button
-          type="button"
-          onClick={goNext}
-          className="min-h-14 rounded-2xl bg-[#F5F6F8] text-[15px] font-semibold text-[#111111] active:scale-[0.98] transition-transform"
-        >
-          다음 동작
-        </button>
-        <button
-          type="button"
-          onClick={finishAll}
-          className="min-h-14 rounded-2xl bg-[#111111] text-[15px] font-bold text-white active:scale-[0.98] transition-transform"
-        >
-          끝내고 기록
-        </button>
+          >
+            {resuming ? "재개 중…" : needsResume || paused ? "이어서" : "일시정지"}
+          </button>
+          <button
+            type="button"
+            onClick={goNext}
+            className="min-h-14 rounded-2xl bg-[#F5F6F8] text-[16px] font-bold text-[#111111] transition-transform active:scale-[0.98]"
+          >
+            {phase === "rest" ? "바로 할게요" : "다음 동작"}
+          </button>
+        </div>
+
+        {onReportIssue || onLater ? (
+          <div className="grid grid-cols-2 gap-2">
+            {onReportIssue ? (
+              <button
+                type="button"
+                onClick={() => {
+                  pauseSession();
+                  onReportIssue(snapshot());
+                }}
+                className="min-h-12 rounded-2xl border border-[#C9CDD2] bg-white text-[15px] font-semibold text-[#111111] transition-transform active:scale-[0.98]"
+              >
+                아파요 · 질문
+              </button>
+            ) : (
+              <span />
+            )}
+            {onLater ? (
+              <button
+                type="button"
+                onClick={() => {
+                  pauseSession();
+                  onLater(snapshot());
+                }}
+                className="min-h-12 rounded-2xl text-[15px] font-semibold text-[#374151] transition-transform active:scale-[0.98]"
+              >
+                좀 있다 할게요
+              </button>
+            ) : null}
+          </div>
+        ) : null}
+
+        <div className="flex items-center justify-between">
+          <button
+            type="button"
+            onClick={goPrev}
+            className="min-h-11 px-1 text-sm font-semibold text-[#4B5563] transition-transform active:scale-[0.98]"
+          >
+            이전 동작
+          </button>
+          <button
+            type="button"
+            onClick={finishAll}
+            className="min-h-11 px-1 text-sm font-semibold text-[#111111] underline underline-offset-4 transition-transform active:scale-[0.98]"
+          >
+            끝내고 기록
+          </button>
+        </div>
       </footer>
+
+      {overlay ? overlay(controls) : null}
     </div>
   );
 }

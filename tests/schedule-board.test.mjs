@@ -109,3 +109,30 @@ test('주간 보드: 수업 시작 전 마지막 숙제 기준으로 뱃지를 �
   assert.equal(second.packageRemaining, 3);
   assert.equal(schemas.weekBoardSchema.safeParse(result).success, true);
 });
+
+test('운동 중 바로 보낸 통증은 최종 제출 전에도 수업 뱃지를 통증 주의로 바꾼다', () => {
+  const base = {
+    weekStart: '2026-11-30', now: new Date('2026-12-01T09:00:00+09:00'),
+    lessons: [{ id: 'l1', member_id: 'm1', starts_at: '2026-12-01T19:00:00+09:00', ends_at: '2026-12-01T19:50:00+09:00', status: 'scheduled' }],
+    members: [{ id: 'm1', name: '합성회원', package_remaining: 3, package_total: 10 }],
+    homeworks: [{ id: 'h1', member_id: 'm1', created_at: '2026-11-28T10:00:00+09:00', status: 'opened', revoked_at: null }],
+    submissions: [],
+  };
+  assert.equal(board.assembleWeekBoard(base).lessons[0].badge, 'in_progress');
+  const live = board.assembleWeekBoard({ ...base, livePain: [
+    { homework_id: 'h1', created_at: '2026-11-30T20:00:00+09:00', pain_level: 3, pain_areas: ['무릎'] },
+    { homework_id: 'h1', created_at: '2026-11-30T21:00:00+09:00', pain_level: 9, pain_areas: ['허리'] },
+  ] }).lessons[0];
+  assert.equal(live.badge, 'pain');
+  assert.equal(live.latestPainScore, 9);
+  assert.equal(live.homeworkSummary, '운동 중 통증 보고 · 통증 9/10 · 허리');
+});
+
+test('실시간 통증은 제출 결과를 지우지 않고 더 높은 점수와 부위만 겹친다', () => {
+  const merged = board.mergeLivePain({ result: 'complete', painScore: 2, painAreas: ['목'] },
+    { homework_id: 'h1', created_at: 'x', pain_level: 7, pain_areas: ['허리'] });
+  assert.equal(merged.result, 'complete');
+  assert.equal(merged.painScore, 7);
+  assert.deepEqual(merged.painAreas, ['목', '허리']);
+  assert.equal(board.mergeLivePain(null, null), null);
+});

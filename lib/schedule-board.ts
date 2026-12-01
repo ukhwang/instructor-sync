@@ -47,6 +47,26 @@ export interface SubmissionSummary {
   result: "complete" | "partial" | "cant" | null;
   painScore: number | null;
   painAreas: string[];
+  /** 운동 중 '아파요'로 바로 보낸 기록이 반영됐는지 (최종 제출 전에도 원장 화면에 보이게) */
+  live?: true;
+}
+
+/** 회원이 운동 중 바로 보낸 통증 기록 (homework_logs, payload.source = 'live') */
+export interface LivePainRow {
+  homework_id: string;
+  created_at: string;
+  pain_level: number;
+  pain_areas: string[];
+}
+
+/** 제출 요약에 실시간 통증 기록을 겹친다. 더 높은 통증 점수와 부위 합집합을 쓴다. */
+export function mergeLivePain(submission: SubmissionSummary | null, live: LivePainRow | null): SubmissionSummary | null {
+  if (!live) return submission;
+  const level = Math.max(0, Math.min(10, Math.round(live.pain_level)));
+  if (!submission) return { result: null, painScore: level, painAreas: [...live.pain_areas], live: true };
+  const painScore = Math.max(submission.painScore ?? 0, level);
+  const painAreas = [...new Set([...submission.painAreas, ...live.pain_areas])];
+  return { ...submission, painScore, painAreas, live: true };
 }
 
 function asRecord(value: unknown): Record<string, unknown> | null {
@@ -96,6 +116,7 @@ export function describeHomework(input: {
   if (submission.result === "complete") parts.push("숙제 완료");
   else if (submission.result === "partial") parts.push("일부 수행");
   else if (submission.result === "cant") parts.push("수행 못 함");
+  else if (submission.live) parts.push("운동 중 통증 보고");
   else parts.push("제출됨");
   if (submission.painScore !== null && submission.painScore > 0) {
     const areas = submission.painAreas.length > 0 ? ` · ${submission.painAreas.join(", ")}` : "";
@@ -111,6 +132,8 @@ export function assembleWeekBoard(input: {
   members: MemberRow[];
   homeworks: HomeworkRow[];
   submissions: SubmissionRow[];
+  /** 선택: 운동 중 바로 보낸 통증 기록 */
+  livePain?: LivePainRow[];
 }): WeekBoard {
   const membersById = new Map(input.members.map((member) => [member.id, member]));
 
@@ -129,6 +152,11 @@ export function assembleWeekBoard(input: {
   for (const submission of input.submissions) {
     submissionByHomework.set(submission.homework_id, summarizeSubmission(submission.snapshot));
   }
+  const latestLivePain = new Map<string, LivePainRow>();
+  for (const row of input.livePain ?? []) {
+    const current = latestLivePain.get(row.homework_id);
+    if (!current || Date.parse(row.created_at) > Date.parse(current.created_at)) latestLivePain.set(row.homework_id, row);
+  }
 
   const lessons: LessonBlock[] = [];
   for (const row of input.lessons) {
@@ -140,7 +168,9 @@ export function assembleWeekBoard(input: {
     const homework = (homeworksByMember.get(row.member_id) ?? []).find(
       (candidate) => Date.parse(candidate.created_at) < startsAtMs,
     );
-    const submission = homework ? submissionByHomework.get(homework.id) ?? null : null;
+    const submission = homework
+      ? mergeLivePain(submissionByHomework.get(homework.id) ?? null, latestLivePain.get(homework.id) ?? null)
+      : null;
     const badgeInput = { hasHomework: Boolean(homework), submission };
 
     lessons.push({

@@ -119,6 +119,12 @@ export interface HomeworkLog {
     pain_area?: string;
     pain_level?: number;
     completed_items?: string[];
+    /** 운동 중 '아파요'로 바로 보낸 부위들 */
+    pain_areas?: string[];
+    /** 운동 중 '질문 있어요' */
+    question?: boolean;
+    /** 'live' = 회원이 운동 중 바로 보낸 기록 */
+    source?: string;
   };
   created_at?: string;
 }

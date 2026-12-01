@@ -232,7 +232,11 @@ export default function HomeworkDetailPage({
                 pain: { label: "통증", tone: "bg-red-50 text-red-700" },
                 note: { label: "메모", tone: "bg-subtle text-ink-secondary" },
               };
-              const kindBadge = (log.kind && kindLabels[log.kind]) || kindLabels.note;
+              const kindBadge = log.payload?.question
+                ? { label: "회원 질문", tone: "bg-ink text-white" }
+                : log.kind === "pain" && log.payload?.source === "live"
+                  ? { label: `운동 중 통증${log.payload.pain_level ? ` ${log.payload.pain_level}/10` : ""}`, tone: "bg-red-50 text-red-700" }
+                  : (log.kind && kindLabels[log.kind]) || kindLabels.note;
 
               return (
                 <li key={log.id} className="ds-card space-y-1.5 p-4">

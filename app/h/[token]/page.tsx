@@ -1,5 +1,7 @@
 import { Metadata } from "next";
-import { isPublicDemoToken, openHomeworkRpc } from "@/lib/db-server";
+import { cookies } from "next/headers";
+import { isPublicDemoToken, openHomeworkForMember } from "@/lib/db-server";
+import { HOMEWORK_PASS_COOKIE } from "@/lib/member-link-schemas";
 import { MemberHomeworkContainer } from "./MemberHomeworkContainer";
 import type { Homework, HomeworkItem } from "@/lib/types";
 import { COPY } from "@/lib/copy";
@@ -32,9 +34,17 @@ export default async function MemberHomeworkPage({
   const token = resolvedParams.token;
   const query = await searchParams;
 
-  // 공개 데모 토큰(정확히 일치)은 openHomeworkRpc 가 DB 없이 샘플을 돌려준다.
-  // 그 외 토큰은 DB 판정(만료·회수 포함)만 신뢰한다.
-  const result = await openHomeworkRpc(token);
+  // 공개 데모 토큰(정확히 일치)은 DB 없이 샘플을 돌려주고 번호 확인을 건너뛴다.
+  // 그 외 토큰은 DB 판정(만료·회수·휴대폰 뒷자리 확인증)만 신뢰한다.
+  const pass = (await cookies()).get(HOMEWORK_PASS_COOKIE)?.value ?? null;
+  const opened = await openHomeworkForMember(token, pass);
+
+  if (opened.kind === "phone_check_required") {
+    return <MemberHomeworkContainer kind="phone_check" token={token} memberName={opened.memberName} />;
+  }
+
+  const result = opened.kind === "open" ? opened.result : { success: false as const, reason: opened.reason };
+  const progress = opened.kind === "open" ? opened.progress : null;
 
   // 체험 모드에서 숙제를 낸 회원 이름을 이어 준다. 데모 토큰에서만, 표시 이름만 바꾼다.
   const requestedName = typeof query.name === "string" ? query.name.trim() : "";
@@ -120,22 +130,14 @@ export default async function MemberHomeworkPage({
   };
 
   return (
-    <div className="flex min-h-dvh flex-col justify-between bg-white text-ink">
-      <div className="mx-auto w-full max-w-md">
-        <MemberHomeworkContainer
-          homework={homeworkData}
-          member={{
-            id: result.member?.id || "demo-member",
-            name: displayName,
-          }}
-        />
-      </div>
-
-      <footer className="mx-auto w-full max-w-md px-5 pb-6 pt-4 text-center">
-        <p className="text-xs text-ink-tertiary">
-          운동숙제 — 기록은 수업으로 이어집니다
-        </p>
-      </footer>
-    </div>
+    <MemberHomeworkContainer
+      kind="open"
+      homework={homeworkData}
+      member={{
+        id: result.member?.id || "demo-member",
+        name: displayName,
+      }}
+      progress={progress}
+    />
   );
 }

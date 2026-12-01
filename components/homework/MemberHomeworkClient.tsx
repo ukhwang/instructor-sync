@@ -1,14 +1,18 @@
 "use client";
 
 import { AnimatePresence, motion } from "motion/react";
-import { CheckCircle2, Dumbbell, Loader2, Mic, RotateCcw, Square, Volume2, WifiOff } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { ChevronDown, Dumbbell, Flame, Loader2, Mic, Repeat, RotateCcw, Square, Volume2, WifiOff } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { vibrate } from "@/lib/kakao-share";
 import { FEEDBACK_MOODS, PAIN_AREAS, type FeedbackMood, type Homework, type HomeworkItem, type Member, type PainArea, type VoiceCoachSummary } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { CARD_SPRING, EASE_OUT, PAGE_TRANSITION, POP_SPRING, PRESS_SCALE, PUSH_TRANSITION } from "@/lib/motion";
 import { createRequestId } from "@/lib/homework-assignment";
-import { VoiceCoachSession, unlockAudioFromGesture } from "@/app/h/[token]/VoiceCoachSession";
+import { VoiceCoachSession, unlockAudioFromGesture, type VoiceCoachProgress } from "@/app/h/[token]/VoiceCoachSession";
+import { BuddySays, PencilBuddy } from "@/components/member/PencilBuddy";
+import { IssueSheet, LaterSheet } from "@/components/member/WorkoutSheets";
+import { useSavedProgress } from "@/components/member/useSavedProgress";
+import { streakAfterToday, weekCountAfterToday, type MemberLinkProgress } from "@/lib/member-link-schemas";
 
 /* ────────────────────────────────────────────────────────────
  * 1. Zod Schemas (lib/homework-schemas 에서 일원화)
@@ -34,6 +38,10 @@ export interface MemberHomeworkClientProps {
   onLogSet: (input: LogSetInput) => Promise<void>;
   /** Server Action: 최종 피드백 제출 (실패는 값으로 돌려받는다) */
   onSubmitFeedback: (input: SubmitFeedbackInput) => Promise<SubmitFeedbackOutcome>;
+  /** 회원 본인 제출 일수 집계 (연속 일수 뱃지). 없으면 뱃지 숫자를 숨긴다. */
+  progress?: MemberLinkProgress | null;
+  /** 소리 확인(1-5)에서 이미 연 오디오 — 음성 코치가 이어서 쓴다 */
+  initialAudioCtx?: AudioContext | null;
 }
 
 export type SubmitFeedbackOutcome =
@@ -46,7 +54,7 @@ export type SubmitFeedbackOutcome =
 
 const DEFAULT_REST_SEC = 30;
 
-type Stage = "workout" | "feedback" | "done";
+type Stage = "summary" | "workout" | "feedback" | "done";
 type Phase = { kind: "exercise" } | { kind: "rest"; endsAt: number; durationSec: number };
 
 interface SessionState {
@@ -116,7 +124,7 @@ export function useHomeworkSession(homework: Homework, onLogSet: (input: LogSetI
   const totalSets = useMemo<number>(() => sumSets(items), [items]);
 
   const [state, setState] = useState<SessionState>({
-    stage: items.length === 0 ? "feedback" : "workout",
+    stage: items.length === 0 ? "feedback" : "summary",
     index: 0,
     setIndex: 0,
     phase: { kind: "exercise" },
@@ -181,6 +189,11 @@ export function useHomeworkSession(homework: Homework, onLogSet: (input: LogSetI
     setState((prev) => ({ ...prev, stage: "done" }));
   }, []);
 
+  /** 오늘 운동 요약(2) → 직접 넘기기 운동 */
+  const begin = useCallback(() => {
+    setState((prev) => (prev.stage === "summary" ? { ...prev, stage: "workout", phase: { kind: "exercise" } } : prev));
+  }, []);
+
   /** 음성 코치 종료 → 마친 진행만큼으로 기록 화면에 넘긴다. */
   const finishFromVoice = useCallback((summary: VoiceCoachSummary) => {
     setVoiceSummary(summary);
@@ -226,6 +239,7 @@ export function useHomeworkSession(homework: Homework, onLogSet: (input: LogSetI
     completeSet,
     skipRest,
     finish,
+    begin,
     finishFromVoice,
     logSet: enqueue,
     restRemainingSec,
@@ -235,188 +249,8 @@ export function useHomeworkSession(homework: Homework, onLogSet: (input: LogSetI
   };
 }
 
-/* ── 음성 메모: 브라우저 내장 음성 인식(Web Speech API) ──────────────
- * 서버 전송·외부 AI 호출 없이 기기에서 바로 글자로 바꾼다.
- * 지원하지 않는 환경(카카오톡 인앱 브라우저 등)은 입력창 + 키보드 마이크로 안내한다.
- * 인식 결과는 회원이 확인·수정한 뒤에만 제출된다. 고정 문구로 대체하지 않는다. */
-
-type VoiceStatus = "idle" | "recording" | "unsupported";
-type ActiveVoiceStatus = Exclude<VoiceStatus, "unsupported">;
-
-const noopSubscribe = () => () => {};
-const MAX_RECORDING_SEC = 60;
-const MAX_MEMO_CHARS = 500;
-
-interface SpeechRecognitionAlternativeLike {
-  transcript: string;
-}
-interface SpeechRecognitionResultLike {
-  readonly isFinal: boolean;
-  readonly length: number;
-  [index: number]: SpeechRecognitionAlternativeLike;
-}
-interface SpeechRecognitionEventLike {
-  readonly resultIndex: number;
-  readonly results: { readonly length: number; [index: number]: SpeechRecognitionResultLike };
-}
-interface SpeechRecognitionErrorEventLike {
-  readonly error: string;
-}
-interface SpeechRecognitionLike {
-  lang: string;
-  continuous: boolean;
-  interimResults: boolean;
-  onresult: ((event: SpeechRecognitionEventLike) => void) | null;
-  onerror: ((event: SpeechRecognitionErrorEventLike) => void) | null;
-  onend: (() => void) | null;
-  start: () => void;
-  stop: () => void;
-  abort: () => void;
-}
-type SpeechRecognitionConstructor = new () => SpeechRecognitionLike;
-
-function getSpeechRecognition(): SpeechRecognitionConstructor | null {
-  if (typeof window === "undefined") return null;
-  const candidate = window as unknown as {
-    SpeechRecognition?: SpeechRecognitionConstructor;
-    webkitSpeechRecognition?: SpeechRecognitionConstructor;
-  };
-  return candidate.SpeechRecognition ?? candidate.webkitSpeechRecognition ?? null;
-}
-
-const SPEECH_ERROR_MESSAGE: Record<string, string> = {
-  "not-allowed": "마이크 사용을 허용해주세요. 아래 칸에 직접 적으셔도 돼요",
-  "service-not-allowed": "이 화면에서는 음성 인식을 쓸 수 없어요. 아래 칸에 적어주세요",
-  "no-speech": "잘 안 들렸어요. 조금 더 크게 다시 말해주세요",
-  "audio-capture": "마이크를 찾을 수 없어요. 아래 칸에 적어주세요",
-  network: "음성 인식 연결이 끊겼어요. 아래 칸에 적어주세요",
-};
-
-export function useVoiceMemo() {
-  // 서버 렌더에서는 "지원"으로 가정하고, 브라우저에서 실제 지원 여부로 맞춘다 (하이드레이션 안전).
-  const supported = useSyncExternalStore(noopSubscribe, () => getSpeechRecognition() !== null, () => true);
-  const [activeStatus, setStatus] = useState<ActiveVoiceStatus>("idle");
-  const status: VoiceStatus = supported ? activeStatus : "unsupported";
-  const [text, setTextState] = useState<string>("");
-  const [interim, setInterim] = useState<string>("");
-  const [elapsedSec, setElapsedSec] = useState<number>(0);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
-
-  const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
-  const timerRef = useRef<number | null>(null);
-  const baseTextRef = useRef<string>("");
-
-  const clearTimer = useCallback(() => {
-    if (timerRef.current !== null) {
-      window.clearInterval(timerRef.current);
-      timerRef.current = null;
-    }
-  }, []);
-
-  const setText = useCallback((next: string) => {
-    setTextState(next.slice(0, MAX_MEMO_CHARS));
-  }, []);
-
-  const stop = useCallback(() => {
-    clearTimer();
-    recognitionRef.current?.stop();
-  }, [clearTimer]);
-
-  const start = useCallback(() => {
-    const Recognition = getSpeechRecognition();
-    if (!Recognition) return;
-
-    let recognition: SpeechRecognitionLike;
-    try {
-      recognition = new Recognition();
-    } catch {
-      setErrorMessage("이 화면에서는 음성 인식을 쓸 수 없어요. 아래 칸에 적어주세요");
-      return;
-    }
-    recognition.lang = "ko-KR";
-    recognition.continuous = true;
-    recognition.interimResults = true;
-    baseTextRef.current = text.trim();
-
-    recognition.onresult = (event) => {
-      let finalText = "";
-      let interimText = "";
-      for (let i = 0; i < event.results.length; i += 1) {
-        const result = event.results[i];
-        const transcript = result?.[0]?.transcript ?? "";
-        if (result?.isFinal) finalText += transcript;
-        else interimText += transcript;
-      }
-      const joined = [baseTextRef.current, finalText.trim()].filter(Boolean).join(" ");
-      setTextState(joined.slice(0, MAX_MEMO_CHARS));
-      setInterim(interimText.trim());
-    };
-    recognition.onerror = (event) => {
-      if (event.error === "aborted") return;
-      setErrorMessage(SPEECH_ERROR_MESSAGE[event.error] ?? "음성 인식이 멈췄어요. 아래 칸에 적어주셔도 돼요");
-    };
-    recognition.onend = () => {
-      clearTimer();
-      setInterim("");
-      setStatus((prev) => (prev === "recording" ? "idle" : prev));
-      recognitionRef.current = null;
-    };
-
-    try {
-      recognition.start();
-    } catch {
-      setErrorMessage("음성 인식을 시작하지 못했어요. 아래 칸에 적어주세요");
-      return;
-    }
-    recognitionRef.current = recognition;
-
-    const startedAt = Date.now();
-    setElapsedSec(0);
-    setErrorMessage(null);
-    setStatus("recording");
-    vibrate(20);
-    timerRef.current = window.setInterval(() => {
-      const seconds = Math.floor((Date.now() - startedAt) / 1000);
-      setElapsedSec(seconds);
-      if (seconds >= MAX_RECORDING_SEC) {
-        clearTimer();
-        recognitionRef.current?.stop();
-      }
-    }, 250);
-  }, [clearTimer, text]);
-
-  const toggle = useCallback(() => {
-    if (status === "recording") {
-      vibrate(15);
-      stop();
-      return;
-    }
-    if (status === "unsupported") return;
-    start();
-  }, [start, status, stop]);
-
-  const reset = useCallback(() => {
-    recognitionRef.current?.abort();
-    clearTimer();
-    setTextState("");
-    setInterim("");
-    setErrorMessage(null);
-    setStatus("idle");
-  }, [clearTimer]);
-
-  useEffect(() => {
-    return () => {
-      clearTimer();
-      const recognition = recognitionRef.current;
-      if (recognition) {
-        recognition.onend = null;
-        recognition.abort();
-      }
-    };
-  }, [clearTimer]);
-
-  return { status, text, interim, setText, elapsedSec, errorMessage, toggle, reset };
-}
+import { useVoiceMemo } from "@/components/member/useVoiceMemo";
+export { useVoiceMemo };
 
 export function useFeedbackForm() {
   const [mood, setMood] = useState<FeedbackMood | null>(null);
@@ -466,8 +300,22 @@ export function MemberHomeworkClient({
   member,
   onLogSet,
   onSubmitFeedback,
+  progress = null,
+  initialAudioCtx = null,
 }: MemberHomeworkClientProps) {
   const session = useHomeworkSession(homework, onLogSet);
+  const savedProgress = useSavedProgress(homework.id);
+  // 운동 중 '아파요·질문'을 바로 저장하지 못했을 때 마지막 제출 메모에 붙일 문장
+  const [deferredNotes, setDeferredNotes] = useState<string[]>([]);
+  const [sheet, setSheet] = useState<
+    | { kind: "issue"; progress: VoiceCoachProgress }
+    | { kind: "later"; progress: VoiceCoachProgress }
+    | null
+  >(null);
+  const [pausedToday, setPausedToday] = useState(false);
+  const [startedAt, setStartedAt] = useState<number | null>(null);
+  const [finishedAt, setFinishedAt] = useState<number | null>(null);
+  const [showDoneDetail, setShowDoneDetail] = useState(false);
   const voice = useVoiceMemo();
   // 이 화면 진입 1회당 고정 → 네트워크 재시도가 중복 제출이 되지 않는다.
   const [requestId] = useState<string>(() => createRequestId());
@@ -477,7 +325,7 @@ export function MemberHomeworkClient({
 
   // 음성 코치: 버튼 탭(사용자 제스처)에서 오디오를 열고 카운트 클립을 미리 받는다.
   const [voiceOpen, setVoiceOpen] = useState<boolean>(false);
-  const [voiceAudioCtx, setVoiceAudioCtx] = useState<AudioContext | null>(null);
+  const [voiceAudioCtx, setVoiceAudioCtx] = useState<AudioContext | null>(initialAudioCtx);
   const [voicePreparing, setVoicePreparing] = useState<boolean>(false);
 
   const voiceCoachItems = useMemo<HomeworkItem[]>(() =>
@@ -494,13 +342,51 @@ export function MemberHomeworkClient({
     setVoicePreparing(true);
     vibrate(12);
     try {
-      const ctx = voiceAudioCtx ?? (await unlockAudioFromGesture());
+      const ctx = voiceAudioCtx && voiceAudioCtx.state !== "closed" ? voiceAudioCtx : await unlockAudioFromGesture();
+      if (ctx && ctx.state === "suspended") {
+        try {
+          await ctx.resume();
+        } catch {
+          // 소리 없이도 화면 타이머로 진행된다.
+        }
+      }
       setVoiceAudioCtx(ctx);
+      setStartedAt((current) => current ?? Date.now());
+      setPausedToday(false);
       setVoiceOpen(true);
     } finally {
       setVoicePreparing(false);
     }
   };
+
+  const saveProgress = savedProgress.save;
+  const handleVoiceProgress = useCallback(
+    (next: VoiceCoachProgress) => {
+      saveProgress(next);
+    },
+    [saveProgress],
+  );
+
+  const startManual = () => {
+    vibrate(10);
+    setStartedAt((current) => current ?? Date.now());
+    session.begin();
+  };
+
+  const estimatedMinutes = Math.max(
+    1,
+    Math.round(
+      session.items.reduce((acc, item) => {
+        const sets = Math.max(1, item.sets ?? 1);
+        const perSet = item.durationSec ?? (item.reps ?? 10) * (item.seconds_per_rep ?? 3);
+        return acc + sets * (perSet + (item.restSec ?? 20));
+      }, 0) / 60,
+    ),
+  );
+
+  const doneStreak = session.state.stage === "done" ? streakAfterToday(progress) : null;
+  const doneWeekCount = session.state.stage === "done" ? weekCountAfterToday(progress) : null;
+  const elapsedLabel = formatElapsed(startedAt, finishedAt);
 
   const progressPercent = session.totalSets > 0 ? Math.round((session.completedSets / session.totalSets) * 100) : 100;
 
@@ -516,7 +402,7 @@ export function MemberHomeworkClient({
       mood: feedback.mood,
       painAreas: feedback.painAreas,
       painScore: feedback.painAreas.length > 0 ? feedback.painScore : null,
-      voiceMemoText: voice.text.trim() ? voice.text.trim() : null,
+      voiceMemoText: composeMemo(voice.text, deferredNotes),
     });
     if (!parsed.success) {
       setSubmitError("기록을 다시 확인해주세요");
@@ -533,6 +419,8 @@ export function MemberHomeworkClient({
         return;
       }
       vibrate([40, 50, 120]);
+      savedProgress.clear();
+      setFinishedAt((current) => current ?? Date.now());
       session.finish();
     } catch {
       setSubmitError("전송에 실패했어요. 버튼을 한 번 더 눌러주세요");
@@ -543,7 +431,8 @@ export function MemberHomeworkClient({
 
   return (
     <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col bg-white px-5 pb-[max(env(safe-area-inset-bottom),20px)] pt-[max(env(safe-area-inset-top),16px)] text-[#111111]">
-      {/* Header + progress */}
+      {/* Header + progress (직접 넘기기 운동·기록 단계) */}
+      {(session.state.stage === "workout" || session.state.stage === "feedback") && (
       <header className="mb-5 shrink-0">
         <p className="text-lg font-medium text-[#6B7280]">{member.name}님의 오늘 숙제</p>
         <h1 className="mt-0.5 text-2xl font-bold leading-snug">{homework.title}</h1>
@@ -569,8 +458,111 @@ export function MemberHomeworkClient({
           </p>
         )}
       </header>
+      )}
 
       <AnimatePresence mode="wait" initial={false}>
+        {session.state.stage === "summary" && (
+          <motion.section
+            key="summary"
+            className="flex flex-1 flex-col"
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, x: -72 }}
+            transition={PAGE_TRANSITION}
+          >
+            <h1 className="text-[22px] font-bold tracking-tight">운동숙제</h1>
+            <div className="mt-5">
+              <BuddySays>
+                {pausedToday || savedProgress.saved ? (
+                  <>
+                    여기까지 저장해 뒀어요.
+                    <br />
+                    시작하면 멈춘 곳부터 이어서 할게요.
+                  </>
+                ) : (
+                  <>
+                    {givenName(member.name)}님, 오늘은 {session.items.length}개 동작이에요.
+                    <br />
+                    시작하면 하나, 둘 세어드릴게요.
+                  </>
+                )}
+              </BuddySays>
+            </div>
+
+            {homework.why && (
+              <div className="mt-4 rounded-2xl border border-[#E8EAED] px-4 py-3">
+                <p className="line-clamp-3 text-[15px] leading-relaxed text-[#374151]">
+                  <span className="mr-1.5 font-bold text-[#111111]">원장님 한마디</span>
+                  {homework.why}
+                </p>
+              </div>
+            )}
+
+            <div className="mt-7 flex items-baseline justify-between">
+              <h2 className="text-[20px] font-bold">오늘 운동</h2>
+              <span className="text-[14px] font-medium text-[#4B5563]">
+                {session.items.length}개 동작 · 약 {estimatedMinutes}분
+              </span>
+            </div>
+
+            <ul className="-mx-5 mt-3 flex snap-x snap-mandatory gap-3 overflow-x-auto px-5 pb-2" aria-label="오늘 운동 목록">
+              {session.items.map((item, index) => {
+                const done = savedProgress.saved?.completedItemIds.includes(item.id) ?? false;
+                const amount = item.reps != null ? `${item.reps}회` : item.durationSec != null ? `${item.durationSec}초` : null;
+                return (
+                  <li key={item.id} className="w-[78%] shrink-0 snap-start rounded-[20px] border border-[#E8EAED] p-3">
+                    <p className="mb-2 text-xs font-semibold tabular-nums text-[#4B5563]">
+                      {String(index + 1).padStart(2, "0")} / {String(session.items.length).padStart(2, "0")}
+                    </p>
+                    <ExerciseMedia item={item} />
+                    <div className="mt-3 flex items-center gap-3">
+                      <span
+                        className={cn(
+                          "flex size-7 shrink-0 items-center justify-center rounded-full",
+                          done ? "bg-[#111111] text-white" : "border-2 border-[#C9CDD2]",
+                        )}
+                        aria-hidden
+                      >
+                        {done ? "✓" : null}
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-[17px] font-bold">{item.exerciseName}</span>
+                        <span className="block text-[14px] text-[#4B5563]">
+                          {amount ? `${amount} × ` : ""}
+                          {Math.max(1, item.sets ?? 1)}세트
+                        </span>
+                      </span>
+                      {done && <span className="text-[13px] font-semibold text-[#374151]">완료</span>}
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+            {session.items.length > 1 && (
+              <p className="mt-1 text-[13px] text-[#4B5563]">좌우로 밀어 동작을 확인하세요</p>
+            )}
+
+            <div className="mt-auto space-y-1 pt-8">
+              <motion.button
+                type="button"
+                whileTap={{ scale: PRESS_SCALE }}
+                onClick={() => void openVoiceCoach()}
+                disabled={voicePreparing}
+                className="flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl bg-[#2563EB] text-[18px] font-bold text-white disabled:opacity-70"
+              >
+                {voicePreparing ? <Loader2 className="size-5 animate-spin" aria-hidden /> : null}
+                {voicePreparing ? "소리 준비 중…" : savedProgress.saved ? "이어서 시작하기" : "시작하기"}
+              </motion.button>
+              <button
+                type="button"
+                onClick={startManual}
+                className="min-h-11 w-full text-[14px] font-semibold text-[#374151]"
+              >
+                소리 없이 직접 넘길게요
+              </button>
+            </div>
+          </motion.section>
+        )}
         {session.state.stage === "workout" && session.currentItem && (
           <motion.section
             key={`workout-${session.currentItem.id}`}
@@ -652,7 +644,8 @@ export function MemberHomeworkClient({
             exit={{ x: -72, opacity: 0 }}
             transition={PUSH_TRANSITION}
           >
-            <h2 className="text-[26px] font-bold leading-snug">오늘 운동, 어떠셨어요?</h2>
+            <BuddySays>수고했어요! 오늘 운동은 어땠는지 알려주세요. 원장님께 그대로 전해드릴게요.</BuddySays>
+            <h2 className="mt-6 text-[26px] font-bold leading-snug">오늘 운동, 어떠셨어요?</h2>
 
             <div className="mt-6 grid grid-cols-3 gap-3" role="radiogroup" aria-label="운동 후 느낌">
               {MOOD_OPTIONS.map((option) => {
@@ -773,24 +766,69 @@ export function MemberHomeworkClient({
         {session.state.stage === "done" && (
           <motion.section
             key="done"
-            className="flex flex-1 flex-col items-center justify-center text-center"
-            initial={{ opacity: 0, scale: 0.94 }}
+            className="flex flex-1 flex-col text-center"
+            initial={{ opacity: 0, scale: 0.96 }}
             animate={{ opacity: 1, scale: 1 }}
             transition={CARD_SPRING}
           >
-            <motion.div
-              initial={{ scale: 0 }}
-              animate={{ scale: 1 }}
-              transition={POP_SPRING}
-            >
-              <CheckCircle2 className="size-28 text-[#111111]" strokeWidth={1.6} />
-            </motion.div>
-            <h2 className="mt-6 text-3xl font-bold">오늘 숙제 끝!</h2>
-            <p className="mt-3 text-xl leading-relaxed text-[#4B5563]">
-              수고하셨어요, {member.name}님.
-              <br />
-              선생님께 기록을 보냈어요.
-            </p>
+            <div className="flex flex-1 flex-col items-center justify-center">
+              <div className="flex items-end gap-3">
+                <PencilBuddy size={84} />
+                <motion.div
+                  initial={{ scale: 0 }}
+                  animate={{ scale: 1 }}
+                  transition={POP_SPRING}
+                  className="relative flex size-[104px] items-center justify-center rounded-full bg-[#111111] text-white"
+                >
+                  <Flame className="size-12" strokeWidth={1.8} aria-hidden />
+                  {doneStreak !== null && (
+                    <motion.span
+                      initial={{ scale: 0, y: 6 }}
+                      animate={{ scale: 1, y: 0 }}
+                      transition={POP_SPRING}
+                      className="absolute -right-2 -top-1 rounded-full border-2 border-[#111111] bg-white px-2 py-0.5 text-[13px] font-bold text-[#111111]"
+                    >
+                      +1
+                    </motion.span>
+                  )}
+                </motion.div>
+              </div>
+              <h2 className="mt-7 text-[40px] font-bold leading-none tracking-tight">
+                {doneStreak !== null ? `${doneStreak}일째!` : "오늘 숙제 끝!"}
+              </h2>
+              <p className="mt-3 text-[18px] leading-relaxed text-[#374151]">
+                {doneStreak !== null && doneStreak > 1
+                  ? `어제의 ${givenName(member.name)}님보다 낫네요.`
+                  : `수고하셨어요, ${givenName(member.name)}님.`}
+              </p>
+              <p className="mt-3 text-[15px] font-medium tabular-nums text-[#4B5563]">
+                {elapsedLabel ? `오늘 ${elapsedLabel}` : `오늘 ${session.completedSets}세트`}
+                {doneWeekCount !== null ? ` · 이번 주 ${doneWeekCount}회` : ""}
+              </p>
+              <button
+                type="button"
+                onClick={() => setShowDoneDetail((open) => !open)}
+                aria-expanded={showDoneDetail}
+                className="mt-4 inline-flex min-h-11 items-center gap-1 text-[15px] font-semibold text-[#111111]"
+              >
+                오늘 기록 자세히 보기
+                <ChevronDown className={cn("size-4 transition-transform", showDoneDetail && "rotate-180")} aria-hidden />
+              </button>
+              {showDoneDetail && (
+                <ul className="mt-2 w-full space-y-2 text-left">
+                  {session.items.map((item) => {
+                    const doneItem = session.completedItemIds.includes(item.id);
+                    return (
+                      <li key={item.id} className="flex items-center justify-between rounded-2xl bg-[#F5F6F8] px-4 py-3">
+                        <span className="text-[15px] font-semibold">{item.exerciseName}</span>
+                        <span className="text-[13px] font-semibold text-[#374151]">{doneItem ? "완료" : "다음에"}</span>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </div>
+            <p className="pb-2 text-[14px] font-medium text-[#374151]">이번 기록은 원장님께 전달됐어요</p>
           </motion.section>
         )}
       </AnimatePresence>
@@ -799,6 +837,44 @@ export function MemberHomeworkClient({
         <VoiceCoachSession
           items={voiceCoachItems}
           audioCtx={voiceAudioCtx}
+          startAt={savedProgress.saved}
+          onProgress={handleVoiceProgress}
+          renderMedia={(item) => <ExerciseMedia item={item} />}
+          mascot={<PencilBuddy size={72} />}
+          onReportIssue={(snapshot) => setSheet({ kind: "issue", progress: snapshot })}
+          onLater={(snapshot) => setSheet({ kind: "later", progress: snapshot })}
+          overlay={(controls) =>
+            sheet?.kind === "issue" ? (
+              <IssueSheet
+                token={homework.token}
+                item={session.items[sheet.progress.itemIndex] ?? null}
+                onResume={() => {
+                  setSheet(null);
+                  controls.resume();
+                }}
+                onSkipToNextItem={() => {
+                  setSheet(null);
+                  controls.skipToNextItem();
+                }}
+                onDeferred={(line) => setDeferredNotes((current) => [...current, line])}
+              />
+            ) : sheet?.kind === "later" ? (
+              <LaterSheet
+                items={session.items}
+                progress={sheet.progress}
+                onContinue={() => {
+                  setSheet(null);
+                  controls.resume();
+                }}
+                onEndToday={() => {
+                  savedProgress.save(sheet.progress);
+                  setSheet(null);
+                  setVoiceOpen(false);
+                  setPausedToday(true);
+                }}
+              />
+            ) : null
+          }
           onSetComplete={(coachItem, setNumber, totalSets) => {
             session.logSet({
               token: homework.token,
@@ -809,15 +885,41 @@ export function MemberHomeworkClient({
               completedAt: new Date().toISOString(),
             });
           }}
-          onClose={() => setVoiceOpen(false)}
-          onFinished={(summary) => {
+          onClose={() => {
+            setSheet(null);
             setVoiceOpen(false);
+          }}
+          onFinished={(summary) => {
+            setSheet(null);
+            setVoiceOpen(false);
+            setFinishedAt(Date.now());
             session.finishFromVoice(summary ?? { itemIds: [], sets: 0 });
           }}
         />
       )}
     </main>
   );
+}
+
+/** '김민지' → '민지' (Figma 말투) */
+function givenName(name: string): string {
+  const trimmed = name.trim();
+  return /^[가-힣]{3,4}$/.test(trimmed) ? trimmed.slice(1) : trimmed;
+}
+
+/** 회원 메모 + 즉시 저장하지 못한 운동 중 기록을 마지막 제출 메모로 합친다 (500자 제한) */
+function composeMemo(text: string, deferred: string[]): string | null {
+  const parts = [...deferred, text.trim()].filter(Boolean);
+  if (parts.length === 0) return null;
+  return parts.join(" / ").slice(0, 500);
+}
+
+function formatElapsed(startedAt: number | null, finishedAt: number | null): string | null {
+  if (!startedAt || !finishedAt || finishedAt <= startedAt) return null;
+  const totalSec = Math.round((finishedAt - startedAt) / 1000);
+  const minutes = Math.floor(totalSec / 60);
+  const seconds = totalSec % 60;
+  return minutes > 0 ? `${minutes}분 ${seconds}초` : `${seconds}초`;
 }
 
 function ctaLabel(item: HomeworkItem, setIndex: number, isLastItem: boolean): string {
@@ -947,9 +1049,9 @@ function ExerciseMedia({ item }: { item: HomeworkItem }) {
 
       {/* GitHub 오픈소스 운동 가이드 실시간 배지 */}
       {mediaUrl && !loadError && (
-        <div className="absolute top-3 left-3 flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#111111]/60 text-[11px] font-medium text-white">
-          <span className="inline-block size-1.5 rounded-full bg-white" />
-          <span>동작 가이드</span>
+        <div className="absolute left-3 top-3 flex items-center gap-1 rounded-full bg-[#111111]/60 px-2.5 py-1 text-[12px] font-semibold text-white">
+          <Repeat className="size-3.5" aria-hidden />
+          <span>기본 영상</span>
         </div>
       )}
     </div>
