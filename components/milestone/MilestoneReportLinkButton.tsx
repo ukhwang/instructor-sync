@@ -63,7 +63,7 @@ export function MilestoneReportLinkButton({ memberId, memberName }: { memberId: 
         <button
           type="button"
           onClick={share}
-          className="flex min-h-11 items-center gap-1.5 rounded-xl bg-[#FEE500] px-3 py-2.5 text-xs font-bold text-[#191919] active:scale-95"
+          className="flex min-h-11 items-center gap-1.5 rounded-xl bg-[#FEE500] px-3 py-2.5 text-xs font-bold text-[#191919] active:scale-[0.98]"
         >
           {state.shared ? <Check className="size-4" /> : <MessageCircle className="size-4" />}
           {state.shared ? "보냈어요 (다시 보내기)" : "카톡으로 리포트 보내기"}
@@ -72,7 +72,7 @@ export function MilestoneReportLinkButton({ memberId, memberName }: { memberId: 
           href={state.url}
           target="_blank"
           rel="noreferrer"
-          className="flex min-h-11 items-center gap-1 rounded-xl border border-[var(--ui-border)] bg-white px-3 py-2.5 text-xs font-bold active:scale-95"
+          className="flex min-h-11 items-center gap-1 rounded-xl bg-subtle px-3 py-2.5 text-xs font-bold active:scale-[0.98]"
         >
           <ExternalLink className="size-3.5" /> 미리보기
         </a>
@@ -86,9 +86,9 @@ export function MilestoneReportLinkButton({ memberId, memberName }: { memberId: 
         type="button"
         onClick={() => void create()}
         disabled={state.status === "creating"}
-        className="flex min-h-11 items-center gap-1.5 rounded-xl bg-indigo-600 px-3 py-2.5 text-xs font-bold text-white transition-colors hover:bg-indigo-700 disabled:opacity-60 active:scale-95"
+        className="flex min-h-11 items-center gap-1.5 rounded-xl bg-subtle px-3 py-2.5 text-xs font-bold text-ink transition-colors hover:bg-pressed disabled:opacity-60 active:scale-[0.98]"
       >
-        {state.status === "creating" ? <Loader2 className="size-4 animate-spin" /> : <span aria-hidden>📊</span>}
+        {state.status === "creating" ? <Loader2 className="size-4 animate-spin" /> : null}
         리포트 링크 만들기
       </button>
       {state.status === "error" && <p role="alert" className="text-xs font-semibold text-rose-600">{state.message}</p>}

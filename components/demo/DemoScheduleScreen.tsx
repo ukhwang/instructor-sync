@@ -18,6 +18,7 @@ import {
   type ScheduleMutationResult,
 } from "@/lib/schedule-schemas";
 import { cn } from "@/lib/utils";
+import { PAGE_TRANSITION } from "@/lib/motion";
 
 import { DemoAssignLayer, type DemoAssignTarget } from "./DemoAssignLayer";
 import { useDemo } from "./DemoProvider";
@@ -211,7 +212,7 @@ export function DemoScheduleScreen() {
     <div className="space-y-4">
       <header className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <p className="font-mono text-xs font-bold text-neutral-500">주간 수업 스케줄 · 체험</p>
+          <p className="text-xs font-bold text-ink-tertiary">주간 수업 스케줄 · 체험</p>
           <h1 className="text-2xl font-bold tracking-tight tabular-nums">{weekLabel(weekStart)}</h1>
         </div>
         <div className="flex items-center gap-1.5">
@@ -219,7 +220,7 @@ export function DemoScheduleScreen() {
             type="button"
             onClick={demo.goPrevWeek}
             aria-label="지난 주"
-            className="flex size-12 items-center justify-center rounded-xl border border-[var(--ui-border)] bg-white transition-transform active:scale-95"
+            className="flex size-12 items-center justify-center rounded-xl border border-[var(--ui-border)] bg-white transition-transform active:scale-[0.98]"
           >
             <ChevronLeft className="size-5" />
           </button>
@@ -227,7 +228,7 @@ export function DemoScheduleScreen() {
             type="button"
             onClick={demo.goThisWeek}
             aria-pressed={isThisWeek}
-            className="h-12 rounded-xl border border-[var(--ui-border)] bg-white px-4 text-sm font-bold transition-transform active:scale-95"
+            className="h-12 rounded-xl border border-[var(--ui-border)] bg-white px-4 text-sm font-bold transition-transform active:scale-[0.98]"
           >
             이번 주
           </button>
@@ -235,7 +236,7 @@ export function DemoScheduleScreen() {
             type="button"
             onClick={demo.goNextWeek}
             aria-label="다음 주"
-            className="flex size-12 items-center justify-center rounded-xl border border-[var(--ui-border)] bg-white transition-transform active:scale-95"
+            className="flex size-12 items-center justify-center rounded-xl border border-[var(--ui-border)] bg-white transition-transform active:scale-[0.98]"
           >
             <ChevronRight className="size-5" />
           </button>
@@ -252,39 +253,39 @@ export function DemoScheduleScreen() {
             initial={{ opacity: 0, y: -8 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -8 }}
-            transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
+            transition={PAGE_TRANSITION}
             whileTap={{ scale: 0.98 }}
             onClick={() => {
               vibrate(10);
               setSheet({ kind: "detail", lessonId: nextLesson.id });
             }}
             className={cn(
-              "flex min-h-16 w-full items-center gap-3 rounded-[var(--ui-radius-md)] border px-4 py-3 text-left shadow-[var(--ui-shadow-soft)]",
-              isImminent ? "border-rose-300 bg-rose-50" : "border-[var(--ui-border)] bg-white",
+              "flex min-h-16 w-full items-center gap-3 rounded-[var(--ui-radius-md)] border px-4 py-3 text-left ",
+              isImminent ? "border-red-200 bg-red-50" : "border-[var(--ui-border)] bg-white",
             )}
           >
             <BellRing
-              className={cn("size-5 shrink-0", isImminent ? "text-rose-500 motion-safe:animate-pulse" : "text-[var(--ui-accent)]")}
+              className={cn("size-5 shrink-0", isImminent ? "text-red-600" : "text-ink")}
             />
             <div className="min-w-0 flex-1">
-              <p className="text-xs font-bold text-neutral-500">
+              <p className="text-xs font-bold text-ink-tertiary">
                 {minutesToNext !== null && minutesToNext > 0 ? `${formatLeadTime(minutesToNext)} 다음 수업` : "진행 중인 수업"}
               </p>
               <p className="truncate text-base font-bold">
                 {formatTime(nextLesson.startsAt)} {nextLesson.memberName}님 · {BADGE_META[nextLesson.badge].label}
               </p>
             </div>
-            <span className="shrink-0 rounded-xl bg-zinc-900 px-3 py-2 text-xs font-bold text-white">3초 브리핑</span>
+            <span className="shrink-0 rounded-xl bg-ink px-3 py-2 text-xs font-bold text-white">3초 브리핑</span>
           </motion.button>
         )}
       </AnimatePresence>
       {!nextLesson && isThisWeek && (
-        <p className="rounded-[var(--ui-radius-md)] border border-dashed border-[var(--ui-border)] bg-white px-4 py-3 text-sm text-neutral-600">
+        <p className="rounded-[var(--ui-radius-md)] border border-dashed border-[var(--ui-border)] bg-white px-4 py-3 text-sm text-ink-tertiary">
           오늘 남은 수업이 없어요. 아무 수업 블록이나 눌러 3초 브리핑을 확인해 보세요.
         </p>
       )}
 
-      <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs font-semibold text-neutral-600" aria-label="뱃지 설명">
+      <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs font-semibold text-ink-tertiary" aria-label="뱃지 설명">
         {(["pain", "done", "in_progress", "none"] as const).map((badge) => (
           <li key={badge} className="flex items-center gap-1.5">
             <span className={cn("size-2.5 rounded-full", BADGE_META[badge].dot)} aria-hidden />
@@ -314,7 +315,7 @@ export function DemoScheduleScreen() {
           setSheet({ kind: "detail", lessonId });
         }}
       />
-      <p className="text-center text-sm text-neutral-500">
+      <p className="text-center text-sm text-ink-tertiary">
         {lessons.length === 0
           ? "체험 범위 밖의 주예요. 빈 시간을 누르면 수업을 추가할 수 있어요."
           : "빈 시간을 누르면 수업을 예약하고, 수업을 누르면 브리핑·완료·숙제 출제를 해볼 수 있어요."}

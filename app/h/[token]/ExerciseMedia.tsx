@@ -16,7 +16,7 @@ export function ExerciseMedia({ media, description }: ExerciseMediaProps) {
   if (media.video && !videoFailed) {
     return (
       <video
-        className="aspect-video w-full border border-black bg-neutral-100 object-contain"
+        className="aspect-video w-full rounded-[20px] border border-line bg-subtle object-contain"
         controls
         muted
         playsInline
@@ -37,7 +37,7 @@ export function ExerciseMedia({ media, description }: ExerciseMediaProps) {
       <img
         src={media.animatedFallback}
         alt={media.alt}
-        className="aspect-video w-full border border-black bg-neutral-100 object-contain"
+        className="aspect-video w-full rounded-[20px] border border-line bg-subtle object-contain"
         onError={() => setAnimatedFailed(true)}
       />
     );
@@ -49,14 +49,14 @@ export function ExerciseMedia({ media, description }: ExerciseMediaProps) {
       <img
         src={media.poster}
         alt={media.alt}
-        className="aspect-video w-full border border-black bg-neutral-100 object-contain"
+        className="aspect-video w-full rounded-[20px] border border-line bg-subtle object-contain"
         onError={() => setPosterFailed(true)}
       />
     );
   }
 
   return (
-    <p className="border border-neutral-300 bg-neutral-50 p-3 text-sm font-medium leading-relaxed text-neutral-800">
+    <p className="rounded-2xl bg-subtle p-4 text-[15px] leading-relaxed text-ink-secondary">
       {description}
     </p>
   );

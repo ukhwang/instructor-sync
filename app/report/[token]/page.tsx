@@ -28,10 +28,10 @@ export default async function MilestoneReportPage({ params }: { params: Promise<
 
   if (!outcome.ok) {
     return (
-      <div className="flex min-h-screen flex-col items-center justify-center bg-[#0F172A] p-4 text-white">
-        <div className="w-full max-w-md space-y-4 rounded-2xl border border-slate-700 bg-slate-800 p-6 text-center">
+      <div className="flex min-h-dvh flex-col items-center justify-center bg-white p-6 text-ink">
+        <div className="w-full max-w-sm space-y-3 text-center">
           <h1 className="text-xl font-bold">리포트를 열 수 없어요</h1>
-          <p className="text-base text-slate-300">{FAILURE_MESSAGE[outcome.reason]}</p>
+          <p className="text-[15px] text-ink-secondary">{FAILURE_MESSAGE[outcome.reason]}</p>
         </div>
       </div>
     );
@@ -40,7 +40,7 @@ export default async function MilestoneReportPage({ params }: { params: Promise<
   const view = buildMilestoneView(outcome.report);
 
   return (
-    <div className="flex min-h-screen flex-col justify-between bg-[#0F172A] px-4 py-8 text-white">
+    <div className="flex min-h-dvh flex-col justify-between bg-subtle px-4 py-8 text-ink">
       <div className="mx-auto w-full max-w-xl space-y-6">
         <MilestoneReportCard
           member={{ name: view.memberName }}
@@ -55,7 +55,7 @@ export default async function MilestoneReportPage({ params }: { params: Promise<
         />
       </div>
       <footer className="mx-auto w-full max-w-xl pt-8 text-center">
-        <p className="font-mono text-xs text-slate-400">
+        <p className="text-xs text-ink-tertiary">
           {view.studioName} · {COPY.BRAND_NAME} · 회원이 직접 남긴 기록으로 만든 리포트
         </p>
       </footer>

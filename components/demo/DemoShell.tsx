@@ -22,9 +22,9 @@ function isActive(pathname: string, href: string): boolean {
 function DemoSkeleton() {
   return (
     <div className="space-y-4" aria-busy="true" aria-label="체험 화면 준비 중">
-      <div className="h-14 w-48 rounded-xl bg-slate-200/70 motion-safe:animate-pulse" />
-      <div className="h-16 rounded-[var(--ui-radius-md)] bg-slate-200/70 motion-safe:animate-pulse" />
-      <div className="h-[420px] rounded-[var(--ui-radius-md)] bg-slate-200/70 motion-safe:animate-pulse" />
+      <div className="h-14 w-48 rounded-xl bg-pressed/70 motion-safe:animate-pulse" />
+      <div className="h-16 rounded-[var(--ui-radius-md)] bg-pressed/70 motion-safe:animate-pulse" />
+      <div className="h-[420px] rounded-[var(--ui-radius-md)] bg-pressed/70 motion-safe:animate-pulse" />
     </div>
   );
 }
@@ -37,7 +37,7 @@ export function DemoShell({ children }: { children: ReactNode }) {
     <div className="flex min-h-screen flex-col bg-[var(--ui-bg)] text-[var(--ui-text)]">
       <div className="sticky top-0 z-40 border-b border-[var(--ui-border)] bg-white">
         <div className="mx-auto flex min-h-16 w-full max-w-5xl items-center gap-3 px-4">
-          <span className="shrink-0 rounded-full bg-[var(--ui-accent)] px-2.5 py-1 text-xs font-black text-white">체험 모드</span>
+          <span className="shrink-0 rounded-full bg-ink px-2.5 py-1 text-xs font-bold text-white">체험 모드</span>
           <p className="min-w-0 flex-1 text-xs font-semibold leading-snug text-[var(--ui-text-secondary)] sm:text-sm">
             <span className="block">실제 데이터는 저장되지 않습니다</span>
             <span className="hidden truncate text-[11px] sm:block">
@@ -51,10 +51,10 @@ export function DemoShell({ children }: { children: ReactNode }) {
                 href={tab.href}
                 aria-current={isActive(pathname, tab.href) ? "page" : undefined}
                 className={cn(
-                  "flex h-12 items-center gap-1.5 rounded-xl px-4 text-sm font-bold transition-transform active:scale-95",
+                  "flex h-12 items-center gap-1.5 rounded-xl px-4 text-sm font-bold transition-transform active:scale-[0.98]",
                   isActive(pathname, tab.href)
-                    ? "bg-[var(--ui-accent-light)] text-[var(--ui-accent)]"
-                    : "text-neutral-600 hover:bg-[var(--ui-accent-light)]",
+                    ? "bg-subtle text-ink"
+                    : "text-ink-tertiary hover:bg-subtle",
                 )}
               >
                 <tab.icon className="size-4" aria-hidden />
@@ -64,7 +64,7 @@ export function DemoShell({ children }: { children: ReactNode }) {
           </nav>
           <Link
             href="/login"
-            className="flex h-12 shrink-0 items-center rounded-xl bg-zinc-900 px-4 text-sm font-bold text-white transition-transform active:scale-95"
+            className="flex h-12 shrink-0 items-center rounded-xl bg-ink px-4 text-sm font-bold text-white transition-transform active:scale-[0.98]"
           >
             내 센터 시작하기
           </Link>
@@ -87,8 +87,8 @@ export function DemoShell({ children }: { children: ReactNode }) {
               href={tab.href}
               aria-current={isActive(pathname, tab.href) ? "page" : undefined}
               className={cn(
-                "flex min-h-16 flex-col items-center justify-center gap-0.5 text-xs font-bold transition-transform active:scale-95",
-                isActive(pathname, tab.href) ? "text-[var(--ui-accent)]" : "text-neutral-500",
+                "flex min-h-16 flex-col items-center justify-center gap-0.5 text-xs font-bold transition-transform active:scale-[0.98]",
+                isActive(pathname, tab.href) ? "font-bold text-ink" : "text-ink-tertiary",
               )}
             >
               <tab.icon className="size-5" aria-hidden />

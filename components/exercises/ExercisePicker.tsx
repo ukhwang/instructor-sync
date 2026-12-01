@@ -30,10 +30,10 @@ export function ExercisePicker({
   return (
     <div className="space-y-3">
       <div className="flex items-center justify-between">
-        <label htmlFor={inputId} className="block text-sm font-black">
+        <label htmlFor={inputId} className="block text-sm font-bold">
           {label}
         </label>
-        <span className="text-xs text-neutral-500 font-medium">
+        <span className="text-xs text-ink-tertiary font-medium">
           원하는 운동을 탭하면 즉시 담깁니다
         </span>
       </div>
@@ -48,7 +48,7 @@ export function ExercisePicker({
             className={`shrink-0 rounded-full px-3 py-1 text-xs font-bold transition-colors ${
               selectedPainArea === area
                 ? "bg-black text-white"
-                : "bg-neutral-100 text-neutral-600 hover:bg-neutral-200"
+                : "bg-neutral-100 text-ink-tertiary hover:bg-neutral-200"
             }`}
           >
             {area}
@@ -66,7 +66,7 @@ export function ExercisePicker({
       />
 
       {value && (
-        <div className="rounded-xl border border-[var(--ui-accent)] bg-[var(--ui-accent-light)] px-3 py-2 text-xs font-bold">
+        <div className="rounded-xl border border-ink bg-subtle px-3 py-2 text-xs font-bold">
           선택된 동작: {value}
         </div>
       )}
@@ -109,7 +109,7 @@ export function ExercisePicker({
                 };
                 onSelect(record);
               }}
-              className="w-full flex items-center gap-3 rounded-xl border border-neutral-200 bg-white p-2.5 text-left hover:bg-neutral-50 hover:border-black transition-all"
+              className="w-full flex items-center gap-3 rounded-xl border border-neutral-200 bg-white p-2.5 text-left hover:bg-neutral-50 hover:border-line-strong transition-all"
             >
               <div className="size-12 shrink-0 overflow-hidden rounded-lg bg-neutral-100 border border-neutral-200 flex items-center justify-center">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -123,17 +123,17 @@ export function ExercisePicker({
 
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-1.5">
-                  <span className="block text-sm font-black text-neutral-900 truncate">
+                  <span className="block text-sm font-bold text-ink truncate">
                     {item.koreanOnlyName}
                   </span>
-                  <span className="rounded bg-neutral-100 px-1.5 py-0.5 text-[10px] font-bold text-neutral-600 shrink-0">
+                  <span className="rounded bg-neutral-100 px-1.5 py-0.5 text-[10px] font-bold text-ink-tertiary shrink-0">
                     {item.category}
                   </span>
                 </div>
-                <span className="block text-xs text-neutral-500 line-clamp-1 mt-0.5">
+                <span className="block text-xs text-ink-tertiary line-clamp-1 mt-0.5">
                   {item.defaultCue}
                 </span>
-                <span className="block text-[10px] text-emerald-700 font-bold mt-0.5">
+                <span className="block text-[10px] text-ink font-bold mt-0.5">
                   기본 {item.defaultSets}세트 · {item.defaultReps}
                 </span>
               </div>
@@ -144,7 +144,7 @@ export function ExercisePicker({
             </button>
           ))}
           {rehabResults.length === 0 && (
-            <p className="p-4 text-center text-xs text-neutral-500">
+            <p className="p-4 text-center text-xs text-ink-tertiary">
               검색 결과가 없습니다. 다른 이름이나 부위로 검색해 주세요.
             </p>
           )}

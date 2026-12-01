@@ -2,6 +2,15 @@
 
 import { useState, useEffect } from "react";
 import Link from "next/link";
+import { motion, useReducedMotion } from "motion/react";
+import { ChevronRight, Lock, Plus, Search, X } from "lucide-react";
+import { MemberAvatar } from "@/components/design/MemberAvatar";
+import {
+  BACKDROP_TRANSITION,
+  SHEET_SPRING,
+  listContainerVariants,
+  listItemVariants,
+} from "@/lib/motion";
 import { getMembers, createMember, getCurrentTrainerProfile } from "@/lib/db";
 import {
   Member,
@@ -24,6 +33,7 @@ function getErrorMessage(error: unknown) {
 }
 
 export default function MembersPage() {
+  const reduceMotion = useReducedMotion();
   const [members, setMembers] = useState<Member[]>([]);
   const [profile, setProfile] = useState<Profile | null>(null);
   const [loading, setLoading] = useState(true);
@@ -161,6 +171,7 @@ export default function MembersPage() {
   );
 
   const isFreeLimitReached = !profile?.is_pro && members.length >= 5;
+  const renewalMembers = members.filter((member) => member.package_remaining <= 4);
   const normalizedPhone = phone.replace(/\D/g, "");
   const possibleDuplicates = members.filter((member) => {
     const samePhone = normalizedPhone.length >= 8 && member.phone.replace(/\D/g, "") === normalizedPhone;
@@ -169,170 +180,180 @@ export default function MembersPage() {
   });
 
   return (
-    <div className="space-y-6">
-      {/* Top Header */}
-      <div className="brutalist-box p-6 bg-white flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <div className="font-mono text-xs font-bold text-neutral-600 mb-1">
-            회원 관리 ({members.length}명)
-          </div>
-          <h1 className="text-2xl font-black">회원 목록 및 패키지 관리</h1>
-          <p className="text-xs font-medium text-neutral-600 mt-1">
-            회원별 패키지 잔여 횟수와 회원 목표를 관리하고 맞춤 숙제를 발송합니다.
-          </p>
-        </div>
-
+    <div className="mx-auto max-w-[720px] space-y-6">
+      {/* D-2 · 회원 */}
+      <header className="flex items-center justify-between gap-4">
+        <h1 className="text-[28px] font-bold tracking-tight">회원</h1>
         <button
+          type="button"
           onClick={() => setShowAddModal(true)}
-          className="brutalist-btn-yellow text-sm font-black shrink-0"
+          className="ds-btn-text text-[15px]"
         >
-          + 회원 등록
+          <Plus className="size-5" strokeWidth={2} aria-hidden />
+          회원 등록
         </button>
-      </div>
+      </header>
 
-      {/* Free Tier Limit Warning Banner */}
-      {isFreeLimitReached && (
-        <div className="p-4 bg-yellow-100 border-2 border-black flex flex-col sm:flex-row sm:items-center justify-between gap-3 font-medium text-sm">
-          <div>
-            <span className="font-black bg-black text-white px-2 py-0.5 text-xs mr-2 font-mono">
-              FREE LIMIT
-            </span>
-            Free 플랜 최대 등록 한도(5명)에 도달했습니다.
-          </div>
-          <div className="text-xs font-mono text-neutral-700 font-bold">
-            추가 등록은 도입 담당자에게 문의해주세요.
-          </div>
-        </div>
-      )}
-
-      {/* Search Bar */}
-      <div className="flex items-center gap-2">
+      <label className="relative block">
+        <span className="sr-only">회원 검색</span>
+        <Search className="pointer-events-none absolute left-3.5 top-1/2 size-[18px] -translate-y-1/2 text-ink-tertiary" aria-hidden />
         <input
           type="text"
           value={searchTerm}
           onChange={(e) => setSearchTerm(e.target.value)}
-                  placeholder="회원 이름, 전화번호, 회원 목표 검색..."
-          className="brutalist-input text-sm"
+          placeholder="이름 · 전화번호 · 목표로 찾기"
+          className="ds-input pl-10 text-[15px]"
         />
-      </div>
+      </label>
 
-      {/* Member Cards / Table */}
-      {loading ? (
-        <div className="brutalist-box p-8 bg-white text-center font-bold">
-          회원 목록을 불러오는 중...
-        </div>
-      ) : filteredMembers.length === 0 ? (
-        <div className="brutalist-box p-8 bg-white text-center">
-          <p className="text-base font-bold text-neutral-600 mb-3">
-            {searchTerm ? "검색 결과가 없습니다." : "등록된 회원이 없습니다."}
-          </p>
-          <button
-            onClick={() => setShowAddModal(true)}
-            className="brutalist-btn-yellow text-sm font-black"
-          >
-            + 첫 회원 등록하기
-          </button>
-        </div>
-      ) : (
-        <div className="grid grid-cols-1 gap-4">
-          {filteredMembers.map((member) => {
-            const isExpiring = member.package_remaining <= 4;
+      {/* 재등록 상담: 원장님만 보는 요약 카드 */}
+      {renewalMembers.length > 0 && (
+        <Link href="/app/renewals" className="ds-press flex min-h-[72px] items-center gap-3 rounded-[20px] bg-subtle px-4 py-3">
+          <span className="min-w-0 flex-1">
+            <span className="block text-[15px] font-bold">재등록 상담 {renewalMembers.length}명</span>
+            <span className="mt-0.5 flex items-center gap-1 text-[13px] text-ink-tertiary">
+              <Lock className="size-3.5" aria-hidden />
+              원장님만 보여요
+            </span>
+          </span>
+          <span className="flex -space-x-2">
+            {renewalMembers.slice(0, 3).map((member) => (
+              <span key={member.id} className="rounded-full ring-2 ring-subtle">
+                <MemberAvatar id={member.id} name={member.name} size="sm" />
+              </span>
+            ))}
+          </span>
+          <ChevronRight className="size-5 shrink-0 text-ink-tertiary" aria-hidden />
+        </Link>
+      )}
 
-            return (
-              <div
-                key={member.id}
-                className={`brutalist-box p-5 bg-white flex flex-col md:flex-row md:items-center justify-between gap-4 transition-all ${
-                  isExpiring ? "border-l-8 border-l-yellow-400" : ""
-                }`}
-              >
-                <div className="space-y-2">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Link
-                      href={`/app/members/${member.id}`}
-                      className="text-lg font-black hover:underline"
-                    >
-                      {member.name}
-                    </Link>
-                    <span className="font-mono text-xs text-neutral-600">
-                      {member.phone}
-                    </span>
-                    <span
-                      className={`font-mono text-xs font-bold px-2 py-0.5 border border-black ${
-                        isExpiring
-                          ? "bg-yellow-300 text-yellow-950 font-black"
-                          : "bg-neutral-100 text-neutral-800"
-                      }`}
-                    >
-                      잔여 {member.package_remaining}회 / 총 {member.package_total}회
-                    </span>
-                    {isExpiring && (
-                      <span className="font-mono text-[11px] font-black bg-red-500 text-white px-1.5 py-0.5 border border-black">
-                        재등록 상담 임박
-                      </span>
-                    )}
-                  </div>
-
-                  <div className="text-sm font-bold text-neutral-800">
-                    <span className="text-xs font-mono bg-neutral-200 border border-neutral-400 px-1.5 py-0.5 mr-2">
-                      회원 목표
-                    </span>
-                    {member.end_state || "설정된 패키지 끝 상태 목표가 없습니다."}
-                  </div>
-                </div>
-
-                {/* Actions */}
-                <div className="flex flex-wrap items-center gap-2 shrink-0">
-                  <Link
-                    href={`/app/homework/new?memberId=${member.id}`}
-                    className="text-xs font-black px-3 py-1.5 border-2 border-black bg-yellow-400 hover:bg-yellow-300 shadow-[2px_2px_0px_0px_#000] active:translate-y-0.5"
-                  >
-                    숙제 작성
-                  </Link>
-                  <Link
-                    href={`/app/session/${member.id}`}
-                    className="text-xs font-bold px-3 py-1.5 border-2 border-black bg-black text-white hover:bg-neutral-800"
-                  >
-                    수업 준비
-                  </Link>
-                  <Link
-                    href={`/app/members/${member.id}`}
-                    className="text-xs font-bold px-3 py-1.5 border-2 border-black bg-white hover:bg-neutral-100"
-                  >
-                    상세보기
-                  </Link>
-                </div>
-              </div>
-            );
-          })}
+      {isFreeLimitReached && (
+        <div className="rounded-2xl border border-line px-4 py-3 text-sm">
+          <p className="font-semibold">Free 플랜 최대 등록 한도(5명)에 도달했어요.</p>
+          <p className="mt-0.5 text-[13px] text-ink-tertiary">추가 등록은 도입 담당자에게 문의해주세요.</p>
         </div>
       )}
 
-      {/* Add Member Modal */}
+      {errorMsg && !showAddModal && !loading && members.length === 0 && (
+        <div role="alert" className="flex items-center justify-between gap-3 rounded-2xl bg-red-50 px-4 py-3 text-sm font-semibold text-red-700">
+          <span>{errorMsg}</span>
+          <button type="button" onClick={() => void loadData()} className="ds-btn-text min-h-0 text-red-700">
+            다시 시도
+          </button>
+        </div>
+      )}
+
+      {loading ? (
+        <ul aria-busy="true" className="space-y-1">
+          {[0, 1, 2, 3].map((key) => (
+            <li key={key} className="flex min-h-[72px] items-center gap-3">
+              <span className="size-11 animate-pulse rounded-full bg-subtle" />
+              <span className="h-4 w-40 animate-pulse rounded bg-subtle" />
+            </li>
+          ))}
+        </ul>
+      ) : filteredMembers.length === 0 ? (
+        <div className="rounded-[20px] bg-subtle px-5 py-12 text-center">
+          <p className="text-[15px] font-semibold">
+            {searchTerm ? "찾는 회원이 없어요" : "아직 등록된 회원이 없어요"}
+          </p>
+          {!searchTerm && (
+            <button
+              type="button"
+              onClick={() => setShowAddModal(true)}
+              className="ds-btn-primary mt-4 text-[15px]"
+            >
+              첫 회원 등록하기
+            </button>
+          )}
+        </div>
+      ) : (
+        <section aria-label="전체 회원" className="space-y-1">
+          <h2 className="ds-eyebrow">전체 {filteredMembers.length}명</h2>
+          <motion.ul
+            variants={listContainerVariants}
+            initial={reduceMotion ? false : "hidden"}
+            animate="show"
+            className="divide-y divide-line"
+          >
+            {filteredMembers.map((member) => {
+              const isExpiring = member.package_remaining <= 4;
+              return (
+                <motion.li key={member.id} variants={listItemVariants} className="flex items-center gap-3 py-2">
+                  <Link href={`/app/members/${member.id}`} className="ds-press flex min-h-14 min-w-0 flex-1 items-center gap-3">
+                    <MemberAvatar id={member.id} name={member.name} size="md" />
+                    <span className="min-w-0 flex-1">
+                      <span className="flex items-center gap-2">
+                        <span className="truncate text-[16px] font-bold">{member.name}님</span>
+                        {isExpiring && <span className="ds-badge shrink-0">재등록 상담</span>}
+                      </span>
+                      <span className="block truncate text-[13px] text-ink-tertiary">
+                        {member.end_state || "목표 미설정"} · {member.phone}
+                      </span>
+                    </span>
+                    <span className={`shrink-0 text-[13px] ${isExpiring ? "font-bold text-ink" : "text-ink-tertiary"}`}>
+                      잔여 {member.package_remaining}회
+                    </span>
+                  </Link>
+                  <div className="hidden shrink-0 items-center gap-1 md:flex">
+                    <Link href={`/app/session/${member.id}`} className="ds-btn-text text-[13px] text-ink-secondary">
+                      수업 준비
+                    </Link>
+                    <Link href={`/app/homework/new?memberId=${member.id}`} className="ds-btn-text text-[13px]">
+                      숙제 보내기
+                    </Link>
+                  </div>
+                </motion.li>
+              );
+            })}
+          </motion.ul>
+        </section>
+      )}
+
+      {/* D-10 · 회원 등록 (모바일 바텀시트 / PC 가운데 카드) */}
       {showAddModal && (
-        <div className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4">
-          <div className="brutalist-box bg-white max-w-lg w-full p-6 space-y-4 max-h-[90vh] overflow-y-auto">
-            <div className="flex items-center justify-between pb-3 border-b-2 border-black">
-              <h3 className="text-lg font-black">회원 등록</h3>
+        <motion.div
+          className="ds-overlay"
+          initial={reduceMotion ? false : { opacity: 0 }}
+          animate={{ opacity: 1 }}
+          transition={BACKDROP_TRANSITION}
+          onClick={(event) => {
+            if (event.target === event.currentTarget) setShowAddModal(false);
+          }}
+        >
+          <motion.div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="member-create-title"
+            className="ds-sheet max-w-lg space-y-5"
+            initial={reduceMotion ? false : { y: 48, opacity: 0 }}
+            animate={{ y: 0, opacity: 1 }}
+            transition={SHEET_SPRING}
+          >
+            <div className="flex items-center justify-between">
+              <h3 id="member-create-title" className="text-xl font-bold">회원 등록</h3>
               <button
+                type="button"
                 onClick={() => setShowAddModal(false)}
-                className="font-mono text-sm font-bold px-2 py-0.5 border border-black hover:bg-neutral-100"
+                aria-label="닫기"
+                className="ds-press inline-flex size-10 items-center justify-center rounded-full text-ink-tertiary hover:bg-subtle"
               >
-                ✕
+                <X className="size-5" aria-hidden />
               </button>
             </div>
 
             {errorMsg && (
-              <div className="p-3 bg-red-100 border-2 border-black text-red-900 text-xs font-bold">
+              <div role="alert" className="rounded-xl bg-red-50 px-3.5 py-3 text-[13px] font-semibold text-red-700">
                 {errorMsg}
               </div>
             )}
 
-            <form onSubmit={handleCreateMember} className="space-y-4">
+            <form onSubmit={handleCreateMember} className="space-y-5">
               <fieldset className="space-y-2">
-                <legend className="block text-xs font-black uppercase font-mono mb-1">
+                <legend className="mb-2 block text-[13px] font-semibold text-ink-secondary">
                   등록 유형
                 </legend>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                   <button
                     type="button"
                     aria-pressed={memberKind === "new"}
@@ -340,14 +361,12 @@ export default function MembersPage() {
                       setMemberKind("new");
                       setDuplicateConfirmed(false);
                     }}
-                    className={`min-h-20 rounded-xl border-2 p-3 text-left ${
-                      memberKind === "new"
-                        ? "border-[var(--ui-accent)] bg-[var(--ui-accent-light)]"
-                        : "border-black bg-white"
+                    className={`ds-press min-h-20 rounded-2xl border p-3.5 text-left ${
+                      memberKind === "new" ? "border-ink border-2 bg-white" : "border-line bg-white"
                     }`}
                   >
-                    <span className="block text-sm font-black">신규 수강 회원</span>
-                    <span className="mt-1 block text-[11px] text-neutral-600">
+                    <span className="block text-[15px] font-bold">신규 수강 회원</span>
+                    <span className="mt-1 block text-xs text-ink-tertiary">
                       등록 횟수만 입력하면 잔여 횟수도 같게 시작합니다.
                     </span>
                   </button>
@@ -358,14 +377,12 @@ export default function MembersPage() {
                       setMemberKind("existing");
                       setDuplicateConfirmed(false);
                     }}
-                    className={`min-h-20 rounded-xl border-2 p-3 text-left ${
-                      memberKind === "existing"
-                        ? "border-[var(--ui-accent)] bg-[var(--ui-accent-light)]"
-                        : "border-black bg-white"
+                    className={`ds-press min-h-20 rounded-2xl border p-3.5 text-left ${
+                      memberKind === "existing" ? "border-ink border-2 bg-white" : "border-line bg-white"
                     }`}
                   >
-                    <span className="block text-sm font-black">기존 수강 회원 옮기기</span>
-                    <span className="mt-1 block text-[11px] text-neutral-600">
+                    <span className="block text-[15px] font-bold">기존 수강 회원 옮기기</span>
+                    <span className="mt-1 block text-xs text-ink-tertiary">
                       현재 잔여 횟수와 기존 기록을 함께 가져옵니다.
                     </span>
                   </button>
@@ -373,7 +390,7 @@ export default function MembersPage() {
               </fieldset>
 
               <div>
-                <label className="block text-xs font-black uppercase font-mono mb-1">
+                <label className="mb-1.5 block text-[13px] font-semibold text-ink-secondary">
                   회원 이름 *
                 </label>
                 <input
@@ -382,12 +399,12 @@ export default function MembersPage() {
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   placeholder="예: 김민수"
-                  className="brutalist-input text-sm"
+                  className="ds-input text-[15px]"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-black uppercase font-mono mb-1">
+                <label className="mb-1.5 block text-[13px] font-semibold text-ink-secondary">
                   연락처 (휴대폰) *
                 </label>
                 <input
@@ -396,30 +413,30 @@ export default function MembersPage() {
                   value={phone}
                   onChange={(e) => setPhone(e.target.value)}
                   placeholder="010-0000-0000"
-                  className="brutalist-input text-sm"
+                  className="ds-input text-[15px]"
                 />
               </div>
 
               {possibleDuplicates.length > 0 && (
-                <div className="rounded-xl border-2 border-amber-500 bg-amber-50 p-3 space-y-2">
-                  <p className="text-xs font-black">이미 등록된 회원 후보가 있습니다.</p>
+                <div className="space-y-2 rounded-2xl border border-line-strong p-3.5">
+                  <p className="text-[13px] font-bold">이미 등록된 회원 후보가 있어요</p>
                   <div className="space-y-1">
                     {possibleDuplicates.map((candidate) => (
                       <Link
                         key={candidate.id}
                         href={`/app/members/${candidate.id}`}
-                        className="block text-xs font-bold underline"
+                        className="block text-[13px] font-semibold underline underline-offset-2"
                       >
-                        {candidate.name} · {candidate.phone} 확인하기 →
+                        {candidate.name} · {candidate.phone} 확인하기
                       </Link>
                     ))}
                   </div>
-                  <label className="flex items-start gap-2 text-xs font-medium">
+                  <label className="flex items-start gap-2 text-[13px] text-ink-secondary">
                     <input
                       type="checkbox"
                       checked={duplicateConfirmed}
                       onChange={(event) => setDuplicateConfirmed(event.target.checked)}
-                      className="mt-0.5 size-4"
+                      className="mt-0.5 size-4 accent-[#111111]"
                     />
                     후보와 다른 사람임을 확인했습니다. 자동 병합하거나 패키지를 추가하지 않습니다.
                   </label>
@@ -428,7 +445,7 @@ export default function MembersPage() {
 
               <div className={`grid gap-3 ${memberKind === "existing" ? "grid-cols-2" : "grid-cols-1"}`}>
                 <div>
-                  <label className="block text-xs font-black uppercase font-mono mb-1">
+                  <label className="mb-1.5 block text-[13px] font-semibold text-ink-secondary">
                     {memberKind === "new" ? "등록 횟수" : "현재 이용권 등록 횟수"}
                   </label>
                   <input
@@ -437,12 +454,12 @@ export default function MembersPage() {
                     required
                     value={packageTotal}
                     onChange={(e) => setPackageTotal(Number(e.target.value))}
-                    className="brutalist-input text-sm"
+                    className="ds-input text-[15px]"
                   />
                 </div>
                 {memberKind === "existing" && (
                   <div>
-                    <label className="block text-xs font-black uppercase font-mono mb-1">
+                    <label className="mb-1.5 block text-[13px] font-semibold text-ink-secondary">
                       현재 잔여 횟수
                     </label>
                     <input
@@ -453,38 +470,38 @@ export default function MembersPage() {
                       required
                       value={packageRemaining}
                       onChange={(e) => setPackageRemaining(Number(e.target.value))}
-                      className="brutalist-input text-sm"
+                      className="ds-input text-[15px]"
                     />
                   </div>
                 )}
               </div>
 
               <div>
-                <label className="block text-xs font-black uppercase font-mono mb-1">
+                <label className="mb-1.5 block text-[13px] font-semibold text-ink-secondary">
                   패키지 만료일 (선택)
                 </label>
                 <input
                   type="date"
                   value={packageExpiresOn}
                   onChange={(e) => setPackageExpiresOn(e.target.value)}
-                  className="brutalist-input text-sm"
+                  className="ds-input text-[15px]"
                 />
               </div>
 
               {memberKind === "existing" && (
-                <div className="space-y-3 rounded-2xl border border-[var(--ui-border)] bg-[#FAFAF8] p-4">
+                <div className="space-y-3 rounded-2xl bg-subtle p-4">
                   <div>
-                    <h4 className="text-sm font-black">기존 기록 옮기기 <span className="font-medium text-neutral-500">(선택)</span></h4>
-                    <p className="mt-1 text-[11px] text-neutral-600">
+                    <h4 className="text-[15px] font-bold">기존 기록 옮기기 <span className="font-medium text-ink-tertiary">(선택)</span></h4>
+                    <p className="mt-1 text-xs text-ink-tertiary">
                       원문을 그대로 보관합니다. 수업 기록이나 수행률로 계산되지 않습니다.
                     </p>
                   </div>
                   <div>
-                    <label className="block text-xs font-black mb-1">기록 출처</label>
+                    <label className="mb-1.5 block text-[13px] font-semibold text-ink-secondary">기록 출처</label>
                     <select
                       value={importSource}
                       onChange={(event) => setImportSource(event.target.value as MemberImportSourceType)}
-                      className="brutalist-input text-sm"
+                      className="ds-input bg-white text-[15px]"
                     >
                       <option value="existing_note">기존 메모</option>
                       <option value="conversation">대화 기록</option>
@@ -493,44 +510,44 @@ export default function MembersPage() {
                     </select>
                   </div>
                   <div>
-                    <label className="block text-xs font-black mb-1">기존 기록 원문</label>
+                    <label className="mb-1.5 block text-[13px] font-semibold text-ink-secondary">기존 기록 원문</label>
                     <textarea
                       rows={5}
                       maxLength={20000}
                       value={importRawText}
                       onChange={(event) => setImportRawText(event.target.value)}
                       placeholder="카카오톡, 메모장, 노션 등의 필요한 기록만 붙여넣으세요."
-                      className="brutalist-input text-sm resize-y"
+                      className="ds-input resize-y bg-white text-[15px]"
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-black mb-1">다음 수업용 요약 (선택)</label>
+                    <label className="mb-1.5 block text-[13px] font-semibold text-ink-secondary">다음 수업용 요약 (선택)</label>
                     <textarea
                       rows={2}
                       maxLength={2000}
                       value={importSummary}
                       onChange={(event) => setImportSummary(event.target.value)}
                       placeholder="최근 운동, 주의점, 다음에 확인할 내용을 짧게 적어주세요."
-                      className="brutalist-input text-sm resize-y"
+                      className="ds-input resize-y bg-white text-[15px]"
                     />
                   </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                     <div>
-                      <label className="block text-xs font-black mb-1">기록 시작일 (선택)</label>
+                      <label className="mb-1.5 block text-[13px] font-semibold text-ink-secondary">기록 시작일 (선택)</label>
                       <input
                         type="date"
                         value={importRecordedFrom}
                         onChange={(event) => setImportRecordedFrom(event.target.value)}
-                        className="brutalist-input text-sm"
+                        className="ds-input bg-white text-[15px]"
                       />
                     </div>
                     <div>
-                      <label className="block text-xs font-black mb-1">기록 종료일 (선택)</label>
+                      <label className="mb-1.5 block text-[13px] font-semibold text-ink-secondary">기록 종료일 (선택)</label>
                       <input
                         type="date"
                         value={importRecordedTo}
                         onChange={(event) => setImportRecordedTo(event.target.value)}
-                        className="brutalist-input text-sm"
+                        className="ds-input bg-white text-[15px]"
                       />
                     </div>
                   </div>
@@ -538,10 +555,10 @@ export default function MembersPage() {
               )}
 
               <div>
-                <label className="block text-xs font-black uppercase font-mono mb-1">
+                <label className="mb-1.5 block text-[13px] font-semibold text-ink-secondary">
                   회원 목표 한 줄 *
                 </label>
-                <p className="text-[11px] text-neutral-600 mb-1 font-medium">
+                <p className="mb-1.5 text-xs text-ink-tertiary">
                   이 패키지가 끝날 때 회원이 도달할 구체적인 몸의 상태를 씁니다.
                 </p>
                 <input
@@ -550,29 +567,29 @@ export default function MembersPage() {
                   value={endState}
                   onChange={(e) => setEndState(e.target.value)}
                   placeholder="예: 허리 통증 없이 데드리프트 80kg 자율 수행"
-                  className="brutalist-input text-sm"
+                  className="ds-input text-[15px]"
                 />
               </div>
 
-              <div className="pt-3 border-t-2 border-black flex justify-end gap-2">
+              <div className="flex gap-2 pt-1">
                 <button
                   type="button"
                   onClick={() => setShowAddModal(false)}
-                  className="brutalist-btn-secondary text-xs"
+                  className="ds-btn-secondary flex-1 text-[15px]"
                 >
                   취소
                 </button>
                 <button
                   type="submit"
                   disabled={isSubmitting}
-                  className="brutalist-btn-primary text-xs font-black"
+                  className="ds-btn-primary flex-[2] text-[15px]"
                 >
                   {isSubmitting ? "저장 중..." : "회원 등록 완료"}
                 </button>
               </div>
             </form>
-          </div>
-        </div>
+          </motion.div>
+        </motion.div>
       )}
     </div>
   );

@@ -89,20 +89,20 @@ export function DemoAssignLayer({ target, onClose }: { target: DemoAssignTarget 
           side="bottom"
           className="mx-auto max-h-[92dvh] w-full max-w-lg gap-0 overflow-y-auto rounded-t-[28px] bg-white px-6 pb-[max(env(safe-area-inset-bottom),16px)] pt-3"
         >
-          <span className="mx-auto mb-4 h-1.5 w-11 rounded-full bg-slate-200" aria-hidden />
+          <span className="mx-auto mb-4 h-1.5 w-11 rounded-full bg-pressed" aria-hidden />
           <div className="text-center">
-            <span className="mx-auto mb-2 inline-flex size-12 items-center justify-center rounded-full bg-emerald-100 text-emerald-600">
+            <span className="mx-auto mb-2 inline-flex size-12 items-center justify-center rounded-full bg-subtle text-ink">
               <Check className="size-6 stroke-[3]" aria-hidden />
             </span>
-            <SheetTitle className="text-xl font-black tracking-tight text-slate-900">
+            <SheetTitle className="text-xl font-bold tracking-tight text-ink">
               {shared?.memberName ?? "회원"}님 숙제 준비 완료!
             </SheetTitle>
-            <SheetDescription className="mt-1 text-sm text-slate-500">
+            <SheetDescription className="mt-1 text-sm text-ink-tertiary">
               실제 서비스에선 이 문구를 카카오톡으로 보내요. 체험 모드는 전송·저장하지 않아요.
             </SheetDescription>
           </div>
 
-          <pre className="mt-4 max-h-48 overflow-y-auto whitespace-pre-wrap break-words rounded-2xl border border-[var(--ui-border)] bg-slate-50 p-4 font-sans text-sm leading-relaxed text-slate-800">
+          <pre className="mt-4 max-h-48 overflow-y-auto whitespace-pre-wrap break-words rounded-2xl border border-[var(--ui-border)] bg-subtle p-4 font-sans text-sm leading-relaxed text-ink-secondary">
             {kakaoText}
           </pre>
 
@@ -110,7 +110,7 @@ export function DemoAssignLayer({ target, onClose }: { target: DemoAssignTarget 
             <button
               type="button"
               onClick={copyKakaoText}
-              className="flex min-h-16 w-full items-center justify-center gap-2 rounded-2xl bg-[#FEE500] text-base font-black text-[#191919] transition-transform active:scale-[0.98]"
+              className="flex min-h-16 w-full items-center justify-center gap-2 rounded-2xl bg-[#FEE500] text-base font-bold text-[#191919] transition-transform active:scale-[0.98]"
             >
               <MessageCircle className="size-5 fill-current" aria-hidden />
               {copied ? "복사 완료! 카톡에 붙여넣기" : "카톡 메시지 복사"}
@@ -121,7 +121,7 @@ export function DemoAssignLayer({ target, onClose }: { target: DemoAssignTarget 
                 target="_blank"
                 rel="noopener noreferrer"
                 onClick={() => vibrate(8)}
-                className="flex min-h-16 flex-col items-center justify-center gap-0.5 rounded-2xl border border-[var(--ui-border)] bg-white text-sm font-bold text-slate-800 transition-transform active:scale-[0.98]"
+                className="flex min-h-16 flex-col items-center justify-center gap-0.5 rounded-2xl border border-[var(--ui-border)] bg-white text-sm font-bold text-ink-secondary transition-transform active:scale-[0.98]"
               >
                 <ExternalLink className="size-4" aria-hidden />
                 회원 체험 화면 열기
@@ -131,7 +131,7 @@ export function DemoAssignLayer({ target, onClose }: { target: DemoAssignTarget 
                 target="_blank"
                 rel="noopener noreferrer"
                 onClick={() => vibrate(8)}
-                className="flex min-h-16 flex-col items-center justify-center gap-0.5 rounded-2xl border border-[var(--ui-border)] bg-white text-sm font-bold text-slate-800 transition-transform active:scale-[0.98]"
+                className="flex min-h-16 flex-col items-center justify-center gap-0.5 rounded-2xl border border-[var(--ui-border)] bg-white text-sm font-bold text-ink-secondary transition-transform active:scale-[0.98]"
               >
                 <FileBarChart className="size-4" aria-hidden />
                 리포트 미리보기
@@ -140,7 +140,7 @@ export function DemoAssignLayer({ target, onClose }: { target: DemoAssignTarget 
             <button
               type="button"
               onClick={closeAll}
-              className="min-h-16 w-full rounded-2xl text-sm font-bold text-slate-500 transition-transform active:scale-[0.98]"
+              className="min-h-16 w-full rounded-2xl text-sm font-bold text-ink-tertiary transition-transform active:scale-[0.98]"
             >
               완료하고 닫기
             </button>

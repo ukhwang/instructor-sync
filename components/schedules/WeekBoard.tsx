@@ -14,6 +14,8 @@ import {
   type LessonBlock,
 } from "@/lib/schedule-schemas";
 import { BADGE_META, formatTime } from "@/lib/schedule-display";
+import { avatarTone } from "@/lib/avatar-color";
+import { CARD_SPRING, EASE_OUT, PRESS_SCALE } from "@/lib/motion";
 
 export { BADGE_META, formatTime };
 
@@ -25,7 +27,7 @@ export const ROW_HEIGHT_PX = 56; // 30분 = 56px (터치 타깃 최소 56px)
 const DAY_START_MIN = BUSINESS_START_HOUR_KST * 60;
 const DAY_END_MIN = BUSINESS_END_HOUR_KST * 60;
 const SLOT_COUNT = (DAY_END_MIN - DAY_START_MIN) / SLOT_MINUTES;
-const TOSS_EASE = [0.16, 1, 0.3, 1] as const;
+const TOSS_EASE = EASE_OUT;
 const WEEKDAY_LABELS = ["월", "화", "수", "목", "금", "토", "일"] as const;
 
 function formatMinute(minute: number): string {
@@ -89,7 +91,7 @@ export function WeekBoard({
   };
 
   return (
-    <div className="rounded-[var(--ui-radius-md)] border border-[var(--ui-border)] bg-white shadow-[var(--ui-shadow-soft)]">
+    <div className="rounded-[var(--ui-radius-lg)] border border-[var(--ui-border)] bg-white">
       {/* 요일 스트립 (모바일: 요일 선택 / 데스크톱: 열 머리글) */}
       <div
         className="grid rounded-t-[var(--ui-radius-md)] border-b border-[var(--ui-border)] bg-white"
@@ -111,23 +113,23 @@ export function WeekBoard({
               onClick={() => onSelectDay(index)}
               className={cn(
                 "flex min-h-16 flex-col items-center justify-center gap-0.5 py-2 transition-transform duration-150 active:scale-95 [-webkit-tap-highlight-color:transparent]",
-                isActive && "bg-[var(--ui-accent-light)]",
+                isActive && "bg-subtle",
               )}
             >
-              <span className={cn("text-xs font-semibold", isToday ? "text-[var(--ui-accent)]" : "text-neutral-500")}>
+              <span className={cn("text-xs font-semibold", isToday ? "text-ink" : "text-ink-tertiary")}>
                 {WEEKDAY_LABELS[index]}
               </span>
               <span
                 className={cn(
                   "flex size-8 items-center justify-center rounded-full text-base font-bold tabular-nums",
-                  isToday ? "bg-[var(--ui-accent)] text-white" : "text-neutral-900",
+                  isToday ? "bg-ink text-white" : "text-ink",
                 )}
               >
                 {Number(date.slice(8, 10))}
               </span>
               <span className="flex h-1.5 gap-0.5" aria-label={`수업 ${count}개`}>
                 {Array.from({ length: Math.min(count, 4) }, (_, i) => (
-                  <span key={i} className="size-1.5 rounded-full bg-[var(--ui-accent)]" />
+                  <span key={i} className="size-1.5 rounded-full bg-ink" />
                 ))}
               </span>
             </button>
@@ -158,7 +160,7 @@ export function WeekBoard({
             return (
               <span
                 key={minute}
-                className="absolute right-2 -translate-y-1/2 font-mono text-[11px] text-neutral-500"
+                className="absolute right-2 -translate-y-1/2 text-[11px] tabular-nums text-ink-tertiary"
                 style={{ top: i * 2 * ROW_HEIGHT_PX }}
               >
                 {i === 0 ? "" : formatMinute(minute)}
@@ -228,12 +230,12 @@ function DayColumn({
             onClick={() => onSlotPress(date, minute)}
             aria-label={`${dateLabel} ${formatMinute(minute)} 수업 추가`}
             className={cn(
-              "group absolute inset-x-0 flex items-center justify-center transition-colors duration-150 active:bg-[var(--ui-accent-light)] [-webkit-tap-highlight-color:transparent]",
+              "group absolute inset-x-0 flex items-center justify-center transition-colors duration-150 active:bg-subtle [-webkit-tap-highlight-color:transparent]",
               i % 2 === 1 ? "border-b border-[var(--ui-border)]" : "border-b border-dashed border-neutral-100",
             )}
             style={{ top: i * ROW_HEIGHT_PX, height: ROW_HEIGHT_PX }}
           >
-            <span className="text-lg font-bold text-[var(--ui-accent)] opacity-0 transition-opacity group-hover:opacity-60">+</span>
+            <span className="text-lg font-bold text-ink-tertiary opacity-0 transition-opacity group-hover:opacity-60">+</span>
           </button>
         );
       })}
@@ -244,8 +246,8 @@ function DayColumn({
           className="pointer-events-none absolute inset-x-0 z-20 flex items-center"
           style={{ top: ((nowMinute - DAY_START_MIN) / SLOT_MINUTES) * ROW_HEIGHT_PX }}
         >
-          <span className="-ml-1 size-2 rounded-full bg-rose-500" />
-          <span className="h-0.5 flex-1 bg-rose-500" />
+          <span className="-ml-1 size-2 rounded-full bg-ink" />
+          <span className="h-px flex-1 bg-ink" />
         </div>
       )}
 
@@ -275,28 +277,28 @@ function LessonBlockCard({ lesson, onPress }: { lesson: LessonBlock; onPress: (l
       initial={{ opacity: 0, scale: 0.94, y: 6 }}
       animate={{ opacity: 1, scale: 1, y: 0 }}
       exit={{ opacity: 0, scale: 0.94 }}
-      transition={{ type: "spring", damping: 26, stiffness: 320 }}
-      whileTap={{ scale: 0.96 }}
+      transition={CARD_SPRING}
+      whileTap={{ scale: PRESS_SCALE }}
       onClick={() => !lesson.pending && onPress(lesson.id)}
       disabled={lesson.pending}
       aria-label={`${formatTime(lesson.startsAt)} ${lesson.memberName}님 수업, ${meta.label}${isCompleted ? ", 완료" : ""}${isNoShow ? ", 노쇼" : ""}`}
       className={cn(
-        "absolute inset-x-1 z-10 flex flex-col items-start overflow-hidden rounded-xl border-l-4 px-2.5 py-1.5 text-left shadow-sm will-change-transform [-webkit-tap-highlight-color:transparent]",
+        "absolute inset-x-1 z-10 flex flex-col items-start overflow-hidden rounded-xl px-2.5 py-1.5 text-left [-webkit-tap-highlight-color:transparent]",
         meta.block,
-        lesson.pending && "border-dashed opacity-70",
-        (isCompleted || isNoShow) && "opacity-55 saturate-50",
+        lesson.pending && "opacity-70 outline-1 outline-dashed outline-line-strong",
+        (isCompleted || isNoShow) && "opacity-50",
       )}
-      style={{ top: top + 2, height }}
+      style={{ top: top + 2, height, backgroundColor: avatarTone(lesson.memberId).bg }}
     >
       <span className="flex w-full items-center gap-1.5">
         <span className={cn("size-2 shrink-0 rounded-full", meta.dot)} aria-hidden />
         <span className={cn("truncate text-[15px] font-bold leading-tight", isNoShow && "line-through")}>
           {lesson.memberName}
         </span>
-        {isCompleted && <Check className="ml-auto size-4 shrink-0 text-emerald-600" aria-hidden />}
+        {isCompleted && <Check className="ml-auto size-4 shrink-0 text-ink" aria-hidden />}
         {lesson.pending && <Loader2 className="ml-auto size-3.5 shrink-0 animate-spin" aria-hidden />}
       </span>
-      <span className="font-mono text-[11px] leading-tight opacity-80">
+      <span className="text-[11px] tabular-nums leading-tight opacity-80">
         {formatTime(lesson.startsAt)}–{formatTime(lesson.endsAt)}
         {isNoShow ? " · 노쇼" : ""}
       </span>

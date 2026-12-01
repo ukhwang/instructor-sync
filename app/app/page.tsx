@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Suspense } from "react";
+import { ChevronRight } from "lucide-react";
 import { getMembers, getAllHomeworks } from "@/lib/db-server";
 import { getSeoulDateTimeString } from "@/lib/token";
 import { buildCareQueue, CARE_QUEUE_LABELS } from "@/lib/care-queue";
@@ -7,7 +8,10 @@ import { QuickAssignTrigger } from "@/components/homework/QuickAssignTrigger";
 import { DashboardBriefingSection, DashboardBriefingSkeleton } from "@/components/briefing/DashboardBriefingSection";
 import { getTodayLessons } from "@/lib/schedule-server";
 import type { LessonBlock } from "@/lib/schedule-schemas";
-import { BADGE_META, formatTime } from "@/lib/schedule-display";
+import { formatTime } from "@/lib/schedule-display";
+import { MemberAvatar } from "@/components/design/MemberAvatar";
+import { UrgentBanner } from "@/components/dashboard/UrgentBanner";
+import type { HomeworkStatus } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
@@ -15,6 +19,38 @@ function pickNextLesson(lessons: LessonBlock[]): LessonBlock | null {
   const nowMs = Date.now();
   return lessons.find((lesson) => lesson.status === "scheduled" && Date.parse(lesson.endsAt) > nowMs) ?? null;
 }
+
+/** 타임라인 '지금' 선이 들어갈 위치 (지금 이후 시작하는 첫 수업 앞) */
+function nowMarkerIndex(lessons: LessonBlock[]): number {
+  const nowMs = Date.now();
+  const index = lessons.findIndex((lesson) => Date.parse(lesson.startsAt) > nowMs);
+  return index === -1 ? lessons.length : index;
+}
+
+function currentSeoulClock(): { time: string; date: string } {
+  const now = new Date();
+  return {
+    time: formatTime(now.toISOString()),
+    date: new Intl.DateTimeFormat("ko-KR", {
+      timeZone: "Asia/Seoul",
+      month: "long",
+      day: "numeric",
+      weekday: "long",
+    }).format(now),
+  };
+}
+
+const HOMEWORK_STATUS_LABEL: Record<HomeworkStatus, string> = {
+  draft: "초안",
+  sent: "보냄 · 아직 안 열어봄",
+  opened: "열어봄 · 기록 전",
+  logged: "기록 남김",
+  revoked: "링크 끔",
+  assigned: "보냄",
+  in_progress: "하는 중",
+  completed: "완료",
+  expired: "링크 만료",
+};
 
 export default async function TrainerDashboardPage() {
   // These authenticated Supabase reads are independent. Starting them together
@@ -36,351 +72,277 @@ export default async function TrainerDashboardPage() {
   const briefingTitle = nextLesson ? `${formatTime(nextLesson.startsAt)} 수업 3초 브리핑` : "수업 전 3초 브리핑";
 
   // Calculate Funnel Metrics
-  const totalMembers = members.length;
-  const expiringMembers = members.filter((m) => (m.package_remaining ?? 0) <= 4);
   const totalHomeworks = homeworks.length;
-  
   const openedHomeworks = homeworks.filter(
     (h) => h.status === "opened" || h.status === "logged"
   ).length;
   const loggedHomeworks = homeworks.filter((h) => h.status === "logged").length;
-
   const openRate =
     totalHomeworks > 0 ? Math.round((openedHomeworks / totalHomeworks) * 100) : 0;
   const logRate =
     openedHomeworks > 0 ? Math.round((loggedHomeworks / openedHomeworks) * 100) : 0;
 
+  // 긴급: 오늘 수업 회원 중 통증 기록이 있는 사람 (기존 스케줄 뱃지 값 그대로 사용)
+  const painLesson = todayLessons.find((lesson) => lesson.badge === "pain" && lesson.status === "scheduled");
+  const clock = currentSeoulClock();
+  const markerAt = nowMarkerIndex(todayLessons);
+  const careMemberIds = new Set(careQueue.map((entry) => entry.member.id));
+  const sideMembers = [
+    ...careQueue.map((entry) => entry.member),
+    ...members.filter((member) => !careMemberIds.has(member.id)),
+  ].slice(0, 6);
+
+  const nowLine = (
+    <li key="now-marker" aria-label={`지금 ${clock.time}`} className="flex items-center gap-3 py-1">
+      <span className="w-12 shrink-0 text-xs font-bold tabular-nums text-ink">{clock.time}</span>
+      <span className="size-2 shrink-0 rounded-full bg-ink" aria-hidden />
+      <span className="h-px flex-1 bg-ink" aria-hidden />
+    </li>
+  );
+
   return (
-    <div className="space-y-8">
-      {/* Welcome Banner */}
-      <div className="brutalist-box p-6 bg-white flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div>
-          <div className="font-mono text-xs font-bold text-neutral-600 mb-1">
-            강사 홈 대시보드
+    <div className="space-y-10">
+      {/* 머리말: 오늘 + 날짜 */}
+      <header className="flex items-end justify-between gap-4">
+        <h1 className="text-[28px] font-bold tracking-tight">오늘</h1>
+        <div className="flex items-center gap-3">
+          <span className="text-sm text-ink-tertiary">{clock.date}</span>
+          <div className="hidden lg:block">
+            <QuickAssignTrigger
+              members={members}
+              buttonLabel="숙제 보내기"
+              buttonClassName="ds-btn-secondary text-sm"
+            />
           </div>
-          <h1 className="text-2xl md:text-3xl font-bold tracking-tight">
-            강사님의 수업 연결 현황
-          </h1>
-          <p className="text-sm font-medium text-neutral-700 mt-1">
-            수업 전 회원의 기록을 확인하고, 자연스럽게 대화를 시작하세요.
-          </p>
         </div>
-        <div className="flex flex-wrap gap-3 items-center">
-          <QuickAssignTrigger members={members} />
-          <Link
-            href="/app/members"
-            className="brutalist-btn-secondary text-sm font-bold"
-          >
-            회원 추가
-          </Link>
-        </div>
-      </div>
+      </header>
 
-      {/* 오늘 수업 (스케줄러) */}
-      <section aria-label="오늘 수업" className="space-y-2">
-        <div className="flex items-center justify-between">
-          <h2 className="text-xl font-bold tracking-tight">오늘 수업 {todayLessons.length > 0 && <span className="text-[var(--ui-accent)]">{todayLessons.length}</span>}</h2>
-          <Link href="/app/schedules" className="text-sm font-bold text-[var(--ui-accent)]">
-            주간 스케줄 →
-          </Link>
-        </div>
-        {todayLessons.length === 0 ? (
-          <Link
-            href="/app/schedules"
-            className="brutalist-box-sm flex min-h-16 items-center justify-center bg-white p-4 text-sm font-semibold text-neutral-600"
-          >
-            오늘 예약된 수업이 없어요. 스케줄에서 빈 시간을 눌러 예약하세요.
-          </Link>
-        ) : (
-          <ul className="grid gap-2 sm:grid-cols-2">
-            {todayLessons.map((lesson) => {
-              const meta = BADGE_META[lesson.badge];
-              const done = lesson.status !== "scheduled";
-              return (
-                <li key={lesson.id}>
-                  <Link
-                    href={`/app/schedules?lesson=${lesson.id}`}
-                    className={`brutalist-box-sm flex min-h-16 items-center gap-3 bg-white p-3 transition-transform active:scale-[0.98] ${done ? "opacity-60" : ""}`}
-                  >
-                    <span className="font-mono text-sm font-bold tabular-nums">{formatTime(lesson.startsAt)}</span>
-                    <span className={`size-2.5 shrink-0 rounded-full ${meta.dot}`} aria-hidden />
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate font-bold">{lesson.memberName}님</span>
-                      <span className="block truncate text-xs text-neutral-500">{lesson.homeworkSummary}</span>
-                    </span>
-                    {lesson.status === "completed" && <span className="text-xs font-bold text-emerald-600">완료</span>}
-                    {lesson.status === "no_show" && <span className="text-xs font-bold text-neutral-500">노쇼</span>}
-                  </Link>
-                </li>
-              );
-            })}
-          </ul>
-        )}
-      </section>
-
-      {/* 3초 AI 수업 브리핑 카드: 본문과 분리해 스트리밍 (워터폴 제거) */}
-      {primaryMemberId && (
-        <Suspense key={primaryMemberId} fallback={<DashboardBriefingSkeleton title={briefingTitle} />}>
-          <DashboardBriefingSection memberId={primaryMemberId} title={briefingTitle} />
-        </Suspense>
+      {painLesson && (
+        <UrgentBanner
+          href={`/app/session/${painLesson.memberId}`}
+          message={`${painLesson.memberName}님이 통증을 남겼어요${painLesson.homeworkSummary ? ` · ${painLesson.homeworkSummary}` : ""}`}
+        />
       )}
 
-      {/* Funnel Metrics Grid */}
-      <div>
-        <div className="flex items-center justify-between mb-3">
-          <h2 className="text-xl font-semibold tracking-tight">오늘의 흐름</h2>
-          <span className="text-xs font-mono text-neutral-600">
-            실시간 집계
-          </span>
-        </div>
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 sm:gap-4">
-          <div className="brutalist-box-sm p-4 bg-white">
-            <div className="text-xs font-mono font-bold text-neutral-600">
-              전체 관리 회원
-            </div>
-            <div className="text-2xl sm:text-3xl font-black mt-1">
-              {totalMembers}
-              <span className="text-xs font-normal text-neutral-500 ml-1">명</span>
-            </div>
-          </div>
-
-          <div className="brutalist-box-sm p-4 bg-white">
-            <div className="text-xs font-mono font-bold text-neutral-600">
-              링크 오픈율
-            </div>
-            <div className="text-2xl sm:text-3xl font-black mt-1">
-              {openRate}
-              <span className="text-xs font-normal text-neutral-500 ml-1">%</span>
-            </div>
-            <div className="text-[11px] font-mono text-neutral-500 mt-1">
-              {openedHomeworks}/{totalHomeworks}건 열람
-            </div>
-          </div>
-
-          <div className="brutalist-box-sm p-4 bg-white">
-            <div className="text-xs font-mono font-bold text-neutral-600">
-              오픈 후 기록률
-            </div>
-            <div className="text-2xl sm:text-3xl font-black mt-1">
-              {logRate}
-              <span className="text-xs font-normal text-neutral-500 ml-1">%</span>
-            </div>
-            <div className="text-[11px] font-mono text-neutral-500 mt-1">
-              완료+못함 제출 비율
-            </div>
-          </div>
-
-          <div className="brutalist-box-sm p-4 bg-white border-l-4 border-l-black">
-            <div className="text-xs font-mono font-bold text-neutral-600">
-              숙제 응답
-            </div>
-            <div className="text-2xl sm:text-3xl font-black mt-1 text-black">
-              {loggedHomeworks}
-              <span className="text-xs font-normal text-neutral-500 ml-1">건</span>
-            </div>
-            <div className="text-[11px] font-mono text-neutral-500 mt-1">
-              오프닝 멘트 준비됨
-            </div>
-          </div>
-
-          <Link
-            href="/app/renewals"
-            className="brutalist-box-sm p-4 bg-yellow-100 hover:bg-yellow-200 transition-colors block cursor-pointer"
-          >
-            <div className="text-xs font-mono font-bold text-yellow-900">
-              만료 임박 (잔여≤4)
-            </div>
-            <div className="text-2xl sm:text-3xl font-black mt-1 text-yellow-950">
-              {expiringMembers.length}
-              <span className="text-xs font-normal text-neutral-600 ml-1">명</span>
-            </div>
-            <div className="text-[11px] font-mono text-yellow-800 font-bold mt-1">
-              상담 카드 보기 →
-            </div>
-          </Link>
-        </div>
-      </div>
-
-      {/* Rule-based consultation and care queue */}
-      <div>
-        <div className="flex flex-wrap items-end justify-between gap-2 mb-3">
-          <div>
-            <h2 className="text-lg font-black tracking-tight">상담/케어 큐</h2>
-            <p className="text-xs text-neutral-600 font-medium mt-0.5">
-              잔여 수업과 최근 14일 숙제 기록을 기준으로 확인할 회원입니다.
-            </p>
-          </div>
-          <span className="text-xs font-mono text-neutral-600">
-            확인 필요 {careQueue.length}명
-          </span>
-        </div>
-
-        {careQueue.length === 0 ? (
-          <div className="brutalist-box-sm p-5 bg-white text-sm font-bold text-neutral-600">
-            현재 확인이 필요한 회원이 없습니다.
-          </div>
-        ) : (
-          <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-            {careQueue.map((entry) => (
-              <div
-                key={entry.member.id}
-                className="brutalist-box-sm p-4 bg-white border-l-4 border-l-yellow-400"
-              >
-                <div className="flex items-start justify-between gap-3">
-                  <div>
-                    <Link
-                      href={`/app/members/${entry.member.id}`}
-                      className="font-black hover:underline"
-                    >
-                      {entry.member.name}
-                    </Link>
-                    <div className="text-[11px] font-mono text-neutral-600 mt-1">
-                      잔여 {entry.member.package_remaining}회 / 총 {entry.member.package_total}회
-                    </div>
-                  </div>
-                  {entry.completionRate !== null && (
-                    <div className="text-right shrink-0">
-                      <div className="text-lg font-black">{entry.completionRate}%</div>
-                      <div className="text-[10px] font-mono text-neutral-500">
-                        14일 수행률
-                      </div>
-                    </div>
-                  )}
-                </div>
-
-                <div className="flex flex-wrap gap-1.5 mt-3">
-                  {entry.reasons.map((reason) => (
-                    <span
-                      key={reason}
-                      className="text-[11px] font-bold border border-black bg-yellow-100 px-2 py-0.5"
-                    >
-                      {CARE_QUEUE_LABELS[reason]}
-                    </span>
-                  ))}
-                </div>
-
-                <div className="flex items-center justify-between gap-2 mt-4 pt-3 border-t border-neutral-300">
-                  <span className="text-[11px] text-neutral-600">
-                    최근 숙제 {entry.completedCount}/{entry.assignedCount}건 수행
-                  </span>
-                  <Link
-                    href={
-                      entry.reasons.includes("consultation")
-                        ? "/app/renewals"
-                        : `/app/session/${entry.member.id}`
-                    }
-                    className="text-xs font-black underline underline-offset-2"
-                  >
-                    확인하기 →
-                  </Link>
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
-
-      {/* Recent Homeworks Section */}
-      <div className="brutalist-box p-6 bg-white">
-        <div className="flex flex-wrap items-center justify-between gap-2 mb-4 pb-3 border-b-2 border-black">
-          <div>
-            <h2 className="text-xl font-semibold">최근 활동</h2>
-            <p className="text-xs text-neutral-600 font-medium mt-0.5">
-              회원이 기록을 남기면 즉시 다음 수업 오프닝 멘트가 완성됩니다.
-            </p>
-          </div>
-          <Link
-            href="/app/homework/new"
-            className="text-xs font-bold px-3 py-1.5 border-2 border-black bg-black text-white hover:bg-neutral-800"
-          >
-            + 숙제 링크 생성
-          </Link>
-        </div>
-
-        {homeworks.length === 0 ? (
-          <div className="py-12 text-center">
-            <p className="text-base font-bold text-neutral-600 mb-4">
-              아직 발송된 숙제가 없습니다.
-            </p>
-            <Link
-              href="/app/homework/new"
-              className="brutalist-btn-yellow text-sm font-black"
-            >
-              첫 숙제 링크 만들기 (2분 완성)
+      <div className="grid gap-10 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)_minmax(0,0.85fr)] lg:gap-6">
+        {/* ① 오늘 수업 타임라인 (D-1 / E-1 왼쪽) */}
+        <section aria-label="오늘 수업" className="min-w-0 space-y-3">
+          <div className="flex items-center justify-between">
+            <h2 className="ds-section-title">
+              {clock.date.replace(/\s\S+요일$/, "")}{" "}
+              <span className="ml-1 text-sm font-medium text-ink-tertiary">수업 {todayLessons.length}개</span>
+            </h2>
+            <Link href="/app/schedules" className="text-sm font-semibold text-ink-tertiary hover:text-ink">
+              주간 스케줄
             </Link>
           </div>
-        ) : (
-          <div className="divide-y-2 divide-neutral-200">
-            {homeworks.map((hw) => {
-              const statusBadges: Record<string, { label: string; bg: string }> = {
-                draft: { label: "초안", bg: "bg-neutral-200 text-neutral-800" },
-                sent: { label: "링크 발송됨", bg: "bg-blue-100 text-blue-900" },
-                opened: { label: "회원 열람함", bg: "bg-purple-100 text-purple-900" },
-                logged: { label: "기록 제출 완료", bg: "bg-green-200 text-green-950 font-bold" },
-                revoked: { label: "링크 무효화됨", bg: "bg-neutral-300 text-neutral-600" },
-              };
-              const badge = statusBadges[hw.status] || statusBadges.sent;
 
-              return (
-                <div
-                  key={hw.id}
-                  className="py-4 flex flex-col md:flex-row md:items-center justify-between gap-4 hover:bg-neutral-50 px-2 -mx-2 transition-colors"
-                >
-                  <div className="space-y-1.5 max-w-2xl">
-                    <div className="flex items-center gap-2">
-                      <span className="text-base font-black">
-                        {hw.member?.name || "회원"}
-                      </span>
-                      <span
-                        className={`text-[11px] font-mono px-2 py-0.5 border border-black ${badge.bg}`}
-                      >
-                        {badge.label}
-                      </span>
-                      <span className="text-xs font-mono text-neutral-500">
-                        {hw.created_at ? getSeoulDateTimeString(hw.created_at) : ""}
-                      </span>
-                    </div>
-
-                    <p className="text-sm font-bold text-neutral-800 line-clamp-1">
-                      <span className="font-mono text-xs bg-neutral-100 border border-neutral-300 px-1 py-0.2 mr-1.5">
-                        이유
-                      </span>
-                      {hw.why}
-                    </p>
-
-                    {hw.items && hw.items.length > 0 && (
-                      <div className="flex flex-wrap gap-1.5 text-xs text-neutral-600">
-                        {hw.items.map((item, idx) => (
-                          <span
-                            key={idx}
-                            className="bg-white border border-neutral-400 px-2 py-0.5 font-medium"
-                          >
-                            {item.name} ({item.target_sets}세트 {item.target_reps})
+          {todayLessons.length === 0 ? (
+            <Link
+              href="/app/schedules"
+              className="ds-card ds-press flex min-h-24 flex-col items-center justify-center gap-1 p-5 text-center"
+            >
+              <span className="text-[15px] font-semibold">오늘 예약된 수업이 없어요</span>
+              <span className="text-sm text-ink-tertiary">스케줄에서 빈 시간을 눌러 예약하세요</span>
+            </Link>
+          ) : (
+            <ol className="space-y-3">
+              {todayLessons.map((lesson, index) => {
+                const done = lesson.status !== "scheduled";
+                const isNext = nextLesson?.id === lesson.id;
+                const row = (
+                  <li key={lesson.id} className="flex items-start gap-3">
+                    <span className={`w-12 shrink-0 pt-4 text-[15px] font-bold tabular-nums ${done ? "text-ink-tertiary" : "text-ink-secondary"}`}>
+                      {formatTime(lesson.startsAt)}
+                    </span>
+                    {isNext ? (
+                      <div className="min-w-0 flex-1 rounded-[20px] border-2 border-ink bg-white p-4">
+                        <Link href={`/app/schedules?lesson=${lesson.id}`} className="flex items-center gap-3">
+                          <MemberAvatar id={lesson.memberId} name={lesson.memberName} size="md" />
+                          <span className="min-w-0">
+                            <span className="block truncate text-lg font-bold">{lesson.memberName}님</span>
+                            <span className="block truncate text-[13px] text-ink-tertiary">
+                              다음 수업 · 잔여 {lesson.packageRemaining}회
+                            </span>
                           </span>
-                        ))}
+                        </Link>
+                        {lesson.homeworkSummary && (
+                          <p className="mt-3 rounded-xl bg-subtle px-3.5 py-3 text-[15px] leading-relaxed">
+                            {lesson.homeworkSummary}
+                          </p>
+                        )}
+                        <a href="#briefing" className="ds-btn-primary mt-3 w-full text-[15px]">
+                          브리핑 보기
+                        </a>
+                      </div>
+                    ) : (
+                      <div className={`ds-card flex min-w-0 flex-1 items-center gap-3 p-4 ${done ? "opacity-60" : ""}`}>
+                        <Link href={`/app/schedules?lesson=${lesson.id}`} className="flex min-w-0 flex-1 items-center gap-3">
+                          <MemberAvatar id={lesson.memberId} name={lesson.memberName} size="sm" />
+                          <span className="min-w-0">
+                            <span className="block truncate text-[15px] font-bold">{lesson.memberName}님</span>
+                            <span className="block truncate text-[13px] text-ink-tertiary">
+                              {lesson.status === "completed"
+                                ? `수업 완료 · ${lesson.homeworkSummary || "숙제 기록 없음"}`
+                                : lesson.status === "no_show"
+                                  ? "노쇼"
+                                  : lesson.homeworkSummary || "숙제 없음"}
+                            </span>
+                          </span>
+                        </Link>
+                        {!done && lesson.badge === "none" && (
+                          <Link
+                            href={`/app/homework/new?memberId=${encodeURIComponent(lesson.memberId)}`}
+                            className="ds-btn-text shrink-0"
+                          >
+                            숙제 보내기
+                          </Link>
+                        )}
+                        {!done && lesson.badge === "pain" && (
+                          <Link href={`/app/session/${lesson.memberId}`} className="ds-btn-text shrink-0 text-red-600">
+                            통증 확인
+                          </Link>
+                        )}
                       </div>
                     )}
-                  </div>
+                  </li>
+                );
+                return index === markerAt ? [nowLine, row] : [row];
+              })}
+              {markerAt === todayLessons.length && nowLine}
+            </ol>
+          )}
+        </section>
 
-                  <div className="flex items-center gap-2 shrink-0">
-                    <Link
-                      href={`/app/session/${hw.member_id}`}
-                      className="text-xs font-black px-3 py-1.5 border-2 border-black bg-yellow-400 hover:bg-yellow-300 shadow-[2px_2px_0px_0px_#000] active:translate-y-0.5"
-                    >
-                      수업 준비 보기
-                    </Link>
-                    <Link
-                      href={`/app/homework/${hw.id}`}
-                      className="text-xs font-bold px-3 py-1.5 border-2 border-black bg-white hover:bg-neutral-100"
-                    >
-                      상세/링크
-                    </Link>
-                  </div>
-                </div>
-              );
-            })}
+        {/* ② 3초 브리핑 (E-1 가운데) */}
+        <div id="briefing" className="min-w-0 scroll-mt-6 lg:rounded-[20px] lg:bg-subtle lg:p-4">
+          {primaryMemberId ? (
+            <Suspense key={primaryMemberId} fallback={<DashboardBriefingSkeleton title={briefingTitle} />}>
+              <DashboardBriefingSection memberId={primaryMemberId} title={briefingTitle} />
+            </Suspense>
+          ) : (
+            <section aria-label="수업 전 3초 AI 브리핑" className="space-y-3">
+              <h2 className="ds-section-title">수업 전 3초 브리핑</h2>
+              <Link href="/app/members" className="ds-card ds-press flex min-h-24 items-center justify-center p-5 text-sm text-ink-tertiary">
+                회원을 등록하면 수업 전 브리핑이 여기에 떠요
+              </Link>
+            </section>
+          )}
+        </div>
+
+        {/* ③ 회원 (E-1 오른쪽) — 확인할 회원 먼저 */}
+        <section aria-label="확인할 회원" className="min-w-0 space-y-3">
+          <div className="flex items-center justify-between">
+            <h2 className="ds-section-title">
+              회원 <span className="ml-1 text-sm font-medium text-ink-tertiary">{members.length}명</span>
+            </h2>
+            <Link href="/app/members" className="text-sm font-semibold text-ink-tertiary hover:text-ink">
+              전체 보기
+            </Link>
           </div>
-        )}
+          {sideMembers.length === 0 ? (
+            <Link href="/app/members" className="ds-card ds-press flex min-h-20 items-center justify-center p-5 text-sm text-ink-tertiary">
+              첫 회원을 등록해 주세요
+            </Link>
+          ) : (
+            <ul className="divide-y divide-line">
+              {sideMembers.map((member) => {
+                const entry = careQueue.find((item) => item.member.id === member.id);
+                return (
+                  <li key={member.id}>
+                    <Link href={`/app/members/${member.id}`} className="ds-press flex min-h-16 items-center gap-3 py-2">
+                      <MemberAvatar id={member.id} name={member.name} size="md" />
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-[15px] font-bold">{member.name}님</span>
+                        <span className="block truncate text-[13px] text-ink-tertiary">
+                          {entry ? entry.reasons.map((reason) => CARE_QUEUE_LABELS[reason]).join(" · ") : member.end_state || "목표 미설정"}
+                        </span>
+                      </span>
+                      <span className="shrink-0 text-[13px] text-ink-tertiary">잔여 {member.package_remaining}회</span>
+                      {entry && <span className="size-1.5 shrink-0 rounded-full bg-ink" aria-label="확인 필요" />}
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </section>
+      </div>
+
+      {/* 아래: 숙제 흐름 + 최근 숙제 (틈틈이 보는 정보) */}
+      <div className="grid gap-10 border-t border-line pt-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] lg:gap-6">
+        <section aria-label="숙제 흐름" className="min-w-0 space-y-3">
+          <h2 className="ds-section-title">숙제 흐름</h2>
+          <div className="grid grid-cols-3 gap-2">
+            <div className="min-w-0 rounded-2xl bg-subtle p-3.5 sm:p-4">
+              <p className="text-xs text-ink-tertiary">링크 열람</p>
+              <p className="mt-1 text-[22px] font-bold tabular-nums sm:text-2xl">{openRate}<span className="ml-0.5 text-sm font-medium">%</span></p>
+              <p className="text-[11px] text-ink-tertiary">{openedHomeworks}/{totalHomeworks}건</p>
+            </div>
+            <div className="min-w-0 rounded-2xl bg-subtle p-3.5 sm:p-4">
+              <p className="text-xs text-ink-tertiary">열람 후 기록</p>
+              <p className="mt-1 text-[22px] font-bold tabular-nums sm:text-2xl">{logRate}<span className="ml-0.5 text-sm font-medium">%</span></p>
+              <p className="text-[11px] text-ink-tertiary">완료+못함</p>
+            </div>
+            <Link href="/app/renewals" className="ds-press min-w-0 rounded-2xl bg-subtle p-3.5 sm:p-4">
+              <p className="text-xs text-ink-tertiary">재등록 상담</p>
+              <p className="mt-1 text-[22px] font-bold tabular-nums sm:text-2xl">
+                {careQueue.filter((entry) => entry.reasons.includes("consultation")).length}
+                <span className="ml-0.5 text-sm font-medium">명</span>
+              </p>
+              <p className="text-[11px] text-ink-tertiary">원장님만 보여요</p>
+            </Link>
+          </div>
+        </section>
+
+        <section aria-label="최근 숙제" className="min-w-0 space-y-3">
+          <div className="flex items-center justify-between">
+            <h2 className="ds-section-title">최근 숙제</h2>
+            <Link href="/app/homework/new" className="text-sm font-semibold text-ink-tertiary hover:text-ink">
+              + 숙제 링크 만들기
+            </Link>
+          </div>
+          {homeworks.length === 0 ? (
+            <div className="rounded-2xl bg-subtle px-5 py-10 text-center">
+              <p className="text-[15px] font-semibold">아직 보낸 숙제가 없어요</p>
+              <Link href="/app/homework/new" className="ds-btn-ink mt-4 text-sm">
+                첫 숙제 링크 만들기
+              </Link>
+            </div>
+          ) : (
+            <ul className="divide-y divide-line">
+              {homeworks.map((hw) => {
+                const memberId = hw.member_id ?? hw.memberId ?? hw.member?.id ?? "";
+                const memberName = hw.member?.name || "회원";
+                return (
+                  <li key={hw.id} className="flex items-center gap-3 py-3">
+                    <MemberAvatar id={memberId || hw.id} name={memberName} size="sm" />
+                    <Link href={`/app/homework/${hw.id}`} className="min-w-0 flex-1">
+                      <span className="flex items-center gap-2">
+                        <span className="truncate text-[15px] font-bold">{memberName}</span>
+                        <span className={`shrink-0 text-xs ${hw.status === "logged" ? "font-bold text-ink" : "text-ink-tertiary"}`}>
+                          {HOMEWORK_STATUS_LABEL[hw.status]}
+                        </span>
+                      </span>
+                      <span className="block truncate text-[13px] text-ink-tertiary">
+                        {hw.items && hw.items.length > 0
+                          ? hw.items.map((item) => item.name).join(" · ")
+                          : hw.why}
+                        {hw.created_at ? ` · ${getSeoulDateTimeString(hw.created_at)}` : ""}
+                      </span>
+                    </Link>
+                    {memberId && (
+                      <Link href={`/app/session/${memberId}`} className="ds-btn-text shrink-0 text-[13px]">
+                        수업 준비
+                        <ChevronRight className="size-4" aria-hidden />
+                      </Link>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </section>
       </div>
     </div>
   );
