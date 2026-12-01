@@ -1,6 +1,6 @@
 "use client";
 
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 
@@ -55,6 +55,27 @@ export function useWeekBoard(weekStart: string, initialBoard: WeekBoard | null) 
     staleTime: 30_000,
     refetchOnWindowFocus: true,
   });
+}
+
+/**
+ * 한 달 달력용: 그 달을 덮는 여러 주를 같은 주간 쿼리 키로 불러온다.
+ * 새 서버 API 없이 기존 getWeekBoardAction 을 재사용하고, 캐시·무효화도 주간 보드와 공유한다.
+ */
+export function useWeekBoards(weekStarts: string[], enabled: boolean): LessonBlock[] {
+  return useQueries({
+    queries: weekStarts.map((weekStart) => ({
+      queryKey: scheduleKeys.week(weekStart),
+      queryFn: async () => unwrap(await getWeekBoardAction(weekStart)),
+      staleTime: 30_000,
+      enabled,
+    })),
+    combine: combineWeekLessons,
+  });
+}
+
+/** 모듈 수준 함수라 참조가 고정 → TanStack Query 가 결과가 바뀔 때만 다시 합친다 */
+function combineWeekLessons(results: { data?: WeekBoard }[]): LessonBlock[] {
+  return results.flatMap((result) => result.data?.lessons ?? []);
 }
 
 /** 수업이 시작/종료될 때 뱃지·현재선이 맞도록 1분마다 갱신되는 현재 시각 */

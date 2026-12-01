@@ -29,3 +29,9 @@ export function avatarInitial(name: string): string {
   const isHangulName = /^[가-힣]{3,4}$/.test(trimmed);
   return isHangulName ? chars[1] : chars[0].toUpperCase();
 }
+
+/** 칸이 좁은 곳(달력 칩)용 짧은 이름: '김민지' → '민지', 그 외는 그대로 */
+export function shortMemberName(name: string): string {
+  const trimmed = name.trim();
+  return /^[가-힣]{3,4}$/.test(trimmed) ? trimmed.slice(1) : trimmed;
+}

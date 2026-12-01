@@ -31,7 +31,7 @@ import {
   weekdayIndexOf,
   type LessonBlock,
 } from "@/lib/schedule-schemas";
-import { BADGE_META, formatTime } from "./WeekBoard";
+import { BADGE_META, formatTime } from "@/lib/schedule-display";
 
 const WEEKDAY_LABELS = ["월", "화", "수", "목", "금", "토", "일"] as const;
 
