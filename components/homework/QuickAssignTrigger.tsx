@@ -36,10 +36,10 @@ export function QuickAssignTrigger({
         onClick={() => setOpen(true)}
         className={
           buttonClassName ||
-          `inline-flex items-center gap-2 px-4 py-2.5 bg-amber-400 hover:bg-amber-300 text-neutral-950 font-black text-sm rounded-xl shadow-sm border-2 border-neutral-950 active:scale-95 transition-all ${className}`
+          `ds-btn-ink text-sm ${className}`
         }
       >
-        <Zap className="w-4 h-4 text-neutral-950 fill-neutral-950" />
+        <Zap className="size-4" aria-hidden />
         <span>{buttonLabel}</span>
       </button>
 

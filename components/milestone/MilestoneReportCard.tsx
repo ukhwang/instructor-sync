@@ -1,5 +1,6 @@
 "use client";
 
+import { CARD_SPRING, EASE_OUT } from "@/lib/motion";
 import { motion } from "motion/react";
 import { Check, Loader2, MessageCircle, Sparkles, TrendingDown, TrendingUp } from "lucide-react";
 import { useCallback, useId, useMemo, useState } from "react";
@@ -7,6 +8,8 @@ import { useCallback, useId, useMemo, useState } from "react";
 import { shareToKakao, vibrate, type ShareResult } from "@/lib/kakao-share";
 import { PAIN_AREAS, type Homework, type HomeworkLog, type PainArea } from "@/lib/types";
 import { cn } from "@/lib/utils";
+
+const PUSH_DURATION = 0.28;
 
 /* ────────────────────────────────────────────────────────────
  * 1. Props
@@ -205,18 +208,18 @@ export function MilestoneReportCard({
   return (
     <div className="mx-auto w-full max-w-[420px]">
       {sampleNotice && (
-        <p role="note" className="mb-3 rounded-2xl bg-amber-100 px-4 py-3 text-center text-sm font-bold text-amber-900">
+        <p role="note" className="mb-3 rounded-2xl bg-subtle px-4 py-3 text-center text-sm font-bold text-ink">
           {sampleNotice}
         </p>
       )}
       <motion.article
         initial={{ opacity: 0, y: 16 }}
         animate={{ opacity: 1, y: 0 }}
-        transition={{ type: "spring", damping: 26, stiffness: 240 }}
-        className="relative overflow-hidden rounded-[28px] bg-white shadow-[0_8px_40px_rgba(15,23,42,0.10)] ring-1 ring-slate-100"
+        transition={CARD_SPRING}
+        className="relative overflow-hidden rounded-[28px] bg-white ring-1 ring-line"
       >
         {/* Hero */}
-        <header className="relative bg-gradient-to-br from-[#3182F6] to-[#1B64DA] px-6 pb-7 pt-6 text-white">
+        <header className="relative bg-ink px-6 pb-7 pt-6 text-white">
           <div
             aria-hidden
             className="pointer-events-none absolute -right-10 -top-12 size-44 rounded-full bg-white/10"
@@ -236,39 +239,39 @@ export function MilestoneReportCard({
           <section>
             <div className="flex items-end justify-between">
               <div>
-                <p className="text-sm font-semibold text-slate-500">숙제 달성률</p>
-                <p className="mt-1 text-[15px] text-slate-700">
-                  {metrics.assignedCount}회 중 <strong className="font-bold text-slate-900">{metrics.achievedCount}회</strong> 달성
+                <p className="text-sm font-semibold text-ink-tertiary">숙제 달성률</p>
+                <p className="mt-1 text-[15px] text-ink-secondary">
+                  {metrics.assignedCount}회 중 <strong className="font-bold text-ink">{metrics.achievedCount}회</strong> 달성
                 </p>
               </div>
-              <p className="text-[40px] font-bold leading-none tabular-nums text-[#3182F6]">
+              <p className="text-[40px] font-bold leading-none tabular-nums text-ink">
                 {metrics.complianceRate}
                 <span className="text-2xl">%</span>
               </p>
             </div>
-            <div className="mt-3 h-2.5 w-full overflow-hidden rounded-full bg-slate-100">
+            <div className="mt-3 h-2.5 w-full overflow-hidden rounded-full bg-subtle">
               <motion.div
-                className="h-full origin-left rounded-full bg-[#3182F6]"
+                className="h-full origin-left rounded-full bg-ink"
                 initial={{ scaleX: 0 }}
                 animate={{ scaleX: metrics.complianceRate / 100 }}
-                transition={{ duration: 0.9, ease: [0.22, 1, 0.36, 1], delay: 0.15 }}
+                transition={{ duration: PUSH_DURATION, ease: EASE_OUT }}
               />
             </div>
           </section>
 
-          <hr className="border-slate-100" />
+          <hr className="border-line" />
 
           {/* Pain trend */}
           <section>
             <div className="flex items-center justify-between">
-              <p className="text-sm font-semibold text-slate-500">
+              <p className="text-sm font-semibold text-ink-tertiary">
                 {metrics.painArea ? `${metrics.painArea} 통증 추이` : "통증 추이"}
               </p>
               {painDelta !== null && (
                 <span
                   className={cn(
                     "flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-bold",
-                    painDelta <= 0 ? "bg-emerald-50 text-emerald-700" : "bg-rose-50 text-rose-700",
+                    painDelta <= 0 ? "bg-subtle text-ink" : "bg-rose-50 text-rose-700",
                   )}
                 >
                   {painDelta <= 0 ? <TrendingDown className="size-3.5" /> : <TrendingUp className="size-3.5" />}
@@ -279,25 +282,25 @@ export function MilestoneReportCard({
             {metrics.painPoints.length >= 2 ? (
               <PainTrendChart points={metrics.painPoints} />
             ) : (
-              <p className="mt-3 rounded-2xl bg-slate-50 px-4 py-6 text-center text-sm text-slate-500">
+              <p className="mt-3 rounded-2xl bg-subtle px-4 py-6 text-center text-sm text-ink-tertiary">
                 통증 기록이 2회 이상 쌓이면 추이가 표시돼요
               </p>
             )}
           </section>
 
           {/* AI continuity summary */}
-          <section className="rounded-2xl bg-slate-50 px-4 py-4">
-            <p className="flex items-center gap-1.5 text-sm font-semibold text-[#3182F6]">
+          <section className="rounded-2xl bg-subtle px-4 py-4">
+            <p className="flex items-center gap-1.5 text-sm font-semibold text-ink">
               <Sparkles className="size-4" />
               기록 요약
             </p>
-            <p className="mt-2 text-[15px] leading-relaxed text-slate-800">{aiSummary}</p>
+            <p className="mt-2 text-[15px] leading-relaxed text-ink-secondary">{aiSummary}</p>
           </section>
         </div>
 
-        <footer className="flex items-center justify-between border-t border-slate-100 px-6 py-3.5 text-xs text-slate-400">
+        <footer className="flex items-center justify-between border-t border-line px-6 py-3.5 text-xs text-ink-tertiary">
           <span>회원 직접 기록 기반</span>
-          <span className="font-semibold tracking-tight text-slate-500">운동숙제</span>
+          <span className="font-semibold tracking-tight text-ink-tertiary">운동숙제</span>
         </footer>
       </motion.article>
 
@@ -323,7 +326,7 @@ export function MilestoneReportCard({
               role="status"
               className={cn(
                 "mt-2 text-center text-sm font-medium",
-                shareStatus === "failed" ? "text-rose-600" : "text-slate-500",
+                shareStatus === "failed" ? "text-rose-600" : "text-ink-tertiary",
               )}
             >
               {SHARE_MESSAGE[shareStatus]}
@@ -369,8 +372,8 @@ function PainTrendChart({ points }: { points: PainPoint[] }) {
     >
       <defs>
         <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor="#3182F6" stopOpacity="0.22" />
-          <stop offset="100%" stopColor="#3182F6" stopOpacity="0" />
+          <stop offset="0%" stopColor="#111111" stopOpacity="0.12" />
+          <stop offset="100%" stopColor="#111111" stopOpacity="0" />
         </linearGradient>
       </defs>
 
@@ -391,18 +394,18 @@ function PainTrendChart({ points }: { points: PainPoint[] }) {
         fill={`url(#${gradientId})`}
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
-        transition={{ duration: 0.6, delay: 0.5 }}
+        transition={{ duration: PUSH_DURATION, ease: EASE_OUT }}
       />
       <motion.path
         d={linePath}
         fill="none"
-        stroke="#3182F6"
+        stroke="#111111"
         strokeWidth="3"
         strokeLinecap="round"
         strokeLinejoin="round"
-        initial={{ pathLength: 0 }}
-        animate={{ pathLength: 1 }}
-        transition={{ duration: 1, ease: [0.22, 1, 0.36, 1], delay: 0.2 }}
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        transition={{ duration: PUSH_DURATION, ease: EASE_OUT }}
       />
 
       {coords.map((c, i) => {
@@ -414,7 +417,7 @@ function PainTrendChart({ points }: { points: PainPoint[] }) {
               cy={c.y}
               r={isEdge ? 5 : 3.5}
               fill="#FFFFFF"
-              stroke="#3182F6"
+              stroke="#111111"
               strokeWidth={isEdge ? 3 : 2}
             />
             {isEdge && (

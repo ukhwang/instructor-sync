@@ -143,30 +143,30 @@ function ProgressEditor({ memberId }: { memberId: string }) {
     } catch (err) { setError((err as Error).message); }
   }
 
-  if (loading) return <section className="brutalist-box bg-white p-6 text-sm font-bold">변화 기록 불러오는 중...</section>;
-  return <section className="brutalist-box bg-white p-6 space-y-5 min-w-0" aria-labelledby="member-progress-heading">
-    <div className="border-b-2 border-black pb-3"><h2 id="member-progress-heading" className="text-xl font-semibold">일상 목표와 변화</h2><p className="mt-1 text-xs text-neutral-600">같은 조건과 같은 출처의 기록을 비교합니다.</p></div>
-    {error && <div role="alert" className="border border-red-400 bg-red-50 p-3 text-xs font-bold text-red-800">{error}<button type="button" onClick={() => void reload()} className="ml-2 underline">기록 다시 불러오기</button></div>}
+  if (loading) return <section className="rounded-[20px] bg-subtle p-6 text-sm font-semibold text-ink-tertiary">변화 기록 불러오는 중...</section>;
+  return <section className="space-y-5 min-w-0" aria-labelledby="member-progress-heading">
+    <div className="pb-1"><h2 id="member-progress-heading" className="ds-section-title">일상 목표와 변화</h2><p className="mt-0.5 text-[13px] text-ink-tertiary">같은 조건과 같은 출처의 기록을 비교합니다.</p></div>
+    {error && <div role="alert" className="rounded-xl bg-red-50 p-3 text-[13px] font-semibold text-red-700">{error}<button type="button" onClick={() => void reload()} className="ml-2 underline">기록 다시 불러오기</button></div>}
     {notice && <p role="status" className="text-sm">{notice}</p>}
     {pending && <div className="rounded-xl border p-3 text-sm"><p>처리 결과가 확인될 때까지 같은 내용으로 다시 확인합니다.</p><button type="button" disabled={saving} onClick={() => void submit(pending)} className="brutalist-btn-secondary mt-2">{saving ? "저장 확인 중..." : "같은 내용으로 저장 다시 확인"}</button></div>}
     <fieldset disabled={saving || !!pending} className="space-y-5 min-w-0">
-      <form onSubmit={create} className="grid gap-3 rounded-2xl border bg-[#FAFAF8] p-4">
-        <h3 className="text-sm font-black">새 목표 + 기준선</h3>
+      <form onSubmit={create} className="grid gap-3 rounded-2xl border border-line bg-white p-4">
+        <h3 className="text-sm font-bold">새 목표 + 기준선</h3>
         <input required maxLength={100} value={name} onChange={(e) => setName(e.target.value)} placeholder="예: 평지에서 10분 걷기" className="brutalist-input text-sm" aria-label="목표명" />
         <textarea required maxLength={500} value={condition} onChange={(e) => setCondition(e.target.value)} placeholder="측정 조건: 평지, 보조기 없이" className="brutalist-input text-sm" aria-label="측정 조건" />
         <div className="grid grid-cols-2 gap-3"><select value={metric} onChange={(e) => setMetric(e.target.value as ProgressMetric)} className="brutalist-input min-w-0 text-sm" aria-label="측정 종류">{METRICS.map((entry) => <option key={entry.value} value={entry.value}>{entry.label}</option>)}</select><input required type="number" min={0} max={metric === "difficulty" ? 10 : undefined} step={metric === "difficulty" ? 1 : "any"} value={target} onChange={(e) => setTarget(e.target.value)} className="brutalist-input min-w-0 text-sm" aria-label="목표값" placeholder="목표값" /></div>
         <MeasurementFields draft={baseline} onChange={setBaseline} metric={metric} label="기준선" />
-        <button className="brutalist-btn-primary min-h-11 text-xs font-black">목표와 기준선 저장</button>
+        <button className="ds-btn-ink text-sm">목표와 기준선 저장</button>
       </form>
       {selectedGoal && <form onSubmit={reassess} className="grid gap-3 rounded-2xl border p-4">
-        <h3 className="text-sm font-black">재평가 기록</h3>
+        <h3 className="text-sm font-bold">재평가 기록</h3>
         <select value={selectedGoalId} onChange={(e) => { setSelectedGoalId(e.target.value); setReassessment(emptyMeasurement()); setOpinion("unknown"); }} className="brutalist-input text-sm" aria-label="재평가 목표">{goals.filter((goal) => goal.is_active).map((goal) => <option key={goal.id} value={goal.id}>{goal.name}</option>)}</select>
         <MeasurementFields draft={reassessment} onChange={setReassessment} metric={selectedGoal.metric} label="재평가" />
         <select value={opinion} onChange={(e) => setOpinion(e.target.value as MemberChangeOpinion)} className="brutalist-input text-sm" aria-label="회원 체감 변화"><option value="unknown">회원 체감: 모르겠음</option><option value="better">회원 체감: 전보다 편해짐</option><option value="same">회원 체감: 비슷함</option><option value="worse">회원 체감: 어려워짐</option></select>
-        <button className="brutalist-btn-secondary min-h-11 text-xs font-black">재평가 저장</button>
+        <button className="ds-btn-secondary text-sm">재평가 저장</button>
       </form>}
-      {grouped.length === 0 ? <p className="text-xs text-neutral-500">아직 변화 목표가 없습니다.</p> : grouped.map(({ goal, rows, comparisons }) => <article key={goal.id} className="rounded-xl border bg-neutral-50 p-4 space-y-2 min-w-0">
-        <h3 className="font-black break-words">{goal.name}</h3><p className="text-xs break-words">{goal.condition}</p>
+      {grouped.length === 0 ? <p className="rounded-2xl bg-subtle py-6 text-center text-sm text-ink-tertiary">아직 변화 목표가 없어요.</p> : grouped.map(({ goal, rows, comparisons }) => <article key={goal.id} className="rounded-2xl bg-subtle p-4 space-y-2 min-w-0">
+        <h3 className="font-bold break-words">{goal.name}</h3><p className="text-xs break-words">{goal.condition}</p>
         <div className="overflow-x-auto"><table className="w-full text-left text-xs"><caption className="sr-only">{goal.name} 관찰 기록</caption><thead><tr><th className="py-2">측정일</th><th>값</th><th>출처</th><th>관리</th></tr></thead><tbody>{rows.map((row) => <tr key={row.id} className="border-t"><td className="py-2">{row.measured_on}</td><td>{row.value === null ? `미측정 (${row.unmeasured_reason})` : `${row.value} ${unitLabel(row.unit)}`}{row.supersedes_observation_id && <span className="block">정정됨</span>}</td><td>{sourceLabel(row.source)}</td><td><button type="button" onClick={() => { setCorrectingId(row.id); setCorrection({ measuredOn: row.measured_on, measured: row.value !== null, value: row.value === null ? "" : String(row.value), reason: row.unmeasured_reason || "", source: row.source, memo: row.memo || "" }); setCorrectionReason(""); }} className="min-h-11 underline">정정</button></td></tr>)}</tbody></table></div>
         {rows.some((row) => row.id === correctingId) && <form onSubmit={(event) => correct(event, goal)} className="grid gap-2 border-t pt-3"><p className="text-xs">원본은 보존되고 새 정정 기록이 연결됩니다.</p><MeasurementFields draft={correction} onChange={setCorrection} metric={goal.metric} label="정정" correction /><input required maxLength={500} value={correctionReason} onChange={(e) => setCorrectionReason(e.target.value)} className="brutalist-input text-sm" placeholder="정정 사유" aria-label="정정 사유" /><button className="brutalist-btn-secondary text-xs">정정 저장</button><button type="button" onClick={() => setCorrectingId("")}>취소</button></form>}
         {comparisons.map(({ source, first, recent }) => first && recent && first.id !== recent.id ? <p key={source} className="text-xs font-bold">{sourceLabel(source)} 기록상 변화: {first.value} → {recent.value} {unitLabel(goal.unit)}</p> : null)}

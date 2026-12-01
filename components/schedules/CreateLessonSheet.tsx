@@ -139,17 +139,17 @@ function CreateLessonBody({ date, minute, members, isSubmitting, onSubmit }: Cre
 
   return (
     <>
-      <span className="mx-auto mb-3 h-1.5 w-11 rounded-full bg-slate-200" aria-hidden />
+      <span className="mx-auto mb-3 h-1.5 w-11 rounded-full bg-pressed" aria-hidden />
       <div className="px-6">
-        <SheetTitle className="text-xl font-black tracking-tight text-slate-900">수업 예약</SheetTitle>
-        <SheetDescription className="mt-0.5 text-sm text-slate-500">
+        <SheetTitle className="text-xl font-bold tracking-tight text-ink">수업 예약</SheetTitle>
+        <SheetDescription className="mt-0.5 text-sm text-ink-tertiary">
           {dateLabel} {formatMinute(form.minute)} · {form.durationMin}분
         </SheetDescription>
       </div>
 
       {/* 1. 회원 선택 */}
       <section className="mt-5 px-6" aria-label="회원 선택">
-        <div className="flex h-12 items-center gap-2 rounded-2xl border border-[var(--ui-border)] bg-slate-50 px-3">
+        <div className="flex h-12 items-center gap-2 rounded-2xl border border-[var(--ui-border)] bg-subtle px-3">
           <Search className="size-4 shrink-0 text-slate-400" />
           <input
             value={form.query}
@@ -161,7 +161,7 @@ function CreateLessonBody({ date, minute, members, isSubmitting, onSubmit }: Cre
         </div>
         <div className="mt-3 flex max-h-56 flex-wrap gap-2 overflow-y-auto">
           {form.filteredMembers.length === 0 && (
-            <p className="py-3 text-sm text-slate-500">
+            <p className="py-3 text-sm text-ink-tertiary">
               {members.length === 0 ? "먼저 회원을 등록해주세요." : "검색 결과가 없어요."}
             </p>
           )}
@@ -177,8 +177,8 @@ function CreateLessonBody({ date, minute, members, isSubmitting, onSubmit }: Cre
                 className={cn(
                   "flex min-h-12 items-center gap-1.5 rounded-2xl border-2 px-4 text-base font-bold transition-colors [-webkit-tap-highlight-color:transparent]",
                   active
-                    ? "border-[var(--ui-accent)] bg-[var(--ui-accent-light)] text-[var(--ui-accent)]"
-                    : "border-slate-200 text-slate-800",
+                    ? "border-ink bg-ink text-white"
+                    : "border-line text-ink-secondary",
                 )}
               >
                 {member.name}
@@ -195,22 +195,22 @@ function CreateLessonBody({ date, minute, members, isSubmitting, onSubmit }: Cre
 
       {/* 2. 시간 */}
       <section className="mt-6 px-6" aria-label="시작 시간">
-        <p className="mb-2 text-sm font-bold text-slate-700">시작 시간</p>
+        <p className="mb-2 text-sm font-bold text-ink-secondary">시작 시간</p>
         <div className="flex items-center justify-between rounded-2xl border border-[var(--ui-border)] px-2 py-2">
           <button
             type="button"
             onClick={() => form.shiftMinute(-SLOT_MINUTES)}
             aria-label="30분 앞당기기"
-            className="flex size-12 items-center justify-center rounded-xl bg-slate-100 transition-transform active:scale-[0.85]"
+            className="flex size-12 items-center justify-center rounded-xl bg-subtle transition-transform active:scale-[0.85]"
           >
             <Minus className="size-5" />
           </button>
-          <span className="font-mono text-2xl font-black tabular-nums">{formatMinute(form.minute)}</span>
+          <span className="text-2xl font-bold tabular-nums">{formatMinute(form.minute)}</span>
           <button
             type="button"
             onClick={() => form.shiftMinute(SLOT_MINUTES)}
             aria-label="30분 미루기"
-            className="flex size-12 items-center justify-center rounded-xl bg-slate-100 transition-transform active:scale-[0.85]"
+            className="flex size-12 items-center justify-center rounded-xl bg-subtle transition-transform active:scale-[0.85]"
           >
             <Plus className="size-5" />
           </button>
@@ -219,7 +219,7 @@ function CreateLessonBody({ date, minute, members, isSubmitting, onSubmit }: Cre
 
       {/* 3. 수업 길이 */}
       <section className="mt-5 px-6" aria-label="수업 길이">
-        <p className="mb-2 text-sm font-bold text-slate-700">수업 길이</p>
+        <p className="mb-2 text-sm font-bold text-ink-secondary">수업 길이</p>
         <div className="grid grid-cols-3 gap-2">
           {LESSON_DURATION_CHOICES.map((value) => (
             <ChoiceChip key={value} active={form.durationMin === value} onPress={() => form.setDurationMin(value)}>
@@ -231,7 +231,7 @@ function CreateLessonBody({ date, minute, members, isSubmitting, onSubmit }: Cre
 
       {/* 4. 반복 */}
       <section className="mt-5 px-6" aria-label="반복 예약">
-        <p className="mb-2 flex items-center gap-1 text-sm font-bold text-slate-700">
+        <p className="mb-2 flex items-center gap-1 text-sm font-bold text-ink-secondary">
           <Repeat className="size-4" /> 매주 이 시간
         </p>
         <div className="grid grid-cols-3 gap-2">
@@ -242,7 +242,7 @@ function CreateLessonBody({ date, minute, members, isSubmitting, onSubmit }: Cre
           ))}
         </div>
         {form.repeatWeeks > 0 && (
-          <p className="mt-2 text-xs text-slate-500">
+          <p className="mt-2 text-xs text-ink-tertiary">
             이번 주 포함 {form.repeatWeeks + 1}회가 한 번에 예약돼요. 한 주라도 겹치면 전체가 취소돼요.
           </p>
         )}
@@ -260,7 +260,7 @@ function CreateLessonBody({ date, minute, members, isSubmitting, onSubmit }: Cre
           whileTap={{ scale: 0.96 }}
           disabled={!form.values || isSubmitting}
           onClick={() => form.values && onSubmit(form.values)}
-          className="flex h-16 w-full items-center justify-center gap-2 rounded-2xl bg-[var(--ui-accent)] text-lg font-black text-white shadow-lg shadow-[var(--ui-accent)]/20 transition-opacity disabled:opacity-40"
+          className="flex h-16 w-full items-center justify-center gap-2 rounded-2xl bg-[var(--ui-accent)] text-lg font-bold text-white transition-opacity disabled:opacity-40"
         >
           {isSubmitting ? <Loader2 className="size-5 animate-spin" /> : <CalendarPlus className="size-5" />}
           {form.selectedMember ? `${form.selectedMember.name}님 예약하기` : "회원을 먼저 골라주세요"}
@@ -288,8 +288,8 @@ function ChoiceChip({
       className={cn(
         "h-12 rounded-2xl border-2 text-base font-bold transition-colors [-webkit-tap-highlight-color:transparent]",
         active
-          ? "border-[var(--ui-accent)] bg-[var(--ui-accent-light)] text-[var(--ui-accent)]"
-          : "border-slate-200 text-slate-700",
+          ? "border-ink bg-ink text-white"
+          : "border-line text-ink-secondary",
       )}
     >
       {children}

@@ -18,6 +18,7 @@ import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/
 import type { Briefing } from "@/lib/briefing/types";
 import { vibrate } from "@/lib/kakao-share";
 import { cn } from "@/lib/utils";
+import { PAGE_TRANSITION } from "@/lib/motion";
 import {
   BUSINESS_END_HOUR_KST,
   BUSINESS_START_HOUR_KST,
@@ -30,7 +31,7 @@ import {
   weekdayIndexOf,
   type LessonBlock,
 } from "@/lib/schedule-schemas";
-import { BADGE_META, formatTime } from "./WeekBoard";
+import { BADGE_META, formatTime } from "@/lib/schedule-display";
 
 const WEEKDAY_LABELS = ["월", "화", "수", "목", "금", "토", "일"] as const;
 
@@ -134,7 +135,7 @@ function LessonDetailBody({
 
   return (
     <>
-      <span className="mx-auto mb-3 h-1.5 w-11 rounded-full bg-slate-200" aria-hidden />
+      <span className="mx-auto mb-3 h-1.5 w-11 rounded-full bg-pressed" aria-hidden />
 
       {/* 헤더 */}
       <div className="px-6">
@@ -144,29 +145,29 @@ function LessonDetailBody({
             {meta.label}
           </span>
           {lesson.status === "completed" && (
-            <span className="rounded-full bg-emerald-600 px-2.5 py-1 text-xs font-bold text-white">수업 완료</span>
+            <span className="rounded-full bg-ink px-2.5 py-1 text-xs font-bold text-white">수업 완료</span>
           )}
           {lesson.status === "no_show" && (
             <span className="rounded-full bg-slate-700 px-2.5 py-1 text-xs font-bold text-white">노쇼</span>
           )}
         </div>
-        <SheetTitle className="mt-2 text-2xl font-black tracking-tight text-slate-900">{lesson.memberName}님</SheetTitle>
-        <SheetDescription className="mt-0.5 text-base text-slate-600">
+        <SheetTitle className="mt-2 text-2xl font-bold tracking-tight text-ink">{lesson.memberName}님</SheetTitle>
+        <SheetDescription className="mt-0.5 text-base text-ink-tertiary">
           {lessonDateLabel(lesson.startsAt)} {formatTime(lesson.startsAt)}–{formatTime(lesson.endsAt)} · 남은 회차{" "}
-          <b className={cn(lesson.packageRemaining <= 2 ? "text-rose-600" : "text-slate-900")}>{lesson.packageRemaining}회</b>
+          <b className={cn(lesson.packageRemaining <= 2 ? "text-rose-600" : "text-ink")}>{lesson.packageRemaining}회</b>
         </SheetDescription>
-        <p className="mt-1 text-sm font-semibold text-slate-500">{lesson.homeworkSummary}</p>
+        <p className="mt-1 text-sm font-semibold text-ink-tertiary">{lesson.homeworkSummary}</p>
       </div>
 
       {/* 3초 브리핑 */}
       <section className="mt-5 px-4" aria-label="수업 전 3초 브리핑">
         {briefing.status === "loading" && (
-          <div className="flex h-28 items-center justify-center gap-2 rounded-2xl bg-zinc-900 text-sm text-zinc-300">
+          <div className="flex h-28 items-center justify-center gap-2 rounded-2xl bg-ink text-sm text-zinc-300">
             <Loader2 className="size-4 animate-spin" /> 브리핑 준비 중
           </div>
         )}
         {briefing.status === "error" && (
-          <p className="rounded-2xl bg-slate-100 px-4 py-4 text-sm text-slate-600">{briefing.message}</p>
+          <p className="rounded-2xl bg-subtle px-4 py-4 text-sm text-ink-tertiary">{briefing.message}</p>
         )}
         {briefing.status === "success" && <SessionBriefingCard briefing={briefing.data} variant="dashboard" />}
       </section>
@@ -184,7 +185,7 @@ function LessonDetailBody({
               이 수업 숙제 내기
             </ActionButton>
             {isMilestone && (
-              <p className="rounded-2xl bg-amber-50 px-4 py-3 text-sm font-semibold text-amber-800">
+              <p className="rounded-2xl bg-subtle px-4 py-3 text-sm font-semibold text-ink">
                 🎉 {sessionsUsed}회차 수업이에요. 회원 상세에서 마일스톤 리포트를 보내 재등록 상담을 열어보세요.
               </p>
             )}
@@ -233,7 +234,7 @@ function LessonDetailBody({
             initial={{ opacity: 0, y: -8 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -8 }}
-            transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
+            transition={PAGE_TRANSITION}
             aria-label="시간 변경"
           >
             <RescheduleForm
@@ -278,8 +279,8 @@ function RescheduleForm({
               onClick={() => form.setDate(date)}
               aria-pressed={active}
               className={cn(
-                "flex h-14 flex-col items-center justify-center rounded-xl text-xs font-bold transition-transform active:scale-95",
-                active ? "bg-[var(--ui-accent)] text-white" : "bg-slate-100 text-slate-700",
+                "flex h-14 flex-col items-center justify-center rounded-xl text-xs font-bold transition-transform active:scale-[0.98]",
+                active ? "bg-ink text-white" : "bg-subtle text-ink-secondary",
               )}
             >
               <span>{WEEKDAY_LABELS[weekdayIndexOf(date)]}</span>
@@ -293,16 +294,16 @@ function RescheduleForm({
           type="button"
           onClick={() => form.shiftMinute(-SLOT_MINUTES)}
           aria-label="30분 앞당기기"
-          className="flex size-12 items-center justify-center rounded-xl bg-slate-100 text-xl font-bold active:scale-[0.85]"
+          className="flex size-12 items-center justify-center rounded-xl bg-subtle text-xl font-bold active:scale-[0.85]"
         >
           −
         </button>
-        <span className="font-mono text-2xl font-black tabular-nums">{minuteLabel}</span>
+        <span className="text-2xl font-bold tabular-nums">{minuteLabel}</span>
         <button
           type="button"
           onClick={() => form.shiftMinute(SLOT_MINUTES)}
           aria-label="30분 미루기"
-          className="flex size-12 items-center justify-center rounded-xl bg-slate-100 text-xl font-bold active:scale-[0.85]"
+          className="flex size-12 items-center justify-center rounded-xl bg-subtle text-xl font-bold active:scale-[0.85]"
         >
           +
         </button>
@@ -317,8 +318,8 @@ function RescheduleForm({
             className={cn(
               "h-11 rounded-xl border-2 text-sm font-bold",
               form.durationMin === value
-                ? "border-[var(--ui-accent)] bg-[var(--ui-accent-light)] text-[var(--ui-accent)]"
-                : "border-slate-200 text-slate-700",
+                ? "border-ink bg-ink text-white"
+                : "border-line text-ink-secondary",
             )}
           >
             {value}분
@@ -330,7 +331,7 @@ function RescheduleForm({
         type="button"
         disabled={!form.canSave || isBusy}
         onClick={() => onSave(form.startsAt, form.durationMin)}
-        className="h-12 w-full rounded-xl bg-slate-900 text-base font-bold text-white transition-opacity disabled:opacity-40 active:scale-[0.97]"
+        className="h-12 w-full rounded-xl bg-ink text-base font-bold text-white transition-opacity disabled:opacity-40 active:scale-[0.97]"
       >
         이 시간으로 변경
       </button>
@@ -359,9 +360,9 @@ function ActionButton({
       onClick={onPress}
       className={cn(
         "flex w-full items-center justify-center gap-2 rounded-2xl font-bold transition-opacity disabled:opacity-40 [-webkit-tap-highlight-color:transparent]",
-        tone === "primary" && "h-16 bg-[var(--ui-accent)] text-lg text-white shadow-lg shadow-[var(--ui-accent)]/20",
+        tone === "primary" && "h-16 bg-[var(--ui-accent)] text-lg text-white",
         tone === "kakao" && "h-14 bg-[#FEE500] text-base text-[#191919]",
-        tone === "ghost" && "h-14 border border-[var(--ui-border)] bg-white text-base text-slate-800",
+        tone === "ghost" && "h-14 border border-[var(--ui-border)] bg-white text-base text-ink-secondary",
         tone === "danger" && "h-14 border border-rose-200 bg-rose-50 text-base text-rose-700",
       )}
     >

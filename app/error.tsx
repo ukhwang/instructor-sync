@@ -16,9 +16,9 @@ export default function ErrorPage({
   }, [error]);
 
   return (
-    <div className="min-h-screen flex flex-col items-center justify-center bg-slate-50 text-center space-y-6 px-4">
+    <div className="min-h-screen flex flex-col items-center justify-center bg-white text-center space-y-6 px-4">
       <div className="p-4 rounded-full bg-red-50">
-        <AlertCircle className="w-12 h-12 text-red-500" />
+        <AlertCircle className="w-12 h-12 text-red-600" />
       </div>
       <div>
         <h1 className="text-2xl font-bold mb-2">오류가 발생했습니다</h1>
@@ -27,10 +27,10 @@ export default function ErrorPage({
         </p>
       </div>
       <div className="flex gap-3 mt-4">
-        <Button variant="outline" onClick={() => window.history.back()}>
+        <Button variant="outline" onClick={() => window.history.back()} className="h-11 rounded-xl px-5">
           이전 페이지
         </Button>
-        <Button onClick={() => reset()} className="bg-blue-600 hover:bg-blue-700">
+        <Button onClick={() => reset()} className="h-11 rounded-xl bg-[#2563EB] px-5 hover:bg-[#1D4ED8]">
           다시 시도
         </Button>
       </div>

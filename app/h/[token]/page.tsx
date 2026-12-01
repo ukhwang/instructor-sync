@@ -56,13 +56,11 @@ export default async function MemberHomeworkPage({
     }
 
     return (
-      <div className="min-h-screen bg-[#f7f7f5] text-[#111111] flex flex-col justify-center items-center p-4">
-        <div className="brutalist-box max-w-md w-full p-6 md:p-8 bg-white text-center space-y-4">
-          <div className="font-mono text-xs font-black bg-black text-white px-2 py-0.5 inline-block">
-            {COPY.BRAND_NAME}
-          </div>
-          <h1 className="text-2xl font-black text-black">{title}</h1>
-          <p className="text-sm font-bold text-neutral-700">{desc}</p>
+      <div className="flex min-h-dvh flex-col items-center justify-center bg-white px-6 text-ink">
+        <div className="w-full max-w-sm space-y-3 text-center">
+          <p className="text-sm font-bold text-ink-tertiary">{COPY.BRAND_NAME}</p>
+          <h1 className="text-[26px] font-bold leading-snug tracking-tight">{title}</h1>
+          <p className="text-[15px] leading-relaxed text-ink-secondary">{desc}</p>
         </div>
       </div>
     );
@@ -122,8 +120,8 @@ export default async function MemberHomeworkPage({
   };
 
   return (
-    <div className="min-h-screen bg-[#0F172A] text-white flex flex-col justify-between py-6 px-4">
-      <div className="max-w-xl w-full mx-auto space-y-6">
+    <div className="flex min-h-dvh flex-col justify-between bg-white text-ink">
+      <div className="mx-auto w-full max-w-md">
         <MemberHomeworkContainer
           homework={homeworkData}
           member={{
@@ -133,8 +131,8 @@ export default async function MemberHomeworkPage({
         />
       </div>
 
-      <footer className="max-w-xl w-full mx-auto pt-8 text-center">
-        <p className="text-xs font-mono text-slate-400">
+      <footer className="mx-auto w-full max-w-md px-5 pb-6 pt-4 text-center">
+        <p className="text-xs text-ink-tertiary">
           운동숙제 — 기록은 수업으로 이어집니다
         </p>
       </footer>

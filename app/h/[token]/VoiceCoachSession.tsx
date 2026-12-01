@@ -569,12 +569,12 @@ export function VoiceCoachSession({
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-[#111111] text-white flex flex-col">
-      <header className="px-4 py-3 border-b-2 border-white flex items-center justify-between">
+    <div className="fixed inset-0 z-50 bg-white text-[#111111] flex flex-col">
+      <header className="px-5 pb-3 pt-[max(env(safe-area-inset-top),12px)] border-b border-[#E8EAED] flex items-center justify-between">
         <div className="flex items-center gap-2">
-          <span className="font-mono text-xs font-black">음성 코치</span>
+          <span className="text-sm font-bold">음성 코치</span>
           <span
-            className="rounded-full bg-white/10 px-2 py-0.5 text-[10px] font-bold text-white/70"
+            className="rounded-full bg-[#F5F6F8] px-2.5 py-1 text-[11px] font-semibold text-[#4B5563]"
             role="status"
           >
             {countAudio === "ready"
@@ -592,34 +592,34 @@ export function VoiceCoachSession({
             pauseSession();
             onClose();
           }}
-          className="text-xs font-bold border-2 border-white px-3 py-1 hover:bg-white hover:text-black"
+          className="min-h-11 rounded-full bg-[#F5F6F8] px-4 text-sm font-semibold text-[#111111] active:scale-[0.98] transition-transform"
         >
           닫기
         </button>
       </header>
 
       <main className="relative flex-1 flex flex-col items-center justify-center px-6 text-center gap-4">
-        <div className="font-mono text-xs font-bold tracking-widest text-neutral-400">
+        <div className="text-sm font-semibold tabular-nums text-[#6B7280]">
           동작 {itemIndex + 1} / {coachItems.length} · 세트 {setIndex + 1} / {totalSets}
           {sideLabel ? ` · ${sideLabel}` : ""}
         </div>
-        <h1 className="text-2xl sm:text-3xl font-black">{item.name}</h1>
+        <h1 className="text-[28px] sm:text-3xl font-bold tracking-tight">{item.name}</h1>
         {item.cue ? (
-          <p className="text-sm font-medium text-neutral-300 max-w-md">{item.cue}</p>
+          <p className="text-base font-medium text-[#4B5563] max-w-md">{item.cue}</p>
         ) : null}
 
         <div className="mt-4">
-          <div className="font-mono text-xs font-bold text-neutral-400 mb-1">
+          <div className="text-sm font-semibold text-[#6B7280] mb-2">
             {phase === "prepare" ? "오른쪽 준비 · 초" : phase === "rest" ? "휴식" : workUnit}
           </div>
-          <div className="text-7xl sm:text-8xl font-black tabular-nums leading-none">
+          <div className="text-7xl sm:text-8xl font-bold tabular-nums leading-none tracking-tight">
             {phase === "ready" ? "준비" : phase !== "work" ? display : workLabel}
           </div>
           {phase === "rest" ? (
-            <div className="mt-2 text-sm font-bold text-neutral-400">다음 세트 전 휴식</div>
+            <div className="mt-3 text-base font-semibold text-[#6B7280]">다음 세트 전 휴식</div>
           ) : null}
           {phase === "prepare" ? (
-            <div className="mt-2 text-sm font-bold text-neutral-400">반대쪽(오른쪽) 준비하세요</div>
+            <div className="mt-3 text-base font-semibold text-[#6B7280]">반대쪽(오른쪽) 준비하세요</div>
           ) : null}
         </div>
 
@@ -629,7 +629,7 @@ export function VoiceCoachSession({
             <span
               role="status"
               data-testid="coach-cue-badge"
-              className="max-w-full truncate rounded-full bg-yellow-400 px-5 py-2 text-base font-black text-black shadow-lg transition-opacity duration-200"
+              className="max-w-full truncate rounded-2xl bg-[#111111]/85 px-5 py-2.5 text-base font-bold text-white transition-opacity duration-200"
             >
               {coachCue}
             </span>
@@ -640,29 +640,29 @@ export function VoiceCoachSession({
           <button
             type="button"
             onClick={() => startWork(itemIndex, setIndex, side)}
-            className="w-full max-w-md min-h-16 rounded-xl bg-yellow-400 px-5 py-4 text-lg font-black text-black"
+            className="w-full max-w-md min-h-16 rounded-2xl bg-[#2563EB] px-5 py-4 text-lg font-bold text-white active:scale-[0.98] transition-transform"
           >
             {itemIndex > 0 && setIndex === 0 ? "다음 동작 시작" : `${setIndex + 1}세트 시작`}
           </button>
         ) : null}
 
         {needsResume ? (
-          <p className="text-xs font-bold text-yellow-300 mt-2">
+          <p className="text-sm font-semibold text-[#4B5563] mt-2 rounded-xl bg-[#F5F6F8] px-3 py-2">
             화면이 꺼졌거나 앱이 백그라운드로 갔습니다. 이어서를 누르세요.
           </p>
         ) : null}
         {audioUnavailable ? (
-          <p role="status" className="text-xs font-bold text-yellow-300 mt-2">
+          <p role="status" className="text-sm font-semibold text-[#4B5563] mt-2 rounded-xl bg-[#F5F6F8] px-3 py-2">
             소리를 재개하지 못했습니다. 화면 타이머를 보며 계속 진행하세요.
           </p>
         ) : null}
       </main>
 
-      <footer className="p-4 border-t-2 border-white grid grid-cols-2 sm:grid-cols-4 gap-2">
+      <footer className="px-5 pt-3 pb-[max(env(safe-area-inset-bottom),16px)] grid grid-cols-2 sm:grid-cols-4 gap-2">
         <button
           type="button"
           onClick={goPrev}
-          className="py-3 font-black border-2 border-white text-sm"
+          className="min-h-14 rounded-2xl bg-[#F5F6F8] text-[15px] font-semibold text-[#111111] active:scale-[0.98] transition-transform"
         >
           이전 동작
         </button>
@@ -676,21 +676,21 @@ export function VoiceCoachSession({
             pauseSession();
           }}
           disabled={resuming}
-          className="py-3 font-black border-2 border-white bg-white text-black text-sm"
+          className="min-h-14 rounded-2xl border border-[#111111] bg-white text-[15px] font-bold text-[#111111] active:scale-[0.98] transition-transform disabled:opacity-40"
         >
           {resuming ? "재개 중…" : needsResume || paused ? "이어서" : "일시정지"}
         </button>
         <button
           type="button"
           onClick={goNext}
-          className="py-3 font-black border-2 border-white text-sm"
+          className="min-h-14 rounded-2xl bg-[#F5F6F8] text-[15px] font-semibold text-[#111111] active:scale-[0.98] transition-transform"
         >
           다음 동작
         </button>
         <button
           type="button"
           onClick={finishAll}
-          className="py-3 font-black border-2 border-yellow-400 bg-yellow-400 text-black text-sm"
+          className="min-h-14 rounded-2xl bg-[#111111] text-[15px] font-bold text-white active:scale-[0.98] transition-transform"
         >
           끝내고 기록
         </button>

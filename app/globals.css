@@ -1,18 +1,93 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 
+/*
+ * 운동숙제 디자인 시스템 v2 (Figma D안 · E안 · 회원 0~8)
+ * - 잉크(검정) 모노톤 + 일렉트릭 코발트(#2563EB) 단 하나의 포인트
+ * - 화면마다 "눌렀으면 하는 버튼" 하나만 코발트로 칠한다
+ * - 얇은 1px 테두리, 넓은 여백, 플랫 버튼 (그림자·두꺼운 테두리·체크노트 질감 없음)
+ */
 :root {
-  --ui-bg: #fafaf8;
-  --ui-surface: #ffffff;
-  --ui-border: #eaeaea;
-  --ui-text: #171717;
-  --ui-text-secondary: #707070;
-  --ui-accent: #4a7c59;
-  --ui-accent-light: #ebf2ed;
-  --ui-radius-sm: 12px;
-  --ui-radius-md: 18px;
-  --ui-radius-lg: 24px;
-  --ui-shadow-soft: 0 8px 24px rgba(23, 23, 23, 0.06);
+  /* Ink */
+  --ds-text: #111111;
+  --ds-text-secondary: #4b5563;
+  --ds-text-tertiary: #6b7280;
+  --ds-text-disabled: #9ca3af;
+  /* Lines & surfaces */
+  --ds-border: #e8eaed;
+  --ds-border-strong: #c9cdd2;
+  --ds-bg: #ffffff;
+  --ds-bg-subtle: #f5f6f8;
+  --ds-bg-pressed: #eceef1;
+  /* Brand (단 하나의 포인트) */
+  --ds-brand: #2563eb;
+  --ds-brand-pressed: #1d4ed8;
+  --ds-brand-subtle: #eef3ff;
+  /* Semantic */
+  --ds-danger: #dc2626;
+  --ds-danger-subtle: #fef2f2;
+  --ds-kakao: #fee500;
+  /* Radius */
+  --ds-radius-sm: 12px;
+  --ds-radius-md: 16px;
+  --ds-radius-lg: 20px;
+
+  /* Legacy aliases — 기존 화면 클래스가 새 토큰을 바로 쓰도록 연결 */
+  --ui-bg: var(--ds-bg);
+  --ui-surface: var(--ds-bg);
+  --ui-border: var(--ds-border);
+  --ui-text: var(--ds-text);
+  --ui-text-secondary: var(--ds-text-tertiary);
+  --ui-accent: var(--ds-brand);
+  --ui-accent-light: var(--ds-brand-subtle);
+  --ui-radius-sm: var(--ds-radius-sm);
+  --ui-radius-md: var(--ds-radius-md);
+  --ui-radius-lg: var(--ds-radius-lg);
+  --ui-shadow-soft: none;
+
+  /* shadcn primitives (Sheet · Dialog · Button) */
+  --background: var(--ds-bg);
+  --foreground: var(--ds-text);
+  --popover: var(--ds-bg);
+  --popover-foreground: var(--ds-text);
+  --primary: var(--ds-text);
+  --primary-foreground: #ffffff;
+  --secondary: var(--ds-bg-subtle);
+  --secondary-foreground: var(--ds-text);
+  --muted: var(--ds-bg-subtle);
+  --muted-foreground: var(--ds-text-tertiary);
+  --border: var(--ds-border);
+  --input: var(--ds-border);
+  --ring: var(--ds-border-strong);
+  --destructive: var(--ds-danger);
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-destructive: var(--destructive);
+  --color-ink: var(--ds-text);
+  --color-ink-secondary: var(--ds-text-secondary);
+  --color-ink-tertiary: var(--ds-text-tertiary);
+  --color-line: var(--ds-border);
+  --color-line-strong: var(--ds-border-strong);
+  --color-subtle: var(--ds-bg-subtle);
+  --color-pressed: var(--ds-bg-pressed);
+  --color-brand: var(--ds-brand);
+  --color-brand-pressed: var(--ds-brand-pressed);
+  --color-brand-subtle: var(--ds-brand-subtle);
+  --color-kakao: var(--ds-kakao);
 }
 
 html {
@@ -22,164 +97,246 @@ html {
 
 @layer base {
   * {
-    border-color: var(--ui-border);
+    border-color: var(--ds-border);
   }
   body {
-    background-color: var(--ui-bg);
-    color: var(--ui-text);
-    font-family: var(--font-geist-sans), "Pretendard", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    background-color: var(--ds-bg);
+    color: var(--ds-text);
+    font-family: "Pretendard", var(--font-geist-sans), -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Segoe UI", sans-serif;
     line-height: 1.5;
+    letter-spacing: -0.01em;
+    word-break: keep-all;
+  }
+  :focus-visible {
+    outline: 2px solid rgba(17, 17, 17, 0.35);
+    outline-offset: 2px;
   }
 }
 
-/* Toss-style 60fps Micro-interactions */
-.btn-spring {
-  transition: transform 0.15s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.15s ease, background-color 0.15s ease;
-  will-change: transform;
+/* 컴포넌트 클래스는 components 레이어에 둔다 → Tailwind 유틸리티(pl-10, min-h-14, bg-white 등)로 덮어쓸 수 있다 */
+@layer components {
+/* 눌림: transform 만 (GPU) — 모션 규칙 '누름 scale 0.98 · 0.15s' */
+.btn-spring,
+.card-spring,
+.ds-press {
+  transition: transform 0.15s cubic-bezier(0.16, 1, 0.3, 1);
 }
-.btn-spring:active {
-  transform: scale(0.96);
-}
-
-.card-spring {
-  transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.2s ease, border-color 0.2s ease;
-  will-change: transform;
-}
-.card-spring:active {
-  transform: scale(0.985);
+.btn-spring:active,
+.card-spring:active,
+.ds-press:active {
+  transform: scale(0.98);
 }
 
-/* Brutalism Design Utility Classes */
+/* ───────────── Layout ───────────── */
 .brutalist-container {
   max-width: 1100px;
   margin-left: auto;
   margin-right: auto;
-  padding-left: 1rem;
-  padding-right: 1rem;
+  padding-left: 1.25rem;
+  padding-right: 1.25rem;
 }
 
-.brutalist-box {
-  background-color: var(--ui-surface);
-  border: 1px solid var(--ui-border);
-  border-radius: var(--ui-radius-md);
-  box-shadow: var(--ui-shadow-soft);
-}
-
+/* ───────────── Surfaces ───────────── */
+.ds-card,
+.brutalist-box,
 .brutalist-box-sm {
-  background-color: #ffffff;
-  border: 1px solid var(--ui-border);
-  border-radius: var(--ui-radius-md);
-  box-shadow: var(--ui-shadow-soft);
+  background-color: var(--ds-bg);
+  border: 1px solid var(--ds-border);
+  border-radius: var(--ds-radius-lg);
 }
 
+.ds-panel,
 .brutalist-box-yellow {
-  background-color: #fef08a;
-  border: 1px solid #d8e6dc;
-  border-radius: var(--ui-radius-md);
-  box-shadow: var(--ui-shadow-soft);
+  background-color: var(--ds-bg-subtle);
+  border: 0;
+  border-radius: var(--ds-radius-lg);
 }
 
-.brutalist-btn-primary {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  background-color: var(--ui-accent);
-  color: #ffffff;
-  font-weight: 700;
-  border: 1px solid var(--ui-accent);
-  padding: 0.625rem 1.25rem;
-  border-radius: var(--ui-radius-sm);
-  box-shadow: 0 4px 12px rgba(74, 124, 89, 0.2);
-  transition: transform 0.18s ease, box-shadow 0.18s ease;
-  cursor: pointer;
-}
-
-.brutalist-btn-primary:hover {
-  background-color: #3d6b4b;
-}
-
-.brutalist-btn-primary:active {
-  transform: scale(0.97);
-  box-shadow: 0 2px 6px rgba(74, 124, 89, 0.16);
-}
-
-.brutalist-btn-secondary {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  background-color: #ffffff;
-  color: #000000;
-  font-weight: 700;
-  border: 1px solid var(--ui-border);
-  padding: 0.625rem 1.25rem;
-  border-radius: var(--ui-radius-sm);
-  box-shadow: none;
-  transition: transform 0.15s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.15s ease;
-  cursor: pointer;
-  will-change: transform;
-}
-
-.brutalist-btn-secondary:hover {
-  background-color: var(--ui-accent-light);
-}
-
-.brutalist-btn-secondary:active {
-  transform: scale(0.97);
-  box-shadow: none;
-}
-
+/* ───────────── Buttons (플랫) ───────────── */
+.ds-btn-primary,
+.brutalist-btn-primary,
 .brutalist-btn-yellow {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  background-color: var(--ui-accent);
+  gap: 0.375rem;
+  min-height: 2.75rem;
+  background-color: var(--ds-brand);
   color: #ffffff;
   font-weight: 700;
-  border: 1px solid var(--ui-accent);
-  padding: 0.625rem 1.25rem;
-  border-radius: var(--ui-radius-sm);
-  box-shadow: 0 4px 12px rgba(74, 124, 89, 0.2);
-  transition: transform 0.15s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.15s ease;
+  border: 0;
+  padding: 0.625rem 1.125rem;
+  border-radius: var(--ds-radius-sm);
+  transition: transform 0.15s cubic-bezier(0.16, 1, 0.3, 1), background-color 0.15s ease;
   cursor: pointer;
-  will-change: transform;
 }
-
+.ds-btn-primary:hover,
+.brutalist-btn-primary:hover,
 .brutalist-btn-yellow:hover {
-  background-color: #3d6b4b;
+  background-color: var(--ds-brand-pressed);
 }
 
+/* 보조 버튼: 잉크 테두리 없이 회색 면 */
+.ds-btn-secondary,
+.brutalist-btn-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.375rem;
+  min-height: 2.75rem;
+  background-color: var(--ds-bg-subtle);
+  color: var(--ds-text);
+  font-weight: 600;
+  border: 0;
+  padding: 0.625rem 1.125rem;
+  border-radius: var(--ds-radius-sm);
+  transition: transform 0.15s cubic-bezier(0.16, 1, 0.3, 1), background-color 0.15s ease;
+  cursor: pointer;
+}
+.ds-btn-secondary:hover,
+.brutalist-btn-secondary:hover {
+  background-color: var(--ds-bg-pressed);
+}
+
+/* 잉크 버튼: 중립 강조 (화면의 파란 버튼과 겹치지 않을 때) */
+.ds-btn-ink {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.375rem;
+  min-height: 2.75rem;
+  background-color: var(--ds-text);
+  color: #ffffff;
+  font-weight: 700;
+  border: 0;
+  padding: 0.625rem 1.125rem;
+  border-radius: var(--ds-radius-sm);
+  transition: transform 0.15s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.15s ease;
+  cursor: pointer;
+}
+.ds-btn-ink:hover {
+  opacity: 0.88;
+}
+
+/* 텍스트 버튼 (카드 오른쪽 "숙제 보내기" 같은 행동 라벨) */
+.ds-btn-text {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  min-height: 2.75rem;
+  padding: 0 0.25rem;
+  font-size: 0.875rem;
+  font-weight: 700;
+  color: var(--ds-text);
+  transition: transform 0.15s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.ds-btn-primary:active,
+.ds-btn-secondary:active,
+.ds-btn-ink:active,
+.ds-btn-text:active,
+.brutalist-btn-primary:active,
+.brutalist-btn-secondary:active,
 .brutalist-btn-yellow:active {
-  transform: scale(0.97);
-  box-shadow: 0 2px 6px rgba(74, 124, 89, 0.16);
+  transform: scale(0.98);
 }
 
+.ds-btn-primary:disabled,
+.ds-btn-secondary:disabled,
+.ds-btn-ink:disabled,
+.brutalist-btn-primary:disabled,
+.brutalist-btn-secondary:disabled,
+.brutalist-btn-yellow:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+  transform: none;
+}
+
+/* ───────────── Inputs ───────────── */
+.ds-input,
 .brutalist-input {
   width: 100%;
-  background-color: #ffffff;
-  border: 1px solid var(--ui-border);
+  min-height: 2.75rem;
+  background-color: var(--ds-bg-subtle);
+  border: 1px solid transparent;
   padding: 0.625rem 0.875rem;
   font-weight: 500;
-  color: var(--ui-text);
+  color: var(--ds-text);
   outline: none;
-  border-radius: var(--ui-radius-sm);
+  border-radius: var(--ds-radius-sm);
+  transition: border-color 0.15s ease, background-color 0.15s ease;
 }
-
+.ds-input::placeholder,
+.brutalist-input::placeholder {
+  color: var(--ds-text-disabled);
+}
+.ds-input:focus,
 .brutalist-input:focus {
-  background-color: #fafafa;
-  box-shadow: 0 0 0 3px var(--ui-accent-light);
+  background-color: var(--ds-bg);
+  border-color: var(--ds-text);
 }
 
+/* ───────────── Labels ───────────── */
+.ds-badge,
 .brutalist-badge {
   display: inline-flex;
   align-items: center;
-  font-family: var(--font-geist-mono), monospace;
+  gap: 0.25rem;
   font-size: 0.75rem;
-  font-weight: 700;
+  font-weight: 600;
   padding: 0.125rem 0.5rem;
-  border: 1px solid var(--ui-border);
   border-radius: 999px;
-  background-color: var(--ui-accent-light);
-  color: var(--ui-accent);
+  background-color: var(--ds-bg-subtle);
+  color: var(--ds-text-secondary);
+}
+
+.ds-eyebrow {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--ds-text-tertiary);
+}
+
+.ds-section-title {
+  font-size: 1.0625rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--ds-text);
+}
+
+/* 모달 공통: 모바일은 아래에서 올라오는 시트, PC는 가운데 카드 */
+.ds-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  background-color: rgba(17, 17, 17, 0.4);
+}
+@media (min-width: 640px) {
+  .ds-overlay {
+    align-items: center;
+    padding: 1rem;
+  }
+}
+.ds-sheet {
+  width: 100%;
+  max-height: 90vh;
+  overflow-y: auto;
+  background-color: var(--ds-bg);
+  border-radius: 24px 24px 0 0;
+  padding: 1.5rem 1.25rem calc(1.25rem + env(safe-area-inset-bottom));
+}
+@media (min-width: 640px) {
+  .ds-sheet {
+    border-radius: 24px;
+    padding: 1.75rem;
+  }
+}
+
+.pb-safe {
+  padding-bottom: env(safe-area-inset-bottom);
+}
 }
 
 @media (prefers-reduced-motion: reduce) {

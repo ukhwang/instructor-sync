@@ -20,6 +20,7 @@ import { useCallback, useEffect, useMemo, useState, type PointerEvent as ReactPo
 import { vibrate, copyToClipboard, toAbsoluteUrl, type ShareResult } from "@/lib/kakao-share";
 import type { Homework, Member } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { BACKDROP_TRANSITION, CARD_SPRING, POP_SPRING, PRESS_TRANSITION, SHEET_SPRING } from "@/lib/motion";
 import {
   REHAB_EXERCISES,
   searchRehabExercises,
@@ -478,20 +479,20 @@ export function QuickAssignDrawer(props: QuickAssignDrawerProps) {
           <Dialog.Portal forceMount>
             <Dialog.Overlay asChild forceMount>
               <motion.div
-                className="fixed inset-0 z-50 bg-black/40 backdrop-blur-[2px]"
+                className="fixed inset-0 z-50 bg-[#111111]/40"
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0 }}
-                transition={{ duration: 0.2 }}
+                transition={BACKDROP_TRANSITION}
               />
             </Dialog.Overlay>
             <Dialog.Content asChild forceMount aria-describedby={undefined}>
               <motion.div
-                className="fixed inset-x-0 bottom-0 z-50 mx-auto flex max-h-[92dvh] w-full max-w-lg flex-col rounded-t-[28px] bg-white shadow-[0_-12px_40px_rgba(0,0,0,0.12)] outline-none will-change-transform"
+                className="fixed inset-x-0 bottom-0 z-50 mx-auto flex max-h-[92dvh] w-full max-w-lg flex-col rounded-t-[28px] bg-white outline-none"
                 initial={{ y: "100%" }}
                 animate={{ y: 0 }}
                 exit={{ y: "100%" }}
-                transition={{ type: "spring", damping: 34, stiffness: 340, mass: 0.9 }}
+                transition={SHEET_SPRING}
                 drag="y"
                 dragControls={dragControls}
                 dragListener={false}
@@ -503,7 +504,7 @@ export function QuickAssignDrawer(props: QuickAssignDrawerProps) {
                   className="flex shrink-0 cursor-grab touch-none flex-col items-center pb-2 pt-3 active:cursor-grabbing"
                   onPointerDown={startDrag}
                 >
-                  <span className="h-1.5 w-11 rounded-full bg-slate-200" aria-hidden />
+                  <span className="h-1.5 w-11 rounded-full bg-[#ECEEF1]" aria-hidden />
                 </div>
                 <QuickAssignBody {...props} />
               </motion.div>
@@ -522,15 +523,15 @@ function QuickAssignBody({ open: _open, onOpenChange, ...params }: QuickAssignDr
     <>
       <header className="flex shrink-0 items-center justify-between px-6 pb-2">
         <div>
-          <Dialog.Title className="text-xl font-black tracking-tight text-slate-900">
+          <Dialog.Title className="text-xl font-bold tracking-tight text-[#111111]">
             숙제 내기
           </Dialog.Title>
-          <p className="text-xs text-slate-500 font-medium mt-0.5">
+          <p className="text-xs text-[#6B7280] font-medium mt-0.5">
             원장님은 쓱 보고 보내기만 누르세요
           </p>
         </div>
         <Dialog.Close
-          className="flex size-9 items-center justify-center rounded-full text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700"
+          className="flex size-9 items-center justify-center rounded-full text-[#9CA3AF] transition-colors hover:bg-[#F5F6F8] hover:text-[#4B5563]"
           aria-label="닫기"
         >
           <X className="size-5" />
@@ -551,7 +552,7 @@ function QuickAssignBody({ open: _open, onOpenChange, ...params }: QuickAssignDr
         <section className="space-y-2">
           {/* 검색 바 */}
           <div className="relative">
-            <Search className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
+            <Search className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-[#9CA3AF]" />
             <input
               type="text"
               value={qa.searchQuery}
@@ -565,7 +566,7 @@ function QuickAssignBody({ open: _open, onOpenChange, ...params }: QuickAssignDr
                 qa.ensureDb();
               }}
               placeholder="운동 검색 (예: 푸시, 벤치프레스, 데드버그, 랫풀다운)…"
-              className="h-11 w-full rounded-2xl border border-slate-200 bg-slate-50/70 pl-10 pr-9 text-xs font-semibold text-slate-900 placeholder:text-slate-400 focus:border-[#3182F6] focus:bg-white focus:outline-none transition-colors"
+              className="h-11 w-full rounded-2xl border border-[#E8EAED] bg-[#F5F6F8] pl-10 pr-9 text-xs font-semibold text-[#111111] placeholder:text-[#9CA3AF] focus:border-[#2563EB] focus:bg-white focus:outline-none transition-colors"
             />
             {qa.searchQuery && (
               <button
@@ -574,7 +575,7 @@ function QuickAssignBody({ open: _open, onOpenChange, ...params }: QuickAssignDr
                   qa.setSearchQuery("");
                   qa.setIsSearching(false);
                 }}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-[#9CA3AF] hover:text-[#4B5563]"
               >
                 <X className="size-4" />
               </button>
@@ -588,9 +589,9 @@ function QuickAssignBody({ open: _open, onOpenChange, ...params }: QuickAssignDr
                 initial={{ opacity: 0, y: -4 }}
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -4 }}
-                className="rounded-2xl border border-slate-200 bg-white p-2 shadow-lg space-y-1 max-h-56 overflow-y-auto"
+                className="rounded-2xl border border-[#E8EAED] bg-white p-2 shadow-[0_8px_24px_rgba(17,17,17,0.08)] space-y-1 max-h-56 overflow-y-auto"
               >
-                <div className="flex items-center justify-between px-2 py-1 text-[11px] font-bold text-slate-400">
+                <div className="flex items-center justify-between px-2 py-1 text-[11px] font-bold text-[#9CA3AF]">
                   <span>추천 운동 결과</span>
                   <span>{qa.searchResults.length}건</span>
                 </div>
@@ -599,41 +600,41 @@ function QuickAssignBody({ open: _open, onOpenChange, ...params }: QuickAssignDr
                     key={ex.id}
                     type="button"
                     onClick={() => qa.addExercise(ex)}
-                    className="flex w-full items-center justify-between rounded-xl p-2 text-left hover:bg-slate-50 active:scale-[0.98] transition-all group"
+                    className="flex w-full items-center justify-between rounded-xl p-2 text-left hover:bg-[#F5F6F8] active:scale-[0.98] transition-all group"
                   >
                     <div className="flex items-center gap-2.5 min-w-0">
-                      <div className="size-10 rounded-lg overflow-hidden bg-slate-100 shrink-0 relative flex items-center justify-center">
+                      <div className="size-10 rounded-lg overflow-hidden bg-[#F5F6F8] shrink-0 relative flex items-center justify-center">
                         {ex.gifUrl || ex.posterUrl ? (
                           /* eslint-disable-next-line @next/next/no-img-element */
                           <img src={ex.gifUrl || ex.posterUrl} alt="" className="size-full object-cover" />
                         ) : (
-                          <div className="size-full flex items-center justify-center bg-slate-100 text-slate-400">
+                          <div className="size-full flex items-center justify-center bg-[#F5F6F8] text-[#9CA3AF]">
                             <Activity className="size-5" />
                           </div>
                         )}
                         {ex.mediaMatch === "similar" && (
-                          <span className="absolute bottom-0 inset-x-0 bg-amber-500/90 text-white text-[8px] font-bold text-center py-0.5 leading-none">
+                          <span className="absolute bottom-0 inset-x-0 bg-[#111111]/80 text-white text-[8px] font-bold text-center py-0.5 leading-none">
                             참고
                           </span>
                         )}
                       </div>
                       <div className="min-w-0">
                         <div className="flex items-center gap-1.5">
-                          <p className="font-bold text-xs text-slate-900 truncate group-hover:text-[#3182F6]">
+                          <p className="font-bold text-xs text-[#111111] truncate group-hover:text-[#2563EB]">
                             {ex.name}
                           </p>
                           {ex.source === "rehab" && (
-                            <span className="shrink-0 rounded bg-emerald-50 px-1 py-0.2 text-[9px] font-bold text-emerald-600 border border-emerald-200">
+                            <span className="shrink-0 rounded bg-[#EEF3FF] px-1 py-0.5 text-[9px] font-bold text-[#2563EB]">
                               재활
                             </span>
                           )}
                         </div>
-                        <p className="text-[10px] text-slate-400 truncate">
+                        <p className="text-[10px] text-[#9CA3AF] truncate">
                           {ex.region} · {ex.defaultReps}
                         </p>
                       </div>
                     </div>
-                    <span className="shrink-0 rounded-lg bg-slate-100 px-2 py-1 text-[11px] font-bold text-slate-700 group-hover:bg-[#3182F6] group-hover:text-white">
+                    <span className="shrink-0 rounded-lg bg-[#F5F6F8] px-2 py-1 text-[11px] font-bold text-[#4B5563] group-hover:bg-[#2563EB] group-hover:text-white">
                       + 추가
                     </span>
                   </button>
@@ -643,26 +644,26 @@ function QuickAssignBody({ open: _open, onOpenChange, ...params }: QuickAssignDr
           </AnimatePresence>
 
           {/* 원터치 프리셋 버튼들 */}
-          <div className="flex gap-1.5 overflow-x-auto pb-1 scrollbar-none text-[11px] font-semibold text-slate-600">
-            <span className="shrink-0 py-1 text-slate-400 font-bold">빠른 세팅:</span>
+          <div className="flex gap-1.5 overflow-x-auto pb-1 scrollbar-none text-[11px] font-semibold text-[#4B5563]">
+            <span className="shrink-0 py-1 text-[#9CA3AF] font-bold">빠른 세팅:</span>
             <button
               type="button"
               onClick={() => qa.applyPreset("spine-pelvis-5")}
-              className="shrink-0 rounded-xl border border-slate-200 bg-white px-2.5 py-1 hover:border-slate-300 hover:bg-slate-50 transition-all active:scale-95"
+              className="shrink-0 rounded-xl border border-[#E8EAED] bg-white px-2.5 py-1 hover:border-[#C9CDD2] hover:bg-[#F5F6F8] transition-all active:scale-95"
             >
               척추·골반 2종
             </button>
             <button
               type="button"
               onClick={() => qa.applyPreset("round-shoulder-3")}
-              className="shrink-0 rounded-xl border border-slate-200 bg-white px-2.5 py-1 hover:border-slate-300 hover:bg-slate-50 transition-all active:scale-95"
+              className="shrink-0 rounded-xl border border-[#E8EAED] bg-white px-2.5 py-1 hover:border-[#C9CDD2] hover:bg-[#F5F6F8] transition-all active:scale-95"
             >
               라운드숄더 2종
             </button>
             <button
               type="button"
               onClick={() => qa.applyPreset("hip-mobility-4")}
-              className="shrink-0 rounded-xl border border-slate-200 bg-white px-2.5 py-1 hover:border-slate-300 hover:bg-slate-50 transition-all active:scale-95"
+              className="shrink-0 rounded-xl border border-[#E8EAED] bg-white px-2.5 py-1 hover:border-[#C9CDD2] hover:bg-[#F5F6F8] transition-all active:scale-95"
             >
               고관절 가동성 2종
             </button>
@@ -673,12 +674,12 @@ function QuickAssignBody({ open: _open, onOpenChange, ...params }: QuickAssignDr
         <section className="space-y-2">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-1.5">
-              <span className="text-sm font-black text-slate-900">오늘 낼 운동</span>
-              <span className="rounded-full bg-slate-900 px-2 py-0.5 text-[11px] font-bold text-white">
+              <span className="text-sm font-bold text-[#111111]">오늘 낼 운동</span>
+              <span className="rounded-full bg-[#2563EB] px-2 py-0.5 text-[11px] font-bold text-white">
                 {qa.selectedCards.length}/{MAX_HOMEWORK_ITEMS}
               </span>
             </div>
-            <span className="text-xs text-slate-400">좌우 [-/+] 세트 · 태그 탭</span>
+            <span className="text-xs text-[#9CA3AF]">좌우 [-/+] 세트 · 태그 탭</span>
           </div>
 
           <div className="flex gap-3 overflow-x-auto pb-2 scrollbar-none snap-x">
@@ -690,13 +691,13 @@ function QuickAssignBody({ open: _open, onOpenChange, ...params }: QuickAssignDr
                   initial={{ opacity: 0, scale: 0.9, x: 20 }}
                   animate={{ opacity: 1, scale: 1, x: 0 }}
                   exit={{ opacity: 0, scale: 0.85, x: -20 }}
-                  transition={{ type: "spring", damping: 26, stiffness: 320, mass: 0.8 }}
+                  transition={CARD_SPRING}
                   data-testid="homework-card"
-                  className="w-52 shrink-0 snap-start rounded-2xl border border-slate-200 bg-white p-3 shadow-xs flex flex-col justify-between transition-shadow will-change-transform"
+                  className="w-52 shrink-0 snap-start rounded-[20px] border border-[#E8EAED] bg-white p-3 flex flex-col justify-between"
                 >
                   <div>
                     {/* 동작가이드 썸네일 (무한루프 재생) */}
-                    <div className="relative aspect-video w-full rounded-xl overflow-hidden bg-slate-900 mb-2.5 flex items-center justify-center">
+                    <div className="relative aspect-video w-full rounded-xl overflow-hidden bg-[#111111] mb-2.5 flex items-center justify-center">
                       {card.gifUrl || card.posterUrl ? (
                         /* eslint-disable-next-line @next/next/no-img-element */
                         <img
@@ -705,9 +706,9 @@ function QuickAssignBody({ open: _open, onOpenChange, ...params }: QuickAssignDr
                           className="size-full object-cover"
                         />
                       ) : (
-                        <div className="flex flex-col items-center justify-center text-slate-400 gap-1">
-                          <Activity className="size-6 text-slate-500" />
-                          <span className="text-[10px] text-slate-400 font-medium">가이드 영상 준비중</span>
+                        <div className="flex flex-col items-center justify-center text-[#9CA3AF] gap-1">
+                          <Activity className="size-6 text-[#6B7280]" />
+                          <span className="text-[10px] text-[#9CA3AF] font-medium">가이드 영상 준비중</span>
                         </div>
                       )}
                       <button
@@ -721,33 +722,33 @@ function QuickAssignBody({ open: _open, onOpenChange, ...params }: QuickAssignDr
                     </div>
 
                     {/* 운동명 */}
-                    <p className="font-black text-sm text-slate-900 truncate">
+                    <p className="font-bold text-sm text-[#111111] truncate">
                       {card.koreanOnlyName}
                     </p>
-                    <p className="text-[11px] text-slate-500 truncate mt-0.5">
+                    <p className="text-[11px] text-[#6B7280] truncate mt-0.5">
                       {card.reps} · {card.cue}
                     </p>
                   </div>
 
                   {/* 세트 조절 (왼쪽 -, 오른쪽 +) */}
-                  <div className="mt-2.5 flex items-center justify-between rounded-xl bg-slate-100 p-1">
+                  <div className="mt-2.5 flex items-center justify-between rounded-xl bg-[#F5F6F8] p-1">
                     <button
                       type="button"
                       onClick={() => qa.updateCardSets(card.id, -1)}
                       disabled={card.sets <= 1}
-                      className="flex size-7 items-center justify-center rounded-lg bg-white text-slate-800 shadow-xs font-black text-sm disabled:opacity-30 active:scale-85 transition-transform duration-100 ease-out"
+                      className="flex size-7 items-center justify-center rounded-lg bg-white text-[#111111] shadow-xs font-bold text-sm disabled:opacity-30 active:scale-90 transition-transform duration-150 ease-out"
                       aria-label="세트 감소"
                     >
                       <Minus className="size-3.5 stroke-[2.5]" />
                     </button>
-                    <span className="text-xs font-black text-slate-900 tabular-nums">
+                    <span className="text-xs font-bold text-[#111111] tabular-nums">
                       {card.sets}세트
                     </span>
                     <button
                       type="button"
                       onClick={() => qa.updateCardSets(card.id, 1)}
                       disabled={card.sets >= 10}
-                      className="flex size-7 items-center justify-center rounded-lg bg-white text-slate-800 shadow-xs font-black text-sm disabled:opacity-30 active:scale-85 transition-transform duration-100 ease-out"
+                      className="flex size-7 items-center justify-center rounded-lg bg-white text-[#111111] shadow-xs font-bold text-sm disabled:opacity-30 active:scale-90 transition-transform duration-150 ease-out"
                       aria-label="세트 증가"
                     >
                       <Plus className="size-3.5 stroke-[2.5]" />
@@ -755,8 +756,8 @@ function QuickAssignBody({ open: _open, onOpenChange, ...params }: QuickAssignDr
                   </div>
 
                   {/* 운동별 맞춤 코칭 태그 (Pacefit 연동) */}
-                  <div className="mt-2 pt-2 border-t border-slate-100">
-                    <p className="text-[10px] font-bold text-slate-400 mb-1">코칭 포인트</p>
+                  <div className="mt-2 pt-2 border-t border-[#F0F1F3]">
+                    <p className="text-[10px] font-bold text-[#9CA3AF] mb-1">코칭 포인트</p>
                     <div className="flex flex-wrap gap-1">
                       {card.availableCoachingTags.map((tag) => {
                         const active = card.selectedCoachingTags.includes(tag);
@@ -767,10 +768,10 @@ function QuickAssignBody({ open: _open, onOpenChange, ...params }: QuickAssignDr
                             onClick={() => qa.toggleCardTag(card.id, tag)}
                             aria-pressed={active}
                             className={cn(
-                              "rounded-md px-1.5 py-0.5 text-[10px] font-bold active:scale-90 transition-all duration-100",
+                              "rounded-md px-1.5 py-0.5 text-[10px] font-bold active:scale-[0.98] transition-transform duration-150",
                               active
-                                ? "bg-amber-400 text-slate-900 border border-slate-900 shadow-2xs"
-                                : "bg-slate-100 text-slate-500 hover:bg-slate-200"
+                                ? "bg-[#EEF3FF] text-[#2563EB] ring-1 ring-inset ring-[#2563EB]"
+                                : "bg-[#F5F6F8] text-[#6B7280] hover:bg-[#ECEEF1]"
                             )}
                           >
                             #{tag}
@@ -788,19 +789,19 @@ function QuickAssignBody({ open: _open, onOpenChange, ...params }: QuickAssignDr
               <motion.div
                 layout
                 whileTap={{ scale: 0.96 }}
-                transition={{ type: "spring", damping: 25, stiffness: 400 }}
+                transition={POP_SPRING}
                 onClick={() => {
                   qa.setIsSearching(true);
                   const input = document.querySelector('input[placeholder*="운동 검색"]') as HTMLInputElement;
                   input?.focus();
                 }}
-                className="w-40 shrink-0 snap-start cursor-pointer rounded-2xl border-2 border-dashed border-slate-200 bg-slate-50/70 p-4 flex flex-col items-center justify-center text-center text-slate-400 gap-1.5 hover:bg-slate-100 hover:border-slate-300 transition-colors will-change-transform"
+                className="w-40 shrink-0 snap-start cursor-pointer rounded-2xl border-2 border-dashed border-[#E8EAED] bg-[#F5F6F8] p-4 flex flex-col items-center justify-center text-center text-[#9CA3AF] gap-1.5 hover:bg-[#F5F6F8] hover:border-[#C9CDD2] transition-colors will-change-transform"
               >
                 <div className="flex size-8 items-center justify-center rounded-full bg-white shadow-xs">
-                  <Plus className="size-4 text-slate-600" />
+                  <Plus className="size-4 text-[#4B5563]" />
                 </div>
-                <span className="text-xs font-bold text-slate-600 mt-1">동작 추가</span>
-                <span className="text-[10px] text-slate-400">최대 {MAX_HOMEWORK_ITEMS}개</span>
+                <span className="text-xs font-bold text-[#4B5563] mt-1">동작 추가</span>
+                <span className="text-[10px] text-[#9CA3AF]">최대 {MAX_HOMEWORK_ITEMS}개</span>
               </motion.div>
             )}
           </div>
@@ -808,7 +809,7 @@ function QuickAssignBody({ open: _open, onOpenChange, ...params }: QuickAssignDr
 
         {/* 4. 수업 기록 연결 표시 (스케줄러에서 연 경우) */}
         {qa.lesson && (
-          <p className="flex h-12 w-full items-center justify-center gap-2 rounded-2xl border border-emerald-200 bg-emerald-50 text-xs font-semibold text-emerald-700">
+          <p className="flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-[#EEF3FF] text-xs font-semibold text-[#2563EB]">
             <CalendarCheck className="size-4" />
             {qa.lesson.label} 기록에 함께 저장돼요
           </p>
@@ -816,7 +817,7 @@ function QuickAssignBody({ open: _open, onOpenChange, ...params }: QuickAssignDr
       </div>
 
       {/* 5. 카카오톡으로 보내기 버튼 (1초 발송) */}
-      <footer className="shrink-0 border-t border-slate-100 bg-white px-6 pb-[max(env(safe-area-inset-bottom),16px)] pt-3">
+      <footer className="shrink-0 border-t border-[#F0F1F3] bg-white px-6 pb-[max(env(safe-area-inset-bottom),16px)] pt-3">
         <AnimatePresence mode="wait">
           {qa.notice && (
             <motion.p
@@ -824,12 +825,12 @@ function QuickAssignBody({ open: _open, onOpenChange, ...params }: QuickAssignDr
               initial={{ opacity: 0, y: 6 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -4 }}
-              transition={{ duration: 0.18 }}
+              transition={PRESS_TRANSITION}
               role="status"
               className={cn(
                 "mb-2.5 rounded-xl px-3.5 py-2 text-xs font-medium",
-                qa.notice.tone === "success" && "bg-emerald-50 text-emerald-700",
-                qa.notice.tone === "info" && "bg-sky-50 text-sky-700",
+                qa.notice.tone === "success" && "bg-[#EEF3FF] text-[#2563EB]",
+                qa.notice.tone === "info" && "bg-[#F5F6F8] text-[#4B5563]",
                 qa.notice.tone === "error" && "bg-rose-50 text-rose-700",
               )}
             >
@@ -842,7 +843,7 @@ function QuickAssignBody({ open: _open, onOpenChange, ...params }: QuickAssignDr
           type="button"
           onClick={qa.assignAndShare}
           disabled={!qa.canSubmit}
-          className="flex h-14 w-full items-center justify-center gap-2 rounded-2xl bg-[#FEE500] text-base font-black text-[#191919] shadow-sm transition-all duration-150 active:scale-[0.98] disabled:bg-slate-100 disabled:text-slate-400 disabled:shadow-none"
+          className="flex h-14 w-full items-center justify-center gap-2 rounded-2xl bg-[#FEE500] text-base font-bold text-[#191919] shadow-sm transition-all duration-150 active:scale-[0.98] disabled:bg-[#F5F6F8] disabled:text-[#9CA3AF] disabled:shadow-none"
         >
           {qa.assignStatus === "loading" ? (
             <>
@@ -866,36 +867,36 @@ function QuickAssignBody({ open: _open, onOpenChange, ...params }: QuickAssignDr
       {/* 6. 카카오톡 원터치 공유 모달 (iOS 사파리 100% 작동 보장) */}
       <AnimatePresence>
         {qa.shareModal && (
-          <div className="fixed inset-0 z-60 flex items-end sm:items-center justify-center bg-black/60 backdrop-blur-xs p-4">
+          <div className="fixed inset-0 z-60 flex items-end sm:items-center justify-center bg-[#111111]/40 p-4">
             <motion.div
               initial={{ y: 50, scale: 0.95, opacity: 0 }}
               animate={{ y: 0, scale: 1, opacity: 1 }}
               exit={{ y: 50, scale: 0.95, opacity: 0 }}
-              className="w-full max-w-sm rounded-3xl bg-white p-5 shadow-2xl border border-neutral-100 flex flex-col gap-3.5"
+              className="w-full max-w-sm rounded-3xl bg-white p-5 border border-[#E8EAED] flex flex-col gap-3.5"
             >
               <div className="text-center">
-                <div className="mx-auto inline-flex size-12 items-center justify-center rounded-full bg-emerald-100 text-emerald-600 mb-2">
+                <div className="mx-auto inline-flex size-12 items-center justify-center rounded-full bg-[#EEF3FF] text-[#2563EB] mb-2">
                   <Check className="size-6 stroke-[3]" />
                 </div>
-                <h3 className="text-lg font-black text-slate-900">
+                <h3 className="text-lg font-bold text-[#111111]">
                   {qa.selectedMember?.name ?? "회원"}님 숙제 준비 완료!
                 </h3>
-                <p className="text-xs text-slate-500 mt-1">
+                <p className="text-xs text-[#6B7280] mt-1">
                   아래 노란 버튼을 누르면 카카오톡으로 바로 공유창이 열립니다
                 </p>
               </div>
 
               {/* 출제된 운동 & 코칭 태그 요약 */}
-              <div className="rounded-2xl bg-slate-50 p-3 border border-slate-100 space-y-1.5">
-                <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
+              <div className="rounded-2xl bg-[#F5F6F8] p-3 border border-[#F0F1F3] space-y-1.5">
+                <p className="text-[10px] font-bold text-[#9CA3AF] uppercase tracking-wider">
                   출제된 운동 &amp; 코칭 큐
                 </p>
                 {qa.shareModal.items.map((item, idx) => (
                   <div key={idx} className="flex items-center justify-between text-xs">
-                    <span className="font-bold text-slate-800">
+                    <span className="font-bold text-[#111111]">
                       {item.name} {item.sets}세트
                     </span>
-                    <span className="text-[11px] font-bold text-amber-600 truncate max-w-[140px]">
+                    <span className="text-[11px] font-bold text-[#2563EB] truncate max-w-[140px]">
                       {item.tags.map((t) => `#${t}`).join(" ")}
                     </span>
                   </div>
@@ -918,7 +919,7 @@ function QuickAssignBody({ open: _open, onOpenChange, ...params }: QuickAssignDr
                     window.open("kakaotalk://", "_blank");
                   }
                 }}
-                className="flex h-14 w-full items-center justify-center gap-2 rounded-2xl bg-[#FEE500] text-sm font-black text-[#191919] shadow-sm active:scale-[0.98] transition-transform"
+                className="flex h-14 w-full items-center justify-center gap-2 rounded-2xl bg-[#FEE500] text-sm font-bold text-[#191919] shadow-sm active:scale-[0.98] transition-transform"
               >
                 <MessageCircle className="size-5 fill-current" />
                 <span>카카오톡으로 바로 공유하기 (탭)</span>
@@ -936,7 +937,7 @@ function QuickAssignBody({ open: _open, onOpenChange, ...params }: QuickAssignDr
                       setTimeout(() => qa.setCopiedSuccess(false), 2000);
                     }
                   }}
-                  className="flex h-11 items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white text-xs font-bold text-slate-700 hover:bg-slate-50 transition-colors"
+                  className="flex h-11 items-center justify-center gap-1.5 rounded-xl border border-[#E8EAED] bg-white text-xs font-bold text-[#4B5563] hover:bg-[#F5F6F8] transition-colors"
                 >
                   <Copy className="size-4" />
                   <span>{qa.copiedSuccess ? "✓ 복사 완료!" : "링크 복사"}</span>
@@ -945,7 +946,7 @@ function QuickAssignBody({ open: _open, onOpenChange, ...params }: QuickAssignDr
                   href={qa.shareModal.url}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="flex h-11 items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-white text-xs font-bold text-slate-700 hover:bg-slate-50 transition-colors"
+                  className="flex h-11 items-center justify-center gap-1.5 rounded-xl border border-[#E8EAED] bg-white text-xs font-bold text-[#4B5563] hover:bg-[#F5F6F8] transition-colors"
                 >
                   <ExternalLink className="size-4" />
                   <span>회원 화면 보기</span>
@@ -958,7 +959,7 @@ function QuickAssignBody({ open: _open, onOpenChange, ...params }: QuickAssignDr
                   qa.setShareModal(null);
                   onOpenChange(false);
                 }}
-                className="w-full py-1 text-center text-xs font-bold text-slate-400 hover:text-slate-600 transition-colors"
+                className="w-full py-1 text-center text-xs font-bold text-[#9CA3AF] hover:text-[#4B5563] transition-colors"
               >
                 완료하고 닫기
               </button>
@@ -981,7 +982,7 @@ function MemberAvatar({ member, size = "md" }: { member: Member; size?: "sm" | "
   return (
     <span
       className={cn(
-        "flex shrink-0 items-center justify-center rounded-full bg-[#3182F6]/10 font-bold text-[#3182F6]",
+        "flex shrink-0 items-center justify-center rounded-full bg-[#2563EB]/10 font-bold text-[#2563EB]",
         dimension,
       )}
       aria-hidden
@@ -993,11 +994,11 @@ function MemberAvatar({ member, size = "md" }: { member: Member; size?: "sm" | "
 
 function MemberCard({ member, onChange }: { member: Member; onChange: () => void }) {
   return (
-    <div className="flex items-center gap-3 rounded-2xl bg-slate-50 px-3.5 py-2.5">
+    <div className="flex items-center gap-3 rounded-2xl bg-[#F5F6F8] px-3.5 py-2.5">
       <MemberAvatar member={member} />
       <div className="min-w-0 flex-1">
-        <p className="truncate text-[15px] font-bold text-slate-900">{member.name}</p>
-        <p className="text-xs text-slate-500">
+        <p className="truncate text-[15px] font-bold text-[#111111]">{member.name}</p>
+        <p className="text-xs text-[#6B7280]">
           PT {member.ptSessionCount}회차
           {member.phoneLast4 ? ` · ${member.phoneLast4}` : ""}
         </p>
@@ -1005,7 +1006,7 @@ function MemberCard({ member, onChange }: { member: Member; onChange: () => void
       <button
         type="button"
         onClick={onChange}
-        className="rounded-full px-2.5 py-1 text-xs font-semibold text-slate-500 transition-colors hover:bg-slate-200/70 hover:text-slate-800"
+        className="rounded-full px-2.5 py-1 text-xs font-semibold text-[#6B7280] transition-colors hover:bg-[#ECEEF1] hover:text-[#111111]"
       >
         변경
       </button>
@@ -1024,7 +1025,7 @@ function MemberPicker({
 }) {
   if (members.length === 0) {
     return (
-      <p className="rounded-2xl bg-slate-50 px-4 py-4 text-center text-xs text-slate-500">
+      <p className="rounded-2xl bg-[#F5F6F8] px-4 py-4 text-center text-xs text-[#6B7280]">
         등록된 회원이 없어요.
       </p>
     );
@@ -1043,13 +1044,13 @@ function MemberPicker({
               onClick={() => onSelect(member.id)}
               className={cn(
                 "flex w-full items-center gap-2 rounded-2xl border px-2.5 py-2 text-left transition-all duration-150 active:scale-[0.97]",
-                active ? "border-[#3182F6] bg-[#3182F6]/[0.06]" : "border-slate-200 hover:border-slate-300",
+                active ? "border-[#2563EB] bg-[#2563EB]/[0.06]" : "border-[#E8EAED] hover:border-[#C9CDD2]",
               )}
             >
               <MemberAvatar member={member} size="sm" />
               <span className="min-w-0">
-                <span className="block truncate text-sm font-semibold text-slate-900">{member.name}</span>
-                <span className="block text-[11px] text-slate-500">PT {member.ptSessionCount}회</span>
+                <span className="block truncate text-sm font-semibold text-[#111111]">{member.name}</span>
+                <span className="block text-[11px] text-[#6B7280]">PT {member.ptSessionCount}회</span>
               </span>
             </button>
           </li>

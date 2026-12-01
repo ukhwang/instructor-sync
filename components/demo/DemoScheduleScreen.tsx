@@ -7,7 +7,10 @@ import { toast } from "sonner";
 
 import { CreateLessonSheet, type CreateLessonValues, type SchedulableMember } from "@/components/schedules/CreateLessonSheet";
 import { LessonDetailSheet, lessonDateLabel } from "@/components/schedules/LessonDetailSheet";
-import { BADGE_META, WeekBoard, formatTime } from "@/components/schedules/WeekBoard";
+import { DayAgenda } from "@/components/schedules/DayAgenda";
+import { ScheduleCalendar } from "@/components/schedules/ScheduleCalendar";
+import { groupLessonsByDate } from "@/lib/schedule-agenda";
+import { BADGE_META, formatTime } from "@/lib/schedule-display";
 import { copyToClipboard, vibrate } from "@/lib/kakao-share";
 import {
   addDays,
@@ -18,6 +21,7 @@ import {
   type ScheduleMutationResult,
 } from "@/lib/schedule-schemas";
 import { cn } from "@/lib/utils";
+import { PAGE_TRANSITION } from "@/lib/motion";
 
 import { DemoAssignLayer, type DemoAssignTarget } from "./DemoAssignLayer";
 import { useDemo } from "./DemoProvider";
@@ -37,9 +41,8 @@ function formatLeadTime(minutes: number): string {
   return rest === 0 ? `${hours}시간 뒤` : `${hours}시간 ${rest}분 뒤`;
 }
 
-function weekLabel(weekStart: string): string {
-  const end = addDays(weekStart, 6);
-  return `${Number(weekStart.slice(5, 7))}.${Number(weekStart.slice(8, 10))} – ${Number(end.slice(5, 7))}.${Number(end.slice(8, 10))}`;
+function monthTitle(date: string): string {
+  return `${Number(date.slice(0, 4))}년 ${Number(date.slice(5, 7))}월`;
 }
 
 function lessonLabel(lesson: LessonBlock): string {
@@ -56,7 +59,7 @@ function showFailure(result: ScheduleMutationResult<unknown>): boolean {
 /** 첫 진입 요일: 이번 주면 오늘, 아니면 월요일 (프로덕션과 동일 규칙) */
 function initialDayIndex(weekStart: string, now: Date): number {
   const isThisWeek = mondayOf(now) === weekStart;
-  return isThisWeek ? Math.min(weekdayIndexOf(kstDateOf(now)), 5) : 0;
+  return isThisWeek ? weekdayIndexOf(kstDateOf(now)) : 0;
 }
 
 export function DemoScheduleScreen() {
@@ -85,8 +88,8 @@ export function DemoScheduleScreen() {
 
   const lessons = board.lessons;
   const weekDays = useMemo(() => Array.from({ length: 7 }, (_, i) => addDays(weekStart, i)), [weekStart]);
-  const hasSundayLessons = lessons.some((lesson) => weekdayIndexOf(kstDateOf(lesson.startsAt)) === 6);
-  const visibleDays = hasSundayLessons ? weekDays : weekDays.slice(0, 6);
+  const selectedDate = weekDays[Math.min(activeDayIndex, 6)];
+  const lessonsByDate = useMemo(() => groupLessonsByDate(lessons), [lessons]);
 
   const memberOptions = useMemo<SchedulableMember[]>(
     () =>
@@ -119,20 +122,6 @@ export function DemoScheduleScreen() {
   const minutesToNext = nextLesson ? Math.round((Date.parse(nextLesson.startsAt) - now.getTime()) / 60_000) : null;
   const isImminent = minutesToNext !== null && minutesToNext <= BRIEFING_LEAD_MINUTES;
   const isThisWeek = mondayOf(now) === weekStart;
-
-  const handleSwipeDay = (direction: -1 | 1) => {
-    vibrate(8);
-    const next = activeDayIndex + direction;
-    if (next < 0) {
-      demo.goPrevWeek();
-      return;
-    }
-    if (next >= visibleDays.length) {
-      demo.goNextWeek();
-      return;
-    }
-    setActiveDayIndex(next);
-  };
 
   const openAssignFor = (lesson: LessonBlock) => {
     setSheet({ kind: "none" });
@@ -211,15 +200,15 @@ export function DemoScheduleScreen() {
     <div className="space-y-4">
       <header className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <p className="font-mono text-xs font-bold text-neutral-500">주간 수업 스케줄 · 체험</p>
-          <h1 className="text-2xl font-bold tracking-tight tabular-nums">{weekLabel(weekStart)}</h1>
+          <p className="ds-eyebrow">스케줄 · 체험</p>
+          <h1 className="text-[28px] font-bold tracking-tight tabular-nums">{monthTitle(selectedDate)}</h1>
         </div>
         <div className="flex items-center gap-1.5">
           <button
             type="button"
             onClick={demo.goPrevWeek}
             aria-label="지난 주"
-            className="flex size-12 items-center justify-center rounded-xl border border-[var(--ui-border)] bg-white transition-transform active:scale-95"
+            className="flex size-11 items-center justify-center rounded-full bg-subtle transition-transform active:scale-[0.98]"
           >
             <ChevronLeft className="size-5" />
           </button>
@@ -227,7 +216,7 @@ export function DemoScheduleScreen() {
             type="button"
             onClick={demo.goThisWeek}
             aria-pressed={isThisWeek}
-            className="h-12 rounded-xl border border-[var(--ui-border)] bg-white px-4 text-sm font-bold transition-transform active:scale-95"
+            className="h-11 rounded-full bg-subtle px-4 text-sm font-semibold transition-transform active:scale-[0.98]"
           >
             이번 주
           </button>
@@ -235,7 +224,7 @@ export function DemoScheduleScreen() {
             type="button"
             onClick={demo.goNextWeek}
             aria-label="다음 주"
-            className="flex size-12 items-center justify-center rounded-xl border border-[var(--ui-border)] bg-white transition-transform active:scale-95"
+            className="flex size-11 items-center justify-center rounded-full bg-subtle transition-transform active:scale-[0.98]"
           >
             <ChevronRight className="size-5" />
           </button>
@@ -252,72 +241,72 @@ export function DemoScheduleScreen() {
             initial={{ opacity: 0, y: -8 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -8 }}
-            transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
+            transition={PAGE_TRANSITION}
             whileTap={{ scale: 0.98 }}
             onClick={() => {
               vibrate(10);
               setSheet({ kind: "detail", lessonId: nextLesson.id });
             }}
             className={cn(
-              "flex min-h-16 w-full items-center gap-3 rounded-[var(--ui-radius-md)] border px-4 py-3 text-left shadow-[var(--ui-shadow-soft)]",
-              isImminent ? "border-rose-300 bg-rose-50" : "border-[var(--ui-border)] bg-white",
+              "flex min-h-16 w-full items-center gap-3 rounded-[var(--ui-radius-md)] border px-4 py-3 text-left ",
+              isImminent ? "border-red-200 bg-red-50" : "border-[var(--ui-border)] bg-white",
             )}
           >
             <BellRing
-              className={cn("size-5 shrink-0", isImminent ? "text-rose-500 motion-safe:animate-pulse" : "text-[var(--ui-accent)]")}
+              className={cn("size-5 shrink-0", isImminent ? "text-red-600" : "text-ink")}
             />
             <div className="min-w-0 flex-1">
-              <p className="text-xs font-bold text-neutral-500">
+              <p className="text-xs font-bold text-ink-tertiary">
                 {minutesToNext !== null && minutesToNext > 0 ? `${formatLeadTime(minutesToNext)} 다음 수업` : "진행 중인 수업"}
               </p>
               <p className="truncate text-base font-bold">
                 {formatTime(nextLesson.startsAt)} {nextLesson.memberName}님 · {BADGE_META[nextLesson.badge].label}
               </p>
             </div>
-            <span className="shrink-0 rounded-xl bg-zinc-900 px-3 py-2 text-xs font-bold text-white">3초 브리핑</span>
+            <span className="shrink-0 rounded-xl bg-ink px-3 py-2 text-xs font-bold text-white">3초 브리핑</span>
           </motion.button>
         )}
       </AnimatePresence>
       {!nextLesson && isThisWeek && (
-        <p className="rounded-[var(--ui-radius-md)] border border-dashed border-[var(--ui-border)] bg-white px-4 py-3 text-sm text-neutral-600">
+        <p className="rounded-[var(--ui-radius-md)] border border-dashed border-[var(--ui-border)] bg-white px-4 py-3 text-sm text-ink-tertiary">
           오늘 남은 수업이 없어요. 아무 수업 블록이나 눌러 3초 브리핑을 확인해 보세요.
         </p>
       )}
 
-      <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs font-semibold text-neutral-600" aria-label="뱃지 설명">
-        {(["pain", "done", "in_progress", "none"] as const).map((badge) => (
-          <li key={badge} className="flex items-center gap-1.5">
-            <span className={cn("size-2.5 rounded-full", BADGE_META[badge].dot)} aria-hidden />
-            {BADGE_META[badge].label}
-          </li>
-        ))}
-      </ul>
-
-      <WeekBoard
-        days={visibleDays}
-        lessons={lessons}
-        activeDayIndex={Math.min(activeDayIndex, visibleDays.length - 1)}
-        isDesktop={isDesktop}
-        now={now}
-        isRefreshing={false}
-        onSelectDay={(index) => {
-          vibrate(8);
-          setActiveDayIndex(index);
-        }}
-        onSwipeDay={handleSwipeDay}
-        onSlotPress={(date, minute) => {
-          vibrate(10);
-          setSheet({ kind: "create", date, minute });
-        }}
-        onLessonPress={(lessonId) => {
-          vibrate(10);
-          setSheet({ kind: "detail", lessonId });
-        }}
-      />
-      <p className="text-center text-sm text-neutral-500">
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start">
+        <ScheduleCalendar
+          weeks={[weekDays]}
+          monthKey={selectedDate.slice(0, 7)}
+          mode="week"
+          selectedDate={selectedDate}
+          today={kstDateOf(now)}
+          lessonsByDate={lessonsByDate}
+          showChips={isDesktop}
+          onSelectDate={(date) => {
+            vibrate(8);
+            setActiveDayIndex(weekdayIndexOf(date));
+          }}
+        />
+        <div className="min-w-0 border-t border-line pt-4 lg:border-t-0 lg:pt-0">
+          <DayAgenda
+            date={selectedDate}
+            lessons={lessonsByDate[selectedDate] ?? []}
+            now={now}
+            onSlotPress={(date, minute) => {
+              vibrate(10);
+              setSheet({ kind: "create", date, minute });
+            }}
+            onLessonPress={(lessonId) => {
+              vibrate(10);
+              setSheet({ kind: "detail", lessonId });
+            }}
+          />
+        </div>
+      </div>
+      <p className="text-center text-sm text-ink-tertiary">
         {lessons.length === 0
-          ? "체험 범위 밖의 주예요. 빈 시간을 누르면 수업을 추가할 수 있어요."
-          : "빈 시간을 누르면 수업을 예약하고, 수업을 누르면 브리핑·완료·숙제 출제를 해볼 수 있어요."}
+          ? "체험 범위 밖의 주예요. 비어 있는 줄을 누르면 수업을 추가할 수 있어요."
+          : "비어 있는 줄을 누르면 수업을 예약하고, 수업을 누르면 브리핑·완료·숙제 출제를 해볼 수 있어요."}
       </p>
 
       <CreateLessonSheet

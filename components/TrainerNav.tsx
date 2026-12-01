@@ -1,73 +1,152 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
-import { createClient } from "@/lib/supabase/client";
+import { usePathname } from "next/navigation";
+import {
+  CalendarDays,
+  ClipboardCheck,
+  Clock,
+  LogOut,
+  Plus,
+  Settings,
+  User,
+  Users,
+  type LucideIcon,
+} from "lucide-react";
+import { useSignOut } from "@/components/nav/useSignOut";
 
-export function TrainerNav() {
+type NavItem = { label: string; href: string; icon: LucideIcon };
+
+/** PC 사이드바 (E-1 ~ E-4) */
+const SIDEBAR_ITEMS: NavItem[] = [
+  { label: "오늘", href: "/app", icon: Clock },
+  { label: "회원", href: "/app/members", icon: Users },
+  { label: "스케줄", href: "/app/schedules", icon: CalendarDays },
+  { label: "숙제", href: "/app/homework/new", icon: ClipboardCheck },
+  { label: "설정", href: "/app/me", icon: Settings },
+];
+
+/** 모바일 하단 탭 (D안): 오늘 · 회원 · [+] · 스케줄 · 내 정보 */
+const TAB_LEFT: NavItem[] = [
+  { label: "오늘", href: "/app", icon: Clock },
+  { label: "회원", href: "/app/members", icon: Users },
+];
+const TAB_RIGHT: NavItem[] = [
+  { label: "스케줄", href: "/app/schedules", icon: CalendarDays },
+  { label: "내 정보", href: "/app/me", icon: User },
+];
+
+function isActivePath(pathname: string, href: string) {
+  if (href === "/app") return pathname === "/app";
+  if (href === "/app/members") {
+    return pathname.startsWith("/app/members") || pathname.startsWith("/app/session") || pathname.startsWith("/app/renewals");
+  }
+  if (href === "/app/homework/new") return pathname.startsWith("/app/homework");
+  return pathname.startsWith(href);
+}
+
+/** 숙제 출제는 자체 전체 화면이라 하단 탭을 숨긴다 */
+function hidesTabBar(pathname: string) {
+  return pathname.startsWith("/app/homework/new");
+}
+
+export function TrainerSidebar({ trainerName, studioLabel }: { trainerName: string; studioLabel: string | null }) {
   const pathname = usePathname();
-  const router = useRouter();
-  const handleSignOut = async () => {
-    const supabase = createClient();
-    await supabase.auth.signOut();
-    router.push("/login");
-  };
-
-  const navItems = [
-    { label: "홈", href: "/app" },
-    { label: "스케줄", href: "/app/schedules" },
-    { label: "회원", href: "/app/members" },
-    { label: "상담 큐", href: "/app/renewals" },
-  ];
+  const { signOut, pending } = useSignOut();
 
   return (
-    <header className="bg-white border-b-4 border-black sticky top-0 z-40">
-      <div className="brutalist-container py-3 flex flex-wrap items-center justify-between gap-4">
-        {/* Brand */}
-        <div className="flex items-center gap-3">
-          <Link
-            href="/app"
-            className="text-xl font-black tracking-tight uppercase bg-[var(--ui-accent)] text-white px-3 py-1.5 rounded-xl hover:bg-[#3d6b4b] transition-colors"
-          >
-            운동숙제
-          </Link>
-          <span className="hidden md:inline-block font-mono text-xs font-bold text-neutral-600">
-            수업↔수업 연결 MSP
-          </span>
-        </div>
+    <aside className="sticky top-0 hidden h-screen w-[240px] shrink-0 flex-col border-r border-line bg-subtle px-4 py-7 lg:flex">
+      <Link href="/app" className="px-3 text-xl font-bold tracking-tight text-ink">
+        운동숙제
+      </Link>
 
-        {/* Navigation Links */}
-        <nav className="order-3 w-full sm:order-none sm:w-auto flex items-center gap-1 sm:gap-2 overflow-x-auto">
-          {navItems.map((item) => {
-            const isActive =
-              item.href === "/app"
-                ? pathname === "/app"
-                : pathname.startsWith(item.href);
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                className={`text-sm font-bold px-3 py-2 rounded-xl whitespace-nowrap transition-all duration-150 active:scale-95 will-change-transform ${
-                  isActive
-                    ? "bg-[var(--ui-accent-light)] text-[var(--ui-accent)] shadow-2xs"
-                    : "text-neutral-600 hover:bg-[var(--ui-accent-light)] hover:text-[var(--ui-accent)]"
-                }`}
-              >
-                {item.label}
-              </Link>
-            );
-          })}
-        </nav>
+      <nav aria-label="원장 메뉴" className="mt-9 flex flex-col gap-1">
+        {SIDEBAR_ITEMS.map((item) => {
+          const active = isActivePath(pathname, item.href);
+          const Icon = item.icon;
+          return (
+            <Link
+              key={item.href}
+              href={item.href}
+              aria-current={active ? "page" : undefined}
+              className={`ds-press flex min-h-11 items-center gap-3 rounded-xl px-3 text-[15px] ${
+                active ? "bg-white font-bold text-ink" : "font-medium text-ink-secondary hover:bg-white/70"
+              }`}
+            >
+              <Icon className="size-5" strokeWidth={active ? 2.25 : 1.75} aria-hidden />
+              {item.label}
+            </Link>
+          );
+        })}
+      </nav>
 
-        <div className="flex items-center gap-2">
-          <button
-            onClick={handleSignOut}
-            className="text-xs font-bold px-3 py-2 rounded-xl border border-[var(--ui-border)] bg-white hover:bg-[var(--ui-accent-light)] active:scale-95 transition-all duration-150 will-change-transform"
-          >
-            로그아웃
-          </button>
+      <div className="mt-auto flex items-center gap-3 px-2">
+        <span className="inline-flex size-10 items-center justify-center rounded-full bg-white text-ink-secondary" aria-hidden>
+          <User className="size-5" strokeWidth={1.75} />
+        </span>
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-sm font-bold text-ink">{trainerName} 원장님</p>
+          {studioLabel && <p className="truncate text-xs text-ink-tertiary">{studioLabel}</p>}
         </div>
+        <button
+          type="button"
+          onClick={() => void signOut()}
+          disabled={pending}
+          aria-label="로그아웃"
+          className="ds-press inline-flex size-10 items-center justify-center rounded-full text-ink-tertiary hover:bg-white hover:text-ink disabled:opacity-40"
+        >
+          <LogOut className="size-[18px]" strokeWidth={1.75} />
+        </button>
       </div>
-    </header>
+    </aside>
   );
+}
+
+export function TrainerTabBar() {
+  const pathname = usePathname();
+  if (hidesTabBar(pathname)) return null;
+
+  const renderTab = (item: NavItem) => {
+    const active = isActivePath(pathname, item.href);
+    const Icon = item.icon;
+    return (
+      <Link
+        key={item.href}
+        href={item.href}
+        aria-current={active ? "page" : undefined}
+        className={`ds-press flex min-h-14 flex-1 flex-col items-center justify-center gap-1 text-[11px] ${
+          active ? "font-bold text-ink" : "font-medium text-ink-tertiary"
+        }`}
+      >
+        <Icon className="size-6" strokeWidth={active ? 2.25 : 1.6} aria-hidden />
+        {item.label}
+      </Link>
+    );
+  };
+
+  return (
+    <nav
+      aria-label="원장 하단 메뉴"
+      className="pb-safe fixed inset-x-0 bottom-0 z-40 border-t border-line bg-white/95 backdrop-blur lg:hidden"
+    >
+      <div className="mx-auto flex max-w-[480px] items-center px-2">
+        {TAB_LEFT.map(renderTab)}
+        <div className="flex flex-1 items-center justify-center">
+          <Link
+            href="/app/homework/new"
+            aria-label="숙제 보내기"
+            className="ds-press inline-flex size-12 items-center justify-center rounded-full bg-ink text-white"
+          >
+            <Plus className="size-6" strokeWidth={2.25} aria-hidden />
+          </Link>
+        </div>
+        {TAB_RIGHT.map(renderTab)}
+      </div>
+    </nav>
+  );
+}
+
+/** 하위 호환: 예전 import 를 쓰는 곳이 있어도 깨지지 않도록 유지 */
+export function TrainerNav() {
+  return <TrainerTabBar />;
 }

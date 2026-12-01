@@ -57,31 +57,31 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[#f7f7f5] text-[#111111] flex flex-col justify-center items-center p-4">
-      <div className="w-full max-w-md">
+    <div className="flex min-h-dvh flex-col items-center justify-center bg-white px-5 py-10 text-ink">
+      <div className="w-full max-w-[400px]">
         {/* Brand Header */}
-        <div className="mb-6 text-center">
+        <div className="mb-10">
           <Link
             href="/"
-            className="inline-block bg-black text-white text-2xl font-black px-4 py-1.5 border-2 border-black tracking-tight uppercase"
+            className="text-[28px] font-bold tracking-tight"
           >
             운동숙제
           </Link>
-          <p className="mt-2 text-sm font-bold text-neutral-700">
+          <p className="mt-2 text-[15px] text-ink-tertiary">
             강사 전용 로그인 / 2분 만에 숙제 링크 생성
           </p>
         </div>
 
         {/* Login Box */}
-        <div className="brutalist-box p-6 md:p-8 bg-white">
-          <h2 className="text-xl font-black mb-4">
+        <div>
+          <h2 className="mb-5 text-xl font-bold">
             {isSignUp ? "강사 회원가입" : "강사 로그인"}
           </h2>
 
           {message && (
             <div
-              className={`p-3 mb-4 font-bold text-xs border-2 border-black ${
-                message.error ? "bg-red-100 text-red-900" : "bg-green-100 text-green-900"
+              className={`mb-4 rounded-xl px-3.5 py-3 text-[13px] font-semibold ${
+                message.error ? "bg-red-50 text-red-700" : "bg-subtle text-ink"
               }`}
             >
               {message.text}
@@ -90,7 +90,7 @@ export default function LoginPage() {
 
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
-              <label className="block text-xs font-black uppercase mb-1 font-mono">
+              <label className="mb-1.5 block text-[13px] font-semibold text-ink-secondary">
                 강사 이메일
               </label>
               <input
@@ -99,12 +99,12 @@ export default function LoginPage() {
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="trainer@gym.com"
-                className="brutalist-input"
+                className="ds-input text-[15px]"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-black uppercase mb-1 font-mono">
+              <label className="mb-1.5 block text-[13px] font-semibold text-ink-secondary">
                 비밀번호
               </label>
               <input
@@ -113,14 +113,14 @@ export default function LoginPage() {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="••••••••"
-                className="brutalist-input"
+                className="ds-input text-[15px]"
               />
             </div>
 
             <button
               type="submit"
               disabled={loading}
-              className="w-full brutalist-btn-primary py-3 text-base font-black mt-2"
+              className="ds-btn-primary mt-3 min-h-14 w-full text-base"
             >
               {loading
                 ? "처리 중..."
@@ -130,11 +130,11 @@ export default function LoginPage() {
             </button>
           </form>
 
-          <div className="mt-4 pt-4 border-t-2 border-black flex items-center justify-between text-xs font-bold">
+          <div className="mt-5 flex items-center justify-center text-[13px] font-semibold">
             <button
               type="button"
               onClick={() => setIsSignUp(!isSignUp)}
-              className="text-neutral-700 hover:text-black underline"
+              className="min-h-11 text-ink-tertiary underline underline-offset-2 hover:text-ink"
             >
               {isSignUp
                 ? "이미 계정이 있으신가요? 로그인"
@@ -143,15 +143,15 @@ export default function LoginPage() {
           </div>
 
           {isDemoMode() && (
-            <div className="mt-6 pt-4 border-t-2 border-dashed border-neutral-400">
+            <div className="mt-6 border-t border-line pt-5">
               <button
                 type="button"
                 onClick={handleDemoLogin}
-                className="w-full brutalist-btn-yellow py-2.5 text-xs font-black"
+                className="ds-btn-secondary w-full text-sm"
               >
                 데모 모드로 입장
               </button>
-              <p className="text-[11px] text-center text-neutral-500 font-mono mt-1">
+              <p className="mt-1.5 text-center text-xs text-ink-tertiary">
                 샘플 데이터로 핵심 흐름을 바로 확인합니다
               </p>
             </div>
@@ -161,10 +161,10 @@ export default function LoginPage() {
         {/* 로그인 없이 체험: DB·인증과 무관한 클라이언트 샌드박스(/demo). 프로덕션에서도 항상 노출. */}
         <Link
           href="/demo"
-          className="mt-4 flex min-h-16 w-full flex-col items-center justify-center gap-0.5 rounded-[var(--ui-radius-md)] border-2 border-black bg-white px-4 py-3 text-center transition-transform active:scale-[0.98]"
+          className="ds-press mt-8 flex min-h-16 w-full flex-col items-center justify-center gap-0.5 rounded-2xl bg-subtle px-4 py-3 text-center"
         >
-          <span className="text-base font-black">로그인 없이 1분 체험하기</span>
-          <span className="text-xs font-bold text-neutral-600">
+          <span className="text-[15px] font-bold">로그인 없이 1분 체험하기</span>
+          <span className="text-xs text-ink-tertiary">
             샘플 데이터로 원장 화면을 바로 체험합니다 · 저장되지 않음
           </span>
         </Link>

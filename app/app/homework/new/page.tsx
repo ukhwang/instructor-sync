@@ -26,14 +26,14 @@ function HomeworkNewPageContent() {
 
   if (loading) {
     return (
-      <div className="flex h-screen items-center justify-center bg-slate-900 text-white">
-        <p className="text-sm font-bold">숙제 출제 화면 준비 중…</p>
+      <div className="flex min-h-[60vh] items-center justify-center">
+        <p className="text-sm font-semibold text-ink-tertiary">숙제 출제 화면 준비 중…</p>
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-slate-900">
+    <div className="min-h-[60vh]">
       <QuickAssignDrawer
         open={true}
         onOpenChange={(isOpen) => {
@@ -57,7 +57,7 @@ function HomeworkNewPageContent() {
 
 export default function HomeworkNewPage() {
   return (
-    <Suspense fallback={<div className="p-8 text-center text-white">화면 불러오는 중…</div>}>
+    <Suspense fallback={<div className="p-8 text-center text-sm text-ink-tertiary">화면 불러오는 중…</div>}>
       <HomeworkNewPageContent />
     </Suspense>
   );

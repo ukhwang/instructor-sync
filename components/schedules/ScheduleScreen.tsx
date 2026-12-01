@@ -2,23 +2,27 @@
 
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { AnimatePresence, motion } from "motion/react";
-import { BellRing, ChevronLeft, ChevronRight } from "lucide-react";
-import { useCallback, useEffect, useMemo, useSyncExternalStore } from "react";
+import { BellRing, ChevronDown, ChevronLeft, ChevronRight, ChevronUp } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useSyncExternalStore } from "react";
 import { toast } from "sonner";
 
 import { getMemberBriefingAction } from "@/app/actions/briefing";
 import { assignHomeworkAction, generateWhyAction } from "@/app/actions/homework";
 import { QuickAssignDrawer } from "@/components/homework/QuickAssignDrawer";
 import { copyToClipboard, vibrate } from "@/lib/kakao-share";
+import { groupLessonsByDate, monthGridWeeks, shiftMonth } from "@/lib/schedule-agenda";
+import { BADGE_META, formatTime } from "@/lib/schedule-display";
 import { addDays, kstDateOf, mondayOf, weekdayIndexOf, type LessonBlock, type WeekBoard as WeekBoardData } from "@/lib/schedule-schemas";
 import type { Member } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { PAGE_TRANSITION } from "@/lib/motion";
 import { useScheduleUiStore } from "@/stores/schedule-ui-store";
 
 import { CreateLessonSheet, type SchedulableMember } from "./CreateLessonSheet";
 import { LessonDetailSheet, lessonDateLabel, type BriefingState } from "./LessonDetailSheet";
-import { BADGE_META, WeekBoard, formatTime } from "./WeekBoard";
-import { scheduleKeys, useLessonMutations, useNow, useWeekBoard, useWeekNavigation } from "./useScheduleBoard";
+import { DayAgenda } from "./DayAgenda";
+import { ScheduleCalendar } from "./ScheduleCalendar";
+import { scheduleKeys, useLessonMutations, useNow, useWeekBoard, useWeekBoards, useWeekNavigation } from "./useScheduleBoard";
 
 const BRIEFING_LEAD_MINUTES = 10;
 
@@ -58,9 +62,8 @@ function formatLeadTime(minutes: number): string {
   return rest === 0 ? `${hours}시간 뒤` : `${hours}시간 ${rest}분 뒤`;
 }
 
-function weekLabel(weekStart: string): string {
-  const end = addDays(weekStart, 6);
-  return `${Number(weekStart.slice(5, 7))}.${Number(weekStart.slice(8, 10))} – ${Number(end.slice(5, 7))}.${Number(end.slice(8, 10))}`;
+function monthTitle(date: string): string {
+  return `${Number(date.slice(0, 4))}년 ${Number(date.slice(5, 7))}월`;
 }
 
 function buildRemindText(lesson: LessonBlock): string {
@@ -85,13 +88,15 @@ export function ScheduleScreen({
   const queryClient = useQueryClient();
   const isDesktop = useIsDesktop();
   const now = useNow();
-  const { weekStart, goPrevWeek, goNextWeek, goThisWeek } = useWeekNavigation(initialWeekStart);
+  const { weekStart, goToWeek } = useWeekNavigation(initialWeekStart);
   const boardQuery = useWeekBoard(weekStart, initialBoard);
   const mutations = useLessonMutations(weekStart);
 
   const {
     activeDayIndex,
     setActiveDayIndex,
+    calendarMode,
+    setCalendarMode,
     sheet,
     openCreate,
     openDetail,
@@ -103,16 +108,52 @@ export function ScheduleScreen({
 
   const lessons = useMemo(() => boardQuery.data?.lessons ?? [], [boardQuery.data]);
   const weekDays = useMemo(() => Array.from({ length: 7 }, (_, i) => addDays(weekStart, i)), [weekStart]);
-  const hasSundayLessons = lessons.some((lesson) => weekdayIndexOf(kstDateOf(lesson.startsAt)) === 6);
-  const visibleDays = hasSundayLessons ? weekDays : weekDays.slice(0, 6);
+  const selectedDate = weekDays[Math.min(activeDayIndex, 6)];
+  const today = kstDateOf(now);
 
-  // 진입·주 이동 시 모바일 요일: 이번 주면 오늘, 아니면 월요일
+  // 처음 들어올 때만: 이번 주면 오늘, 아니면 월요일을 고른다 (이후엔 원장님이 고른 날 유지)
+  const didInitDay = useRef(false);
   useEffect(() => {
-    const today = kstDateOf(new Date());
-    const isThisWeek = mondayOf(new Date()) === weekStart;
-    const todayIndex = weekdayIndexOf(today);
-    setActiveDayIndex(isThisWeek ? Math.min(todayIndex, 5) : 0);
-  }, [setActiveDayIndex, weekStart]);
+    if (didInitDay.current) return;
+    didInitDay.current = true;
+    const isThisWeek = mondayOf(new Date()) === initialWeekStart;
+    setActiveDayIndex(isThisWeek ? weekdayIndexOf(kstDateOf(new Date())) : 0);
+  }, [initialWeekStart, setActiveDayIndex]);
+
+  const selectDate = useCallback(
+    (date: string) => {
+      vibrate(8);
+      const targetWeek = mondayOf(date);
+      if (targetWeek !== weekStart) goToWeek(targetWeek);
+      setActiveDayIndex(weekdayIndexOf(date));
+    },
+    [goToWeek, setActiveDayIndex, weekStart],
+  );
+
+  // 달력: 휴대폰은 한 주(펼치면 한 달), PC 는 항상 한 달 + 칸 안 칩
+  const showMonth = isDesktop || calendarMode === "month";
+  const calendarWeeks = useMemo(
+    () => (showMonth ? monthGridWeeks(selectedDate) : [weekDays]),
+    [selectedDate, showMonth, weekDays],
+  );
+  const otherWeekStarts = useMemo(
+    () => calendarWeeks.map((week) => week[0]).filter((start) => start !== weekStart),
+    [calendarWeeks, weekStart],
+  );
+  const otherWeekLessons = useWeekBoards(otherWeekStarts, showMonth);
+  const lessonsByDate = useMemo(
+    () => groupLessonsByDate([...lessons, ...otherWeekLessons]),
+    [lessons, otherWeekLessons],
+  );
+
+  const goPrev = () => {
+    if (showMonth) selectDate(shiftMonth(selectedDate, -1));
+    else selectDate(addDays(selectedDate, -7));
+  };
+  const goNext = () => {
+    if (showMonth) selectDate(shiftMonth(selectedDate, 1));
+    else selectDate(addDays(selectedDate, 7));
+  };
 
   // ?lesson= 딥링크 (대시보드 "오늘 수업"에서 진입)
   useEffect(() => {
@@ -145,23 +186,6 @@ export function ScheduleScreen({
   }, [lessons, now]);
   const minutesToNext = nextLesson ? Math.round((Date.parse(nextLesson.startsAt) - now.getTime()) / 60_000) : null;
   const isImminent = minutesToNext !== null && minutesToNext <= BRIEFING_LEAD_MINUTES;
-
-  const handleSwipeDay = useCallback(
-    (direction: -1 | 1) => {
-      vibrate(8);
-      const next = activeDayIndex + direction;
-      if (next < 0) {
-        goPrevWeek();
-        return;
-      }
-      if (next >= visibleDays.length) {
-        goNextWeek();
-        return;
-      }
-      setActiveDayIndex(next);
-    },
-    [activeDayIndex, goNextWeek, goPrevWeek, setActiveDayIndex, visibleDays.length],
-  );
 
   const handleComplete = (lesson: LessonBlock) => {
     mutations.completeLesson.mutate(lesson.id, {
@@ -202,33 +226,33 @@ export function ScheduleScreen({
 
   return (
     <div className="space-y-4">
-      {/* 헤더: 주 이동 */}
-      <header className="flex flex-wrap items-center justify-between gap-3">
+      {/* 헤더: 달 제목 + 이동 */}
+      <header className="flex items-center justify-between gap-3">
         <div>
-          <p className="font-mono text-xs font-bold text-neutral-500">주간 수업 스케줄</p>
-          <h1 className="text-2xl font-bold tracking-tight tabular-nums">{weekLabel(weekStart)}</h1>
+          <p className="ds-eyebrow">스케줄</p>
+          <h1 className="text-[28px] font-bold tracking-tight tabular-nums">{monthTitle(selectedDate)}</h1>
         </div>
         <div className="flex items-center gap-1.5">
           <button
             type="button"
-            onClick={goPrevWeek}
-            aria-label="지난 주"
-            className="flex size-12 items-center justify-center rounded-xl border border-[var(--ui-border)] bg-white active:scale-95"
+            onClick={goPrev}
+            aria-label={showMonth ? "지난 달" : "지난 주"}
+            className="flex size-11 items-center justify-center rounded-full bg-subtle transition-transform active:scale-[0.98]"
           >
             <ChevronLeft className="size-5" />
           </button>
           <button
             type="button"
-            onClick={goThisWeek}
-            className="h-12 rounded-xl border border-[var(--ui-border)] bg-white px-4 text-sm font-bold active:scale-95"
+            onClick={() => selectDate(today)}
+            className="h-11 rounded-full bg-subtle px-4 text-sm font-semibold transition-transform active:scale-[0.98]"
           >
-            이번 주
+            오늘
           </button>
           <button
             type="button"
-            onClick={goNextWeek}
-            aria-label="다음 주"
-            className="flex size-12 items-center justify-center rounded-xl border border-[var(--ui-border)] bg-white active:scale-95"
+            onClick={goNext}
+            aria-label={showMonth ? "다음 달" : "다음 주"}
+            className="flex size-11 items-center justify-center rounded-full bg-subtle transition-transform active:scale-[0.98]"
           >
             <ChevronRight className="size-5" />
           </button>
@@ -245,45 +269,35 @@ export function ScheduleScreen({
             initial={{ opacity: 0, y: -8 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -8 }}
-            transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
+            transition={PAGE_TRANSITION}
             whileTap={{ scale: 0.98 }}
             onClick={() => openDetail(nextLesson.id)}
             className={cn(
-              "flex w-full items-center gap-3 rounded-[var(--ui-radius-md)] border px-4 py-3 text-left shadow-[var(--ui-shadow-soft)]",
-              isImminent ? "border-rose-300 bg-rose-50" : "border-[var(--ui-border)] bg-white",
+              "flex w-full items-center gap-3 rounded-[var(--ui-radius-md)] border px-4 py-3 text-left ",
+              isImminent ? "border-red-200 bg-red-50" : "border-[var(--ui-border)] bg-white",
             )}
           >
-            <BellRing className={cn("size-5 shrink-0", isImminent ? "animate-pulse text-rose-500" : "text-[var(--ui-accent)]")} />
+            <BellRing className={cn("size-5 shrink-0", isImminent ? "text-red-600" : "text-ink")} />
             <div className="min-w-0 flex-1">
-              <p className="text-xs font-bold text-neutral-500">
+              <p className="text-xs font-bold text-ink-tertiary">
                 {minutesToNext !== null && minutesToNext > 0 ? `${formatLeadTime(minutesToNext)} 다음 수업` : "진행 중인 수업"}
               </p>
               <p className="truncate text-base font-bold">
                 {formatTime(nextLesson.startsAt)} {nextLesson.memberName}님 · {BADGE_META[nextLesson.badge].label}
               </p>
             </div>
-            <span className="shrink-0 rounded-xl bg-zinc-900 px-3 py-2 text-xs font-bold text-white">3초 브리핑</span>
+            <span className="shrink-0 rounded-xl bg-ink px-3 py-2 text-xs font-bold text-white">3초 브리핑</span>
           </motion.button>
         )}
       </AnimatePresence>
 
-      {/* 범례 */}
-      <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs font-semibold text-neutral-600" aria-label="뱃지 설명">
-        {(["pain", "done", "in_progress", "none"] as const).map((badge) => (
-          <li key={badge} className="flex items-center gap-1.5">
-            <span className={cn("size-2.5 rounded-full", BADGE_META[badge].dot)} aria-hidden />
-            {BADGE_META[badge].label}
-          </li>
-        ))}
-      </ul>
-
       {(initialError && !boardQuery.data) || (boardQuery.isError && !boardQuery.data) ? (
-        <div className="rounded-[var(--ui-radius-md)] border border-rose-200 bg-rose-50 p-6 text-center">
-          <p className="font-bold text-rose-700">{initialError ?? "스케줄을 불러오지 못했어요."}</p>
+        <div className="rounded-[var(--ui-radius-lg)] bg-red-50 p-6 text-center">
+          <p className="font-bold text-red-700">{initialError ?? "스케줄을 불러오지 못했어요."}</p>
           <button
             type="button"
             onClick={() => void boardQuery.refetch()}
-            className="mt-3 h-12 rounded-xl bg-rose-600 px-5 text-sm font-bold text-white active:scale-95"
+            className="mt-3 h-12 rounded-xl bg-ink px-5 text-sm font-bold text-white active:scale-[0.98]"
           >
             다시 불러오기
           </button>
@@ -291,34 +305,57 @@ export function ScheduleScreen({
       ) : (
         <>
           {boardQuery.isError && (
-            <p className="rounded-xl bg-amber-50 px-4 py-2 text-sm font-medium text-amber-800">
+            <p className="rounded-xl bg-subtle px-4 py-2 text-sm font-medium text-ink-secondary">
               최신 정보가 아닐 수 있어요. 연결이 돌아오면 자동으로 맞춰요.
             </p>
           )}
-          <WeekBoard
-            days={visibleDays}
-            lessons={lessons}
-            activeDayIndex={Math.min(activeDayIndex, visibleDays.length - 1)}
-            isDesktop={isDesktop}
-            now={now}
-            isRefreshing={boardQuery.isFetching && !boardQuery.isPending}
-            onSelectDay={(index) => {
-              vibrate(8);
-              setActiveDayIndex(index);
-            }}
-            onSwipeDay={handleSwipeDay}
-            onSlotPress={(date, minute) => {
-              vibrate(10);
-              openCreate(date, minute);
-            }}
-            onLessonPress={(lessonId) => {
-              vibrate(10);
-              openDetail(lessonId);
-            }}
-          />
-          {lessons.length === 0 && !boardQuery.isFetching && (
-            <p className="text-center text-sm text-neutral-500">빈 시간을 누르면 바로 수업을 예약할 수 있어요.</p>
-          )}
+          <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start">
+            {/* 달력: 휴대폰은 한 주(펼치면 한 달), PC 는 한 달 + 칸 안 시간·회원 */}
+            <div className="min-w-0 space-y-2">
+              <ScheduleCalendar
+                weeks={calendarWeeks}
+                monthKey={selectedDate.slice(0, 7)}
+                mode={showMonth ? "month" : "week"}
+                selectedDate={selectedDate}
+                today={today}
+                lessonsByDate={lessonsByDate}
+                showChips={isDesktop}
+                onSelectDate={selectDate}
+              />
+              {!isDesktop && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    vibrate(8);
+                    setCalendarMode(calendarMode === "month" ? "week" : "month");
+                  }}
+                  aria-expanded={calendarMode === "month"}
+                  className="mx-auto flex min-h-11 items-center gap-1 px-3 text-[13px] font-semibold text-ink-tertiary"
+                >
+                  {calendarMode === "month" ? "한 주만 보기" : "한 달 보기"}
+                  {calendarMode === "month" ? <ChevronUp className="size-4" aria-hidden /> : <ChevronDown className="size-4" aria-hidden />}
+                </button>
+              )}
+            </div>
+
+            {/* 고른 날의 수업 목록 */}
+            <div className="min-w-0 border-t border-line pt-4 lg:sticky lg:top-6 lg:border-t-0 lg:pt-0">
+              <DayAgenda
+                date={selectedDate}
+                lessons={lessonsByDate[selectedDate] ?? []}
+                now={now}
+                isRefreshing={boardQuery.isFetching && !boardQuery.isPending}
+                onSlotPress={(date, minute) => {
+                  vibrate(10);
+                  openCreate(date, minute);
+                }}
+                onLessonPress={(lessonId) => {
+                  vibrate(10);
+                  openDetail(lessonId);
+                }}
+              />
+            </div>
+          </div>
         </>
       )}
 

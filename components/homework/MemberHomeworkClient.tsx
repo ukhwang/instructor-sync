@@ -6,6 +6,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import { vibrate } from "@/lib/kakao-share";
 import { FEEDBACK_MOODS, PAIN_AREAS, type FeedbackMood, type Homework, type HomeworkItem, type Member, type PainArea, type VoiceCoachSummary } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { CARD_SPRING, EASE_OUT, PAGE_TRANSITION, POP_SPRING, PRESS_SCALE, PUSH_TRANSITION } from "@/lib/motion";
 import { createRequestId } from "@/lib/homework-assignment";
 import { VoiceCoachSession, unlockAudioFromGesture } from "@/app/h/[token]/VoiceCoachSession";
 
@@ -541,28 +542,28 @@ export function MemberHomeworkClient({
   };
 
   return (
-    <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col bg-white px-5 pb-[max(env(safe-area-inset-bottom),20px)] pt-[max(env(safe-area-inset-top),16px)] text-slate-900">
+    <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col bg-white px-5 pb-[max(env(safe-area-inset-bottom),20px)] pt-[max(env(safe-area-inset-top),16px)] text-[#111111]">
       {/* Header + progress */}
       <header className="mb-5 shrink-0">
-        <p className="text-lg font-medium text-slate-500">{member.name}님의 오늘 숙제</p>
+        <p className="text-lg font-medium text-[#6B7280]">{member.name}님의 오늘 숙제</p>
         <h1 className="mt-0.5 text-2xl font-bold leading-snug">{homework.title}</h1>
         <div
-          className="mt-4 h-3 w-full overflow-hidden rounded-full bg-slate-100"
+          className="mt-4 h-3 w-full overflow-hidden rounded-full bg-[#F5F6F8]"
           role="progressbar"
           aria-valuemin={0}
           aria-valuemax={100}
           aria-valuenow={progressPercent}
         >
           <div
-            className="h-full origin-left rounded-full bg-[#3182F6] transition-transform duration-500 ease-out"
+            className="h-full origin-left rounded-full bg-[#111111] transition-transform duration-300 ease-out"
             style={{ transform: `scaleX(${progressPercent / 100})` }}
           />
         </div>
-        <p className="mt-2 text-right text-base font-semibold tabular-nums text-slate-500">
+        <p className="mt-2 text-right text-base font-semibold tabular-nums text-[#6B7280]">
           {session.completedSets} / {session.totalSets}세트
         </p>
         {session.hasSyncError && (
-          <p className="mt-2 flex items-center gap-1.5 rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-700">
+          <p className="mt-2 flex items-center gap-1.5 rounded-xl bg-[#F5F6F8] px-3 py-2 text-sm text-[#4B5563]">
             <WifiOff className="size-4 shrink-0" />
             인터넷이 불안정해요. 기록은 자동으로 다시 보낼게요.
           </p>
@@ -577,7 +578,7 @@ export function MemberHomeworkClient({
             initial={{ x: 72, opacity: 0 }}
             animate={{ x: 0, opacity: 1 }}
             exit={{ x: -72, opacity: 0 }}
-            transition={{ type: "spring", damping: 30, stiffness: 300 }}
+            transition={PUSH_TRANSITION}
           >
             <ExerciseCard
               item={session.currentItem}
@@ -590,18 +591,18 @@ export function MemberHomeworkClient({
               type="button"
               onClick={() => void openVoiceCoach()}
               disabled={voicePreparing}
-              className="mt-4 flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl border-2 border-[#3182F6]/30 bg-[#3182F6]/[0.06] px-4 py-3 text-left transition-transform duration-150 active:scale-[0.98]"
+              className="mt-4 flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl border border-[#E8EAED] bg-white px-4 py-3 text-left transition-transform duration-150 active:scale-[0.98]"
             >
               {voicePreparing ? (
-                <Loader2 className="size-5 shrink-0 animate-spin text-[#3182F6]" />
+                <Loader2 className="size-5 shrink-0 animate-spin text-[#111111]" />
               ) : (
-                <Volume2 className="size-5 shrink-0 text-[#3182F6]" />
+                <Volume2 className="size-5 shrink-0 text-[#111111]" />
               )}
               <span className="min-w-0">
-                <span className="block text-lg font-bold leading-tight text-[#3182F6]">
+                <span className="block text-lg font-bold leading-tight text-[#111111]">
                   {voicePreparing ? "소리 준비 중…" : "음성 코치로 시작하기"}
                 </span>
-                <span className="block text-sm font-medium text-slate-500">
+                <span className="block text-sm font-medium text-[#6B7280]">
                   하나, 둘, 셋 자동 카운트와 코칭 멘트를 소리로 들으며 해요
                 </span>
               </span>
@@ -615,7 +616,7 @@ export function MemberHomeworkClient({
                     initial={{ opacity: 0, y: 12 }}
                     animate={{ opacity: 1, y: 0 }}
                     exit={{ opacity: 0, y: -8 }}
-                    transition={{ duration: 0.2 }}
+                    transition={PAGE_TRANSITION}
                   >
                     <RestCountdown
                       remainingSec={session.restRemainingSec}
@@ -630,7 +631,7 @@ export function MemberHomeworkClient({
                     initial={{ opacity: 0, y: 12 }}
                     animate={{ opacity: 1, y: 0 }}
                     exit={{ opacity: 0, y: -8 }}
-                    transition={{ duration: 0.2 }}
+                    transition={PAGE_TRANSITION}
                   >
                     <PulseButton onPress={session.completeSet}>
                       {ctaLabel(session.currentItem, session.state.setIndex, session.state.index === session.items.length - 1)}
@@ -649,7 +650,7 @@ export function MemberHomeworkClient({
             initial={{ x: 72, opacity: 0 }}
             animate={{ x: 0, opacity: 1 }}
             exit={{ x: -72, opacity: 0 }}
-            transition={{ type: "spring", damping: 30, stiffness: 300 }}
+            transition={PUSH_TRANSITION}
           >
             <h2 className="text-[26px] font-bold leading-snug">오늘 운동, 어떠셨어요?</h2>
 
@@ -663,18 +664,18 @@ export function MemberHomeworkClient({
                     role="radio"
                     aria-checked={active}
                     onClick={() => feedback.selectMood(option.value)}
-                    whileTap={{ scale: 0.92 }}
+                    whileTap={{ scale: PRESS_SCALE }}
                     animate={{ scale: active ? 1.04 : 1 }}
-                    transition={{ type: "spring", damping: 18, stiffness: 400 }}
+                    transition={POP_SPRING}
                     className={cn(
                       "flex flex-col items-center gap-2 rounded-3xl border-2 py-5 transition-colors",
-                      active ? "border-[#3182F6] bg-[#3182F6]/[0.07]" : "border-slate-200 bg-white",
+                      active ? "border-[#111111] bg-white" : "border-[#E8EAED] bg-white",
                     )}
                   >
                     <span className="text-[56px] leading-none" aria-hidden>
                       {option.emoji}
                     </span>
-                    <span className={cn("text-lg font-bold", active ? "text-[#3182F6]" : "text-slate-700")}>
+                    <span className={cn("text-lg font-bold", active ? "text-[#111111]" : "text-[#4B5563]")}>
                       {option.label}
                     </span>
                   </motion.button>
@@ -689,7 +690,7 @@ export function MemberHomeworkClient({
                   initial={{ opacity: 0, y: -8 }}
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0, y: -8 }}
-                  transition={{ duration: 0.22, ease: "easeOut" }}
+                  transition={PAGE_TRANSITION}
                 >
                   <p className="mb-3 mt-7 text-xl font-bold">불편한 곳을 눌러주세요</p>
                   <div className="grid grid-cols-4 gap-2.5">
@@ -703,7 +704,7 @@ export function MemberHomeworkClient({
                           onClick={() => feedback.togglePainArea(area)}
                           className={cn(
                             "h-16 rounded-2xl border-2 text-lg font-bold transition-[transform,color,background-color,border-color] duration-150 active:scale-95",
-                            active ? "border-rose-500 bg-rose-50 text-rose-600" : "border-slate-200 text-slate-700",
+                            active ? "border-rose-500 bg-rose-50 text-rose-600" : "border-[#E8EAED] text-[#4B5563]",
                           )}
                         >
                           {area}
@@ -727,7 +728,7 @@ export function MemberHomeworkClient({
                               onClick={() => feedback.selectPainScore(score)}
                               className={cn(
                                 "h-16 rounded-xl border-2 text-lg font-bold tabular-nums transition-[transform,color,background-color,border-color] duration-150 active:scale-95",
-                                active ? "border-rose-500 bg-rose-500 text-white" : "border-slate-200 text-slate-700",
+                                active ? "border-rose-500 bg-rose-500 text-white" : "border-[#E8EAED] text-[#4B5563]",
                               )}
                             >
                               {score}
@@ -735,7 +736,7 @@ export function MemberHomeworkClient({
                           );
                         })}
                       </div>
-                      <div className="mt-1.5 flex justify-between text-sm text-slate-500">
+                      <div className="mt-1.5 flex justify-between text-sm text-[#6B7280]">
                         <span>0 안 아픔</span>
                         <span>10 매우 아픔</span>
                       </div>
@@ -775,17 +776,17 @@ export function MemberHomeworkClient({
             className="flex flex-1 flex-col items-center justify-center text-center"
             initial={{ opacity: 0, scale: 0.94 }}
             animate={{ opacity: 1, scale: 1 }}
-            transition={{ type: "spring", damping: 22, stiffness: 260 }}
+            transition={CARD_SPRING}
           >
             <motion.div
               initial={{ scale: 0 }}
               animate={{ scale: 1 }}
-              transition={{ type: "spring", damping: 12, stiffness: 260, delay: 0.1 }}
+              transition={POP_SPRING}
             >
-              <CheckCircle2 className="size-28 text-[#3182F6]" strokeWidth={1.6} />
+              <CheckCircle2 className="size-28 text-[#111111]" strokeWidth={1.6} />
             </motion.div>
             <h2 className="mt-6 text-3xl font-bold">오늘 숙제 끝!</h2>
-            <p className="mt-3 text-xl leading-relaxed text-slate-600">
+            <p className="mt-3 text-xl leading-relaxed text-[#4B5563]">
               수고하셨어요, {member.name}님.
               <br />
               선생님께 기록을 보냈어요.
@@ -845,15 +846,15 @@ function ExerciseCard({
     <div>
       <ExerciseMedia item={item} />
 
-      <p className="mt-5 text-base font-semibold text-[#3182F6]">
+      <p className="mt-5 text-base font-semibold text-[#6B7280]">
         운동 {index + 1} / {total}
       </p>
       <h2 className="mt-1 text-[30px] font-bold leading-tight">{item.exerciseName}</h2>
-      <p className="mt-2 text-xl font-semibold text-slate-700">
+      <p className="mt-2 text-xl font-semibold text-[#4B5563]">
         {amount ? `${amount} × ` : ""}
         {sets}세트
       </p>
-      {item.cue && <p className="mt-3 text-lg leading-relaxed text-slate-600">{item.cue}</p>}
+      {item.cue && <p className="mt-3 text-lg leading-relaxed text-[#4B5563]">{item.cue}</p>}
 
       <div className="mt-5 flex gap-2.5" aria-label={`${sets}세트 중 ${doneSets}세트 완료`}>
         {Array.from({ length: sets }, (_, i) => (
@@ -861,7 +862,7 @@ function ExerciseCard({
             key={i}
             className={cn(
               "h-3 flex-1 rounded-full transition-colors duration-300",
-              i < doneSets ? "bg-[#3182F6]" : i === doneSets ? "bg-[#3182F6]/30" : "bg-slate-100",
+              i < doneSets ? "bg-[#111111]" : i === doneSets ? "bg-[#C9CDD2]" : "bg-[#F5F6F8]",
             )}
           />
         ))}
@@ -910,7 +911,7 @@ function ExerciseMedia({ item }: { item: HomeworkItem }) {
   }, [item.id, isVideo]);
 
   return (
-    <div className="relative aspect-[4/3] w-full overflow-hidden rounded-3xl bg-slate-900/60 border border-slate-800 shadow-inner flex items-center justify-center">
+    <div className="relative aspect-[4/3] w-full overflow-hidden rounded-[20px] bg-[#F5F6F8] border border-[#E8EAED] flex items-center justify-center">
       {isVideo ? (
         <video
           key={item.id}
@@ -938,16 +939,16 @@ function ExerciseMedia({ item }: { item: HomeworkItem }) {
           onError={() => setFailedSource(mediaSourceKey)}
         />
       ) : (
-        <div className="flex flex-col items-center justify-center gap-2 p-6 text-center text-slate-400">
-          <Dumbbell className="size-16 text-emerald-400/70 stroke-[1.5]" />
-          <p className="text-xs font-medium text-slate-400">정확한 호흡과 코어 정렬에 집중해 주세요</p>
+        <div className="flex flex-col items-center justify-center gap-2 p-6 text-center text-[#6B7280]">
+          <Dumbbell className="size-16 text-[#C9CDD2] stroke-[1.5]" />
+          <p className="text-xs font-medium text-[#6B7280]">정확한 호흡과 코어 정렬에 집중해 주세요</p>
         </div>
       )}
 
       {/* GitHub 오픈소스 운동 가이드 실시간 배지 */}
       {mediaUrl && !loadError && (
-        <div className="absolute top-3 left-3 flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-950/70 backdrop-blur-md border border-white/10 text-[11px] font-medium text-slate-300">
-          <span className="inline-block size-1.5 rounded-full bg-emerald-400 animate-pulse" />
+        <div className="absolute top-3 left-3 flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#111111]/60 text-[11px] font-medium text-white">
+          <span className="inline-block size-1.5 rounded-full bg-white" />
           <span>동작 가이드</span>
         </div>
       )}
@@ -977,18 +978,18 @@ function PulseButton({
       type="button"
       onClick={handleClick}
       disabled={disabled}
-      whileTap={disabled ? undefined : { scale: 0.96 }}
-      transition={{ type: "spring", damping: 15, stiffness: 500 }}
-      className="relative flex h-16 w-full items-center justify-center rounded-2xl bg-[#3182F6] text-[22px] font-bold text-white shadow-lg shadow-[#3182F6]/25 will-change-transform disabled:bg-slate-200 disabled:text-slate-500 disabled:shadow-none"
+      whileTap={disabled ? undefined : { scale: PRESS_SCALE }}
+      transition={POP_SPRING}
+      className="relative flex h-16 w-full items-center justify-center rounded-2xl bg-[#2563EB] text-[22px] font-bold text-white disabled:bg-[#ECEEF1] disabled:text-[#6B7280]"
     >
       {pulseKey > 0 && (
         <motion.span
           key={pulseKey}
           aria-hidden
-          className="pointer-events-none absolute inset-0 rounded-2xl bg-[#3182F6]"
+          className="pointer-events-none absolute inset-0 rounded-2xl bg-[#2563EB]"
           initial={{ scale: 1, opacity: 0.45 }}
           animate={{ scale: 1.12, opacity: 0 }}
-          transition={{ duration: 0.5, ease: "easeOut" }}
+          transition={{ duration: 0.28, ease: EASE_OUT }}
         />
       )}
       <span className="relative">{children}</span>
@@ -1020,7 +1021,7 @@ function RestCountdown({
             cy="64"
             r={radius}
             fill="none"
-            stroke="#3182F6"
+            stroke="#2563EB"
             strokeWidth="10"
             strokeLinecap="round"
             strokeDasharray={circumference}
@@ -1030,14 +1031,14 @@ function RestCountdown({
         </svg>
         <div className="absolute inset-0 flex flex-col items-center justify-center">
           <span className="text-5xl font-bold tabular-nums">{remainingSec}</span>
-          <span className="text-base text-slate-500">초 쉬기</span>
+          <span className="text-base text-[#6B7280]">초 쉬기</span>
         </div>
       </div>
-      <p className="mt-3 text-lg font-semibold text-slate-600">숨 고르고 {nextSet}세트 준비해요</p>
+      <p className="mt-3 text-lg font-semibold text-[#4B5563]">숨 고르고 {nextSet}세트 준비해요</p>
       <button
         type="button"
         onClick={onSkip}
-        className="mt-4 h-16 w-full rounded-2xl border-2 border-slate-200 text-xl font-bold text-slate-700 transition-transform duration-150 active:scale-[0.97]"
+        className="mt-4 h-16 w-full rounded-2xl bg-[#F5F6F8] text-xl font-bold text-[#111111] transition-transform duration-150 active:scale-[0.97]"
       >
         바로 {nextSet}세트 시작
       </button>
@@ -1061,14 +1062,14 @@ function VoiceMemo({ voice }: { voice: ReturnType<typeof useVoiceMemo> }) {
             whileTap={{ scale: 0.92 }}
             aria-label={recording ? "말하기 멈추기" : "말로 남기기 시작"}
             className={cn(
-              "relative flex size-[88px] shrink-0 items-center justify-center rounded-full text-white shadow-lg transition-colors",
-              recording ? "bg-rose-500 shadow-rose-500/30" : "bg-slate-900 shadow-slate-900/20",
+              "relative flex size-[88px] shrink-0 items-center justify-center rounded-full text-white transition-colors",
+              recording ? "bg-red-600" : "bg-[#111111]",
             )}
           >
             {recording && (
               <motion.span
                 aria-hidden
-                className="absolute inset-0 rounded-full bg-rose-500"
+                className="absolute inset-0 rounded-full bg-red-600"
                 animate={{ scale: [1, 1.25], opacity: [0.5, 0] }}
                 transition={{ duration: 1.2, repeat: Infinity, ease: "easeOut" }}
               />
@@ -1076,10 +1077,10 @@ function VoiceMemo({ voice }: { voice: ReturnType<typeof useVoiceMemo> }) {
             {recording ? <Square className="relative size-8 fill-current" /> : <Mic className="relative size-10" />}
           </motion.button>
           <div className="min-w-0">
-            <p className="text-lg font-semibold text-slate-800">
+            <p className="text-lg font-semibold text-[#111111]">
               {recording ? `듣고 있어요… ${voice.elapsedSec}초` : "버튼을 누르고 말씀하세요"}
             </p>
-            <p className={cn("text-base", voice.errorMessage ? "text-rose-600" : "text-slate-500")}>
+            <p className={cn("text-base", voice.errorMessage ? "text-rose-600" : "text-[#6B7280]")}>
               {voice.errorMessage ?? (recording ? "다 말하면 한 번 더 눌러주세요" : "말한 내용이 아래 칸에 적혀요")}
             </p>
           </div>
@@ -1101,13 +1102,13 @@ function VoiceMemo({ voice }: { voice: ReturnType<typeof useVoiceMemo> }) {
             ? "말한 내용을 확인하고 고칠 수 있어요"
             : "키보드의 🎤 마이크 버튼을 누르면 말로 입력할 수 있어요"
         }
-        className="w-full resize-none rounded-2xl border-2 border-slate-200 bg-slate-50 px-4 py-3 text-lg leading-relaxed text-slate-800 placeholder:text-slate-400 focus:border-[#3182F6] focus:outline-none"
+        className="w-full resize-none rounded-2xl border border-transparent bg-[#F5F6F8] px-4 py-3 text-lg leading-relaxed text-[#111111] placeholder:text-[#9CA3AF] focus:border-[#111111] focus:bg-white focus:outline-none"
       />
       {voice.text && !recording && (
         <button
           type="button"
           onClick={voice.reset}
-          className="mt-2 flex min-h-11 items-center gap-1.5 text-base font-semibold text-slate-500"
+          className="mt-2 flex min-h-11 items-center gap-1.5 text-base font-semibold text-[#6B7280]"
         >
           <RotateCcw className="size-4" />
           지우고 다시 하기

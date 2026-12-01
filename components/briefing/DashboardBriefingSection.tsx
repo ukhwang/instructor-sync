@@ -15,11 +15,11 @@ export async function DashboardBriefingSection({ memberId, title }: { memberId: 
   }
 
   return (
-    <section aria-label="수업 전 3초 AI 브리핑" className="space-y-2">
+    <section aria-label="수업 전 3초 AI 브리핑" className="space-y-3">
       <div className="flex items-center justify-between">
-        <h2 className="text-xl font-bold tracking-tight">{title}</h2>
+        <h2 className="ds-section-title">{title}</h2>
         {briefing && (
-          <span className="text-xs font-mono text-neutral-500">
+          <span className="text-xs text-ink-tertiary">
             {briefing.source === "live" ? "회원 기록 기반" : "샘플 데이터"}
           </span>
         )}
@@ -27,7 +27,7 @@ export async function DashboardBriefingSection({ memberId, title }: { memberId: 
       {briefing ? (
         <SessionBriefingCard briefing={briefing} variant="dashboard" />
       ) : (
-        <p role="alert" className="brutalist-box-sm bg-white p-4 text-sm font-semibold text-rose-700">
+        <p role="alert" className="ds-card p-4 text-sm font-semibold text-red-600">
           브리핑을 불러오지 못했어요. 잠시 후 새로고침 해주세요.
         </p>
       )}
@@ -37,9 +37,9 @@ export async function DashboardBriefingSection({ memberId, title }: { memberId: 
 
 export function DashboardBriefingSkeleton({ title }: { title: string }) {
   return (
-    <section aria-label="수업 전 3초 AI 브리핑" aria-busy="true" className="space-y-2">
-      <h2 className="text-xl font-bold tracking-tight">{title}</h2>
-      <div className="h-40 animate-pulse rounded-2xl bg-zinc-900/90" />
+    <section aria-label="수업 전 3초 AI 브리핑" aria-busy="true" className="space-y-3">
+      <h2 className="ds-section-title">{title}</h2>
+      <div className="h-40 animate-pulse rounded-[20px] bg-pressed" />
     </section>
   );
 }
