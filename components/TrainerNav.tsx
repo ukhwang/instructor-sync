@@ -14,6 +14,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { useSignOut } from "@/components/nav/useSignOut";
+import { CheckyLockup } from "@/components/checky/CheckyMark";
 
 type NavItem = { label: string; href: string; icon: LucideIcon };
 
@@ -56,8 +57,8 @@ export function TrainerSidebar({ trainerName, studioLabel }: { trainerName: stri
 
   return (
     <aside className="sticky top-0 hidden h-screen w-[240px] shrink-0 flex-col border-r border-line bg-subtle px-4 py-7 lg:flex">
-      <Link href="/app" className="px-3 text-xl font-bold tracking-tight text-ink">
-        운동숙제
+      <Link href="/app" aria-label="운동숙제 홈" className="px-3 text-xl text-ink">
+        <CheckyLockup size={26} />
       </Link>
 
       <nav aria-label="원장 메뉴" className="mt-9 flex flex-col gap-1">

@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" role="img" aria-label="운동숙제">
+<title>운동숙제</title>
+<defs><mask id="icon-cut" maskUnits="userSpaceOnUse"><rect width="48" height="48" fill="#fff"/><path d="M28.85 34.89 L18.78 26.37" stroke="#000" stroke-width="2.2"/></mask></defs>
+<path d="M7.5 27 L18 37.5" fill="none" stroke="#2563EB" stroke-width="6.6" stroke-linecap="round"/>
+<g mask="url(#icon-cut)" fill="#111827"><path d="M28.09 34.25 L41.42 18.49 Q43.59 15.93 41.03 13.76 L37.61 10.86 Q35.04 8.69 32.87 11.26 L19.54 27.01 Z"/><path d="M18 37.5 L28.09 34.25 L19.54 27.01 Z"/></g>
+<path d="M18 37.5 L24.05 35.55 L18.92 31.21 Z" fill="#2563EB"/>
+</svg>

@@ -18,6 +18,7 @@ import {
 import { useCallback, useEffect, useMemo, useState, type PointerEvent as ReactPointerEvent } from "react";
 
 import { vibrate, copyToClipboard, toAbsoluteUrl, type ShareResult } from "@/lib/kakao-share";
+import { checkyBus } from "@/lib/checky/bus";
 import type { Homework, Member } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { BACKDROP_TRANSITION, CARD_SPRING, POP_SPRING, PRESS_TRANSITION, SHEET_SPRING } from "@/lib/motion";
@@ -386,6 +387,7 @@ export function useQuickAssign({
       setAssigned(homework);
       setAssignStatus("success");
       vibrate(20);
+      checkyBus.emit({ type: "cheer" });
       onAssigned?.(homework);
 
       const url = toAbsoluteUrl(`/h/${homework.token}`);

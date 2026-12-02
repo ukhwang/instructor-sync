@@ -569,7 +569,7 @@ export function VoiceCoachSession({
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-white text-[#111111] flex flex-col">
+    <div className="fixed inset-0 z-50 bg-white text-[#111111] flex flex-col" data-checky-still="">
       <header className="px-5 pb-3 pt-[max(env(safe-area-inset-top),12px)] border-b border-[#E8EAED] flex items-center justify-between">
         <div className="flex items-center gap-2">
           <span className="text-sm font-bold">음성 코치</span>
