@@ -4,6 +4,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { CheckCircle2, Dumbbell, Loader2, Mic, RotateCcw, Square, Volume2, WifiOff } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { vibrate } from "@/lib/kakao-share";
+import { checkyBus } from "@/lib/checky/bus";
 import { FEEDBACK_MOODS, PAIN_AREAS, type FeedbackMood, type Homework, type HomeworkItem, type Member, type PainArea, type VoiceCoachSummary } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { CARD_SPRING, EASE_OUT, PAGE_TRANSITION, POP_SPRING, PRESS_SCALE, PUSH_TRANSITION } from "@/lib/motion";
@@ -534,6 +535,7 @@ export function MemberHomeworkClient({
       }
       vibrate([40, 50, 120]);
       session.finish();
+      checkyBus.emit({ type: "cheer" });
     } catch {
       setSubmitError("전송에 실패했어요. 버튼을 한 번 더 눌러주세요");
     } finally {
@@ -542,7 +544,10 @@ export function MemberHomeworkClient({
   };
 
   return (
-    <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col bg-white px-5 pb-[max(env(safe-area-inset-bottom),20px)] pt-[max(env(safe-area-inset-top),16px)] text-[#111111]">
+    <main
+      className="mx-auto flex min-h-dvh w-full max-w-md flex-col bg-white px-5 pb-[max(env(safe-area-inset-bottom),20px)] pt-[max(env(safe-area-inset-top),16px)] text-[#111111]"
+      data-checky-still={session.state.stage === "workout" ? "" : undefined}
+    >
       {/* Header + progress */}
       <header className="mb-5 shrink-0">
         <p className="text-lg font-medium text-[#6B7280]">{member.name}님의 오늘 숙제</p>

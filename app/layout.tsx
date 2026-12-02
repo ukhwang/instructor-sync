@@ -5,6 +5,7 @@ import { GeistMono } from "geist/font/mono";
 import "./globals.css";
 import { QueryProvider } from "@/providers/QueryProvider";
 import { Toaster } from "sonner";
+import { CheckyLayer } from "@/components/checky/CheckyLayer";
 
 export const metadata: Metadata = {
   title: "운동숙제",
@@ -24,6 +25,7 @@ export default function RootLayout({
       <body className="min-h-full flex flex-col">
         <QueryProvider>{children}</QueryProvider>
         <Toaster richColors position="top-center" />
+        <CheckyLayer />
       </body>
     </html>
   );

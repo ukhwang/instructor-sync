@@ -4,6 +4,14 @@
 > 갱신일: 2026-11-20  
 > 제품 정책은 `PRODUCT_BASELINE.md`, 데이터 기준은 `DATA_INTEGRITY_AND_POSTGRES_MIGRATION.md`가 우선한다.
 
+## 2026-12-03: 체키(연필 버디) 로고 + 8종 동작 + 배회 레이어 (브랜치 `feat/checky-logo-roaming`)
+
+- **구현됨·로컬 검증됨, 미배포**: 로고 `public/brand/checky-*.svg`·`app/icon.svg`, 캐릭터 `components/checky/`, 순수 로직 `lib/checky/`, 갤러리 `/checky`(noindex·robots 차단).
+- 배회 레이어는 `app/layout.tsx`에 `<CheckyLayer />` 한 줄(next/dynamic ssr:false). `/app`·`/demo` 자유 배회, `/h/*` 조용 모드, 그 외 경로는 청크도 받지 않음.
+- 화면 연결은 신호 한 줄씩만: 출제 성공·회원 제출 성공 시 `checkyBus.emit({ type: "cheer" })`, 운동 진행 중 화면·음성 코치에 `data-checky-still`. DB·Supabase·서버 액션·환경변수 변경 없음.
+- 검증: `npm run verify` 통과(실패 0, 경고는 main과 같은 기존 10개), `npm run build` 통과. 로컬 360·390·430px 확인. **실기기(카카오톡 인앱·iOS Safari)와 저사양 안드로이드 60fps는 미검증.**
+- 후속: PR #4 머지 후 `components/member/PencilBuddy.tsx`를 `Checky`로 교체. Safari용 `app/favicon.ico`(현재 Next 기본 아이콘) 교체는 승인 후.
+
 ## 2026-11-20: 숙제 동작 20개 확장 + 회원 음성 코치 연결
 
 - **구현됨·로컬 검증됨**: 숙제 1건당 동작 상한 3 → 20. `MAX_HOMEWORK_ITEMS`(lib/homework-schemas.ts) 한 곳에서 관리하고, 출제 바텀시트(QuickAssignDrawer)·초안 스토어·서버 오류 문구가 모두 이 상수를 쓴다.

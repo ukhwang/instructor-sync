@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import { isDemoMode } from "@/lib/demo";
+import { CheckyLockup } from "@/components/checky/CheckyMark";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -61,11 +62,8 @@ export default function LoginPage() {
       <div className="w-full max-w-[400px]">
         {/* Brand Header */}
         <div className="mb-10">
-          <Link
-            href="/"
-            className="text-[28px] font-bold tracking-tight"
-          >
-            운동숙제
+          <Link href="/" aria-label="운동숙제 처음으로" className="text-[28px]">
+            <CheckyLockup size={34} />
           </Link>
           <p className="mt-2 text-[15px] text-ink-tertiary">
             강사 전용 로그인 / 2분 만에 숙제 링크 생성
