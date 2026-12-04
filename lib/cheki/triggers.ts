@@ -3,6 +3,7 @@
  * 화면 코드는 "무슨 일이 일어났는지"만 알리고, 어떤 장면을 틀지는 여기서만 정한다.
  */
 import { z } from "zod";
+import type { ChekiMoveDirection } from "./move";
 import type { ChekiScene } from "./types";
 
 export const ChekiEventSchema = z.discriminatedUnion("type", [
@@ -38,6 +39,22 @@ export function seededUnit(seed: string): number {
     h = Math.imul(h, 16777619);
   }
   return (h >>> 0) / 4294967296;
+}
+
+/**
+ * 이동(회피·배회) 방향 → 장면. **지금은 비어 있다** — 움직이는 것만으로는 장면을 바꾸지 않는다.
+ * 나중에 "올라갈 때 당황한 표정" 같은 장면을 추가하면 여기 한 줄만 채우면 된다.
+ *
+ *   // up: "flustered",
+ *   // down: "flustered",
+ *
+ * 붙이는 자리: `FloatingCheki` 의 `onRelocate` (아래 `sceneForMove` 참고).
+ */
+export const SCENE_FOR_MOVE: Partial<Record<ChekiMoveDirection, ChekiScene>> = {};
+
+/** 이동 방향에 매핑된 장면. null 이면 지금 장면을 그대로 둔다 */
+export function sceneForMove(direction: ChekiMoveDirection): ChekiScene | null {
+  return SCENE_FOR_MOVE[direction] ?? null;
 }
 
 /** null 이면 장면을 바꾸지 않는다 (지금 장면 유지) */

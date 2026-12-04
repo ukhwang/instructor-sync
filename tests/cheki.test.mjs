@@ -5,7 +5,8 @@ import { loadModule } from './load-module.mjs';
 const { SCENES, CHEKI_FPS } = loadModule('lib/cheki/scenes.ts');
 const { buildLayers, renderFrame, outputSize, STAGE_W, STAGE_H } = loadModule('lib/cheki/engine.ts');
 const { CHEKI_SCENES, ChekiPropsSchema } = loadModule('lib/cheki/types.ts');
-const { sceneForEvent, seededUnit, ChekiEventSchema } = loadModule('lib/cheki/triggers.ts');
+const { sceneForEvent, seededUnit, ChekiEventSchema, sceneForMove, SCENE_FOR_MOVE } = loadModule('lib/cheki/triggers.ts');
+const { classifyMove, MOVE_MIN_PX } = loadModule('lib/cheki/move.ts');
 const { INITIAL_ROAM, ROAM_TIMING, ROAM_OFFSET_PX, ROAM_MAX_VISITS, advance, appear, interrupt, isSettled, nextSideAfterHide } =
   loadModule('lib/cheki/roam.ts');
 const {
@@ -180,4 +181,26 @@ test('회피: 비켜날 곳이 없으면 화면 밖으로 나가지 않고 제�
   assert.deepEqual({ x: spot.x, y: spot.y }, { x: anchorRight.left, y: anchorRight.top });
   const clamped = clampRect({ left: -30, top: 800, right: 34, bottom: 888 }, BOUNDS);
   assert.deepEqual(clamped, { left: 0, top: 756, right: 64, bottom: 844 });
+});
+
+/* ── 이동 표정 훅 (나중에 붙일 자리) ─────────────────────────── */
+
+test('이동: 위·아래·옆으로 8px 이상 움직이면 방향과 거리를 돌려준다', () => {
+  assert.equal(MOVE_MIN_PX, 8);
+  assert.deepEqual(classifyMove({ x: 0, y: 0 }, { x: 0, y: -24 }), { direction: 'up', dx: 0, dy: -24, distance: 24 });
+  assert.deepEqual(classifyMove({ x: 0, y: -24 }, { x: 0, y: 0 }), { direction: 'down', dx: 0, dy: 24, distance: 24 });
+  assert.equal(classifyMove({ x: 0, y: 0 }, { x: -32, y: 0 }).direction, 'side');
+  assert.equal(classifyMove({ x: 0, y: 0 }, { x: 8, y: -16 }).direction, 'up', '비스듬하면 위아래가 이긴다');
+});
+
+test('이동: 8px 미만 흔들림은 무시한다 (표정을 바꿀 만한 이동이 아니다)', () => {
+  assert.equal(classifyMove({ x: 0, y: 0 }, { x: 4, y: -7 }), null);
+  assert.equal(classifyMove({ x: 16, y: 8 }, { x: 16, y: 8 }), null);
+});
+
+test('이동 표정 매핑은 지금 비어 있다 — 이동만으로는 장면이 바뀌지 않는다', () => {
+  assert.deepEqual(SCENE_FOR_MOVE, {});
+  assert.equal(sceneForMove('up'), null);
+  assert.equal(sceneForMove('down'), null);
+  assert.equal(sceneForMove('side'), null);
 });

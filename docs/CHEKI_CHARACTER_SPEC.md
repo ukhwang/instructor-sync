@@ -55,6 +55,7 @@ lib/cheki/
   engine.ts     buildLayers + renderFrame (React 없음, 순수 함수)
   triggers.ts   앱 이벤트 → 장면 규칙 (ChekiEventSchema, sceneForEvent)
   roam.ts       모서리 배회 상태 머신 (등장·머무름·퇴장·숨김 이동, 인터럽트, 정착)
+  move.ts       회피로 자리를 옮길 때의 방향·거리 (classifyMove — 이동 표정을 붙일 자리)
   avoid.ts      텍스트·버튼 충돌 회피 계산 (가장 가까운 빈 여백, 순수 함수)
 components/cheki/
   useChekiPlayer.ts  재생 로직 훅 (7fps, 유한 반복, 동작 줄이기, 탭 숨김·paused 시 정지)
@@ -96,6 +97,7 @@ tests/cheki.test.mjs    장면·렌더·규칙·배회·충돌 회피 테스트
 - 이벤트 우선 인터럽트: 스토어 `playId` 가 오르면 숨김·퇴장 중이어도 지금 코너에서 바로 나타나 그 장면을 튼다. 머무는 중이면 그 자리에서 재생만 한다.
 - '동작 줄이기'가 켜져 있으면 배회하지 않고 우하단 정지 컷으로만 둔다.
 - `keepVisible`(음성 코치 진행 중)이면 머무름 뒤 사라지지 않고 그 자리를 지킨다. 숨김·퇴장 중이어도 새 세트 이벤트가 오면 다시 나타난다.
+- 회피로 자리를 크게 옮길 때(8px 이상) `onRelocate(move)` 로 방향·거리를 알린다. 이동 표정을 붙이는 자리는 §5-1.
 
 ### 4-1-1. 텍스트·버튼 충돌 회피 (`lib/cheki/avoid.ts`)
 
@@ -155,6 +157,14 @@ tests/cheki.test.mjs    장면·렌더·규칙·배회·충돌 회피 테스트
 3. `scenes.ts`에 `SceneDef`를 작성한다. 앞 8프레임은 공통 주머니 구간을 쓰고, 고유 모션은 기존 장면과 겹치지 않게 한다.
 4. 앱 이벤트가 필요하면 `triggers.ts`의 `ChekiEventSchema`와 `sceneForEvent`에 추가한다.
 5. `/demo/cheki`에서 확인하고 `npm run verify`를 돌린다.
+
+### 5-1. 이동/회피 중 표정 연결 위치 (나중에 추가할 자리)
+
+지금은 체키가 회피로 올라가거나 내려가도 장면이 바뀌지 않는다. 이동 자체가 연출이라서다. "올라갈 때 당황한 표정(`flustered`)" 같은 장면을 붙일 때는 이 세 곳만 건드린다.
+
+- **감지** — `lib/cheki/move.ts` 의 `classifyMove(prev, next)`. `FloatingCheki` 가 충돌 회피로 자리를 다시 잴 때마다 이전·다음 오프셋을 비교해 8px 이상 움직였을 때만 `{ direction: "up" | "down" | "side", dx, dy, distance }` 를 만든다. 매 프레임이 아니라 측정 때(마운트·리사이즈·스크롤 종료·화면 전환·이벤트)만 불린다.
+- **전달** — `FloatingCheki` 의 선택 prop `onRelocate?: (move: ChekiMove) => void`. 지금은 아무도 넘기지 않아 동작이 그대로다. `/demo/cheki-float` 가 이 콜백으로 마지막 이동(`move up · dx 0 · dy -24`)을 보여 준다.
+- **장면 고르기** — `triggers.ts` 의 `SCENE_FOR_MOVE` 에 방향 → 장면을 매핑하고(지금은 빈 객체), 받는 쪽에서 `sceneForMove(move.direction)` 로 골라 `useChekiStore.getState().play(scene)` 로 튼다. 장면 자체는 §5 1~3으로 만든다.
 
 ## 6. 검증
 

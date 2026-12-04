@@ -13,6 +13,7 @@ import {
   type RoamState,
 } from "@/lib/cheki/roam";
 import { avoidOffset, type Rect } from "@/lib/cheki/avoid";
+import { classifyMove, type ChekiMove } from "@/lib/cheki/move";
 import { useChekiStore } from "@/stores/cheki-store";
 import { ConnectedCheki } from "./Cheki";
 
@@ -83,12 +84,19 @@ export function FloatingCheki({
   keepVisible = false,
   /** 바텀시트·모달처럼 체키보다 위에 떠야 하는 화면이 열렸을 때 잠시 숨긴다 */
   hidden = false,
+  /**
+   * 회피로 자리를 크게 옮길 때(올라감·내려감·옆으로) 한 번 알린다 — 나중에 '이동 중 표정'을 붙일 자리.
+   * 지금은 아무도 듣지 않아도 된다. 붙일 때는 `triggers.ts` 의 `sceneForMove()` 로 장면을 골라
+   * `useChekiStore.getState().play(scene)` 로 튼다 (docs/CHEKI_CHARACTER_SPEC.md 5-1).
+   */
+  onRelocate,
 }: {
   scale?: number;
   bottom?: number;
   layoutKey?: string | number;
   keepVisible?: boolean;
   hidden?: boolean;
+  onRelocate?: (move: ChekiMove) => void;
 }) {
   const reduced = useReducedMotion() === true;
   const [roam, setRoam] = useState<RoamState>(INITIAL_ROAM);
@@ -115,6 +123,19 @@ export function FloatingCheki({
   useEffect(() => {
     measureRef.current = measure;
   }, [measure]);
+
+  // 회피로 자리를 옮길 때 알린다 — 화면이 다시 잰 자리와 달라졌을 때만(8px 이상) 한 번.
+  // 콜백은 ref 로 받아, 부모가 매 렌더마다 새 함수를 넘겨도 다시 재지 않는다.
+  const relocateRef = useRef(onRelocate);
+  useEffect(() => {
+    relocateRef.current = onRelocate;
+  }, [onRelocate]);
+  const lastAvoid = useRef(avoid);
+  useEffect(() => {
+    const move = classifyMove(lastAvoid.current, avoid);
+    lastAvoid.current = avoid;
+    if (move) relocateRef.current?.(move);
+  }, [avoid]);
 
   // 첫 등장 — 첫 페인트(화면 밖) 뒤에 우하단으로 뿅
   useEffect(() => {
