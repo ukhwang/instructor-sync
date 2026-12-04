@@ -266,7 +266,7 @@ export function BuddyIntroScreen({
         >
           <p className="text-[20px] font-bold">{givenName}님, 반가워요!</p>
           <p className="mt-1.5 text-[15px] leading-relaxed text-[#374151]">
-            저는 연필 도우미 버디예요.
+            저는 체키예요.
             <br />
             옆에서 차근차근 도와드릴게요!
           </p>

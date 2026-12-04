@@ -8,7 +8,7 @@ import { FEEDBACK_MOODS, PAIN_AREAS, type FeedbackMood, type Homework, type Home
 import { cn } from "@/lib/utils";
 import { CARD_SPRING, EASE_OUT, PAGE_TRANSITION, POP_SPRING, PRESS_SCALE, PUSH_TRANSITION } from "@/lib/motion";
 import { createRequestId } from "@/lib/homework-assignment";
-import { VoiceCoachSession, unlockAudioFromGesture, type VoiceCoachProgress } from "@/app/h/[token]/VoiceCoachSession";
+import { VoiceCoachSession, resumeAudioFromGesture, unlockAudioFromGesture, type VoiceCoachProgress } from "@/app/h/[token]/VoiceCoachSession";
 import { BuddySays, PencilBuddy } from "@/components/member/PencilBuddy";
 import { IssueSheet, LaterSheet } from "@/components/member/WorkoutSheets";
 import { FloatingCheki } from "@/components/cheki/FloatingCheki";
@@ -360,11 +360,8 @@ export function MemberHomeworkClient({
     try {
       const ctx = voiceAudioCtx && voiceAudioCtx.state !== "closed" ? voiceAudioCtx : await unlockAudioFromGesture();
       if (ctx && ctx.state === "suspended") {
-        try {
-          await ctx.resume();
-        } catch {
-          // 소리 없이도 화면 타이머로 진행된다.
-        }
+        // 인앱 브라우저는 resume() 이 영영 안 끝나기도 한다 — 2초에서 끊고 화면은 연다.
+        await resumeAudioFromGesture(ctx);
       }
       setVoiceAudioCtx(ctx);
       setStartedAt((current) => current ?? Date.now());
@@ -546,8 +543,8 @@ export function MemberHomeworkClient({
                         {done ? "✓" : null}
                       </span>
                       <span className="min-w-0 flex-1">
-                        <span className="block truncate text-[17px] font-bold">{item.exerciseName}</span>
-                        <span className="block text-[14px] text-[#4B5563]">
+                        <span data-cheki-avoid className="block truncate text-[17px] font-bold">{item.exerciseName}</span>
+                        <span data-cheki-avoid className="block text-[14px] text-[#4B5563]">
                           {amount ? `${amount} × ` : ""}
                           {Math.max(1, item.sets ?? 1)}세트
                         </span>
@@ -919,7 +916,12 @@ export function MemberHomeworkClient({
       )}
 
       {/* 화면 하나에 체키는 하나만 — 아래 버튼을 가리지 않는 모서리 배회 */}
-      <FloatingCheki scale={2} />
+      <FloatingCheki
+        scale={2}
+        layoutKey={voiceOpen ? "coach" : session.state.stage}
+        keepVisible={voiceOpen}
+        hidden={sheet !== null}
+      />
     </main>
   );
 }

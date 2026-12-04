@@ -8,6 +8,15 @@ const { CHEKI_SCENES, ChekiPropsSchema } = loadModule('lib/cheki/types.ts');
 const { sceneForEvent, seededUnit, ChekiEventSchema } = loadModule('lib/cheki/triggers.ts');
 const { INITIAL_ROAM, ROAM_TIMING, ROAM_OFFSET_PX, ROAM_MAX_VISITS, advance, appear, interrupt, isSettled, nextSideAfterHide } =
   loadModule('lib/cheki/roam.ts');
+const {
+  findFreeSpot,
+  avoidOffset,
+  rectsOverlap,
+  overlapsAny,
+  isInsideBounds,
+  clampRect,
+  AVOID_GAP_PX,
+} = loadModule('lib/cheki/avoid.ts');
 
 const fakeImage = (scale) => {
   const { width, height } = outputSize(scale);
@@ -127,4 +136,48 @@ test('배회: 마지막 숨김 이동은 우하단으로 돌아오고, 시간·�
   assert.equal(nextSideAfterHide(2, 'right'), 'right');
   assert.deepEqual(ROAM_TIMING, { enterMs: 350, restMs: 4500, exitMs: 300, hiddenMs: 1500 });
   assert.equal(ROAM_OFFSET_PX, 88);
+});
+
+/* ── 충돌 회피 (Avoid) ─────────────────────────────────────── */
+
+const BOUNDS = { width: 390, height: 844 };
+const STAGE = { width: 64, height: 88 };
+const anchorRight = { left: 390 - 12 - 64, top: 844 - 96 - 88, right: 390 - 12, bottom: 844 - 96 };
+
+const overlaps = (spot) =>
+  overlapsAny(
+    { left: spot.x, top: spot.y, right: spot.x + STAGE.width, bottom: spot.y + STAGE.height },
+    [{ left: 300, top: 700, right: 390, bottom: 780 }],
+    AVOID_GAP_PX,
+  );
+
+test('회피: 겹치는 요소가 없으면 제자리에 그대로 둔다', () => {
+  assert.equal(rectsOverlap(anchorRight, { left: 0, top: 0, right: 10, bottom: 10 }), false);
+  const spot = findFreeSpot(anchorRight, [], BOUNDS);
+  assert.deepEqual(spot, { x: anchorRight.left, y: anchorRight.top, distance: 0, moved: false });
+  assert.deepEqual(avoidOffset(anchorRight, [], BOUNDS), { x: 0, y: 0, distance: 0, moved: false });
+});
+
+test('회피: 텍스트·버튼과 겹치면 가장 가까운 빈 여백으로 비켜난다', () => {
+  const spot = findFreeSpot(anchorRight, [{ left: 300, top: 700, right: 390, bottom: 780 }], BOUNDS);
+  assert.equal(spot.moved, true);
+  assert.equal(overlaps(spot), false, '옮긴 자리는 겹치지 않는다');
+  assert.ok(isInsideBounds({ left: spot.x, top: spot.y, right: spot.x + STAGE.width, bottom: spot.y + STAGE.height }, BOUNDS));
+  assert.ok(spot.distance <= 96, `가까운 곳(${spot.distance}px)으로 간다`);
+});
+
+test('회피: 아래쪽 버튼 줄만 막혀 있으면 같은 x 로 위로 비켜난다', () => {
+  const buttonRow = { left: 0, top: 700, right: 390, bottom: 844 };
+  const spot = findFreeSpot(anchorRight, [buttonRow], BOUNDS);
+  assert.equal(spot.x, anchorRight.left, '가로 위치(모서리)는 유지');
+  assert.equal(spot.y, 604, '버튼 위 56px (8px 격자 7칸)');
+  assert.equal(rectsOverlap({ left: spot.x, top: spot.y, right: spot.x + STAGE.width, bottom: spot.y + STAGE.height }, buttonRow, AVOID_GAP_PX), false);
+});
+
+test('회피: 비켜날 곳이 없으면 화면 밖으로 나가지 않고 제자리에 둔다', () => {
+  const wall = [{ left: 0, top: 0, right: 390, bottom: 844 }];
+  const spot = findFreeSpot(anchorRight, wall, BOUNDS, { maxDistance: 96 });
+  assert.deepEqual({ x: spot.x, y: spot.y }, { x: anchorRight.left, y: anchorRight.top });
+  const clamped = clampRect({ left: -30, top: 800, right: 34, bottom: 888 }, BOUNDS);
+  assert.deepEqual(clamped, { left: 0, top: 756, right: 64, bottom: 844 });
 });

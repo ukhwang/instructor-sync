@@ -9,6 +9,7 @@ import {
   stopCountAudio,
   type CountAudioBank,
 } from "@/lib/voice-coach/count-audio";
+import { loadCueAudio, playCueAudio, type CueAudioBank } from "@/lib/voice-coach/cue-audio";
 import type { HomeworkItem, VoiceCoachSummary } from "@/lib/types";
 import { useChekiStore } from "@/stores/cheki-store";
 
@@ -192,6 +193,8 @@ export function VoiceCoachSession({
   const [needsResume, setNeedsResume] = useState(false);
   const [resuming, setResuming] = useState(false);
   const [audioUnavailable, setAudioUnavailable] = useState(false);
+  // 인앱 브라우저가 오디오를 잠근 상태. 배너의 '소리 켜기' 한 번으로 풀린다.
+  const [soundLocked, setSoundLocked] = useState(!audioCtx || audioCtx.state !== "running");
   const [coachCue, setCoachCue] = useState<string | null>(null);
   const [countAudio, setCountAudio] = useState<CountAudioStatus>("idle");
 
@@ -210,6 +213,9 @@ export function VoiceCoachSession({
   // 0ms 카운트: 디코딩해 둔 AudioBuffer + 재생 중인 소스(일시정지 시 정지)
   const bankRef = useRef<CountAudioBank>(new Map());
   const countSourcesRef = useRef<AudioBufferSourceNode[]>([]);
+  // 고정 안내 멘트(사전 녹음) — 카톡 인앱 브라우저에서도 실제로 들리게 한다
+  const cueBankRef = useRef<CueAudioBank>(new Map());
+  const cueSourcesRef = useRef<AudioBufferSourceNode[]>([]);
   // 코칭 멘트: 현재 동작의 멘트 목록, 재생 순서, 배지 표시 타이머
   const cueListRef = useRef<string[]>([...DEFAULT_COACHING_CUES]);
   const cueCursorRef = useRef(0);
@@ -242,6 +248,27 @@ export function VoiceCoachSession({
 
   const silenceCounts = useCallback(() => {
     stopCountAudio(countSourcesRef.current);
+    // 진행 중인 고정 멘트도 같이 끊는다 (일시정지·화면 이탈).
+    stopCountAudio(cueSourcesRef.current);
+  }, []);
+
+  /**
+   * 고정 안내 멘트는 사전 녹음 파일로, 파일이 없는 동적 문장만 말하기 합성으로.
+   * (speechSynthesis 는 카카오톡 인앱 브라우저에서 무음이 되므로 고정 문장에 쓰지 않는다)
+   */
+  const say = useCallback((text: string, cancelPending = true) => {
+    const cue = text.trim();
+    if (!cue) return;
+    const ctx = ctxRef.current;
+    if (ctx && ctx.state === "running") {
+      const sources = playCueAudio(ctx, cueBankRef.current, cue);
+      if (sources) {
+        if (cancelPending) stopCountAudio(cueSourcesRef.current);
+        cueSourcesRef.current.push(...sources);
+        return;
+      }
+    }
+    speakCue(cue, cancelPending);
   }, []);
 
   /** 카운트: 준비된 버퍼가 있으면 0ms 재생, 없으면 말하기 합성으로 폴백. */
@@ -271,9 +298,9 @@ export function VoiceCoachSession({
     cueVoiceTimerRef.current = window.setTimeout(() => {
       cueVoiceTimerRef.current = null;
       if (pausedRef.current) return;
-      speakCue(cue, false);
+      say(cue, false);
     }, voiceDelayMs);
-  }, []);
+  }, [say]);
 
   const nextCoachingCue = useCallback(() => {
     const list = cueListRef.current;
@@ -312,10 +339,43 @@ export function VoiceCoachSession({
     resumingRef.current = false;
     pausedRef.current = false;
     setAudioUnavailable(!audioReady);
+    setSoundLocked(!audioReady);
     setResuming(false);
     setNeedsResume(false);
     setPaused(false);
   };
+
+  /**
+   * '소리 켜기' — 탭 한 번으로 AudioContext 잠금을 풀고, 카운트·멘트 클립을 다시 받는다.
+   * 카카오톡 인앱 브라우저처럼 제스처 없이는 소리가 안 나는 곳을 위한 복구 버튼.
+   */
+  const retrySound = useCallback(async () => {
+    let ctx = ctxRef.current;
+    if (!ctx || ctx.state === "closed") {
+      ctx = await unlockAudioFromGesture();
+    }
+    if (!ctx) {
+      setSoundLocked(true);
+      setAudioUnavailable(true);
+      return;
+    }
+    ctxRef.current = ctx;
+    const ready = await resumeAudioFromGesture(ctx);
+    setSoundLocked(!ready);
+    setAudioUnavailable(!ready);
+    if (!ready) return;
+    if (bankRef.current.size === 0) {
+      setCountAudio("loading");
+      const bank = await loadCountAudio(ctx);
+      bankRef.current = bank;
+      setCountAudio(bank.size > 0 ? "ready" : "unavailable");
+    }
+    if (cueBankRef.current.size === 0) {
+      cueBankRef.current = await loadCueAudio(ctx);
+    }
+    // 잠금을 풀었으니 지금 들려줘야 '켜졌다'는 걸 알 수 있다.
+    playCountAudio(ctx, bankRef.current, 1);
+  }, []);
 
   const beep = useCallback((kind: BeepKind) => {
     const ctx = ctxRef.current;
@@ -368,10 +428,15 @@ export function VoiceCoachSession({
       if (isNewItem && !pausedRef.current) {
         spokenItemRef.current = idx;
         // 동작 이름 + 첫 코칭 멘트까지만 말한다(긴 설명문은 화면에 둔다).
-        speakCue([current.name, firstCue].filter(Boolean).join(". "));
+        say([current.name, firstCue].filter(Boolean).join(". "));
         if (firstCue) showCoachingCue(firstCue, 1400);
       }
-      if (!pausedRef.current) beep("start");
+      if (!pausedRef.current) {
+        beep("start");
+        // 체키 '호루라기' — 세트/동작이 시작될 때마다 다시 튼다.
+        // (호루라기 장면은 유한 반복 뒤 대표 자세에서 멈추므로, 새 세트가 시작되면 처음부터 다시)
+        useChekiStore.getState().emit({ type: "workoutStart" });
+      }
       if (current.effort_kind === "hold") {
         const secs = current.hold_seconds ?? 30;
         displayRef.current = secs;
@@ -383,7 +448,7 @@ export function VoiceCoachSession({
         if (!pausedRef.current && !isNewItem) countRep(1);
       }
     },
-    [beep, coachItems, countRep, showCoachingCue]
+    [beep, coachItems, countRep, say, showCoachingCue]
   );
 
   const finishAll = useCallback(() => {
@@ -413,7 +478,7 @@ export function VoiceCoachSession({
       setPhase("prepare");
       setSide("right");
       setDisplay(SIDE_PREPARATION_SECONDS);
-      speakCue("반대쪽(오른쪽) 준비하세요");
+      say("반대쪽(오른쪽) 준비하세요");
       return;
     }
 
@@ -437,7 +502,7 @@ export function VoiceCoachSession({
       displayRef.current = rest;
       setDisplay(rest);
       beep("rest");
-      speakCue(`휴식 ${rest}초입니다.`);
+      say(`휴식 ${rest}초입니다.`);
       return;
     }
 
@@ -446,7 +511,7 @@ export function VoiceCoachSession({
       return;
     }
     finishAll();
-  }, [beep, coachItems, finishAll, onSetComplete, stageWork]);
+  }, [beep, coachItems, finishAll, onSetComplete, say, stageWork]);
 
   const tick = useCallback(() => {
     if (pausedRef.current) return;
@@ -471,7 +536,7 @@ export function VoiceCoachSession({
       if (next <= 3) {
         beep("tick");
         // Let the side-change instruction finish during preparation.
-        if (!preparingSide) speakCue(String(next));
+        if (!preparingSide) say(String(next));
       }
       return;
     }
@@ -489,7 +554,7 @@ export function VoiceCoachSession({
       }
       displayRef.current = next;
       setDisplay(next);
-      if (next <= 3) speakCue(String(next));
+      if (next <= 3) say(String(next));
       return;
     }
 
@@ -507,10 +572,11 @@ export function VoiceCoachSession({
       const cue = nextCoachingCue();
       if (cue) showCoachingCue(cue);
     }
-  }, [advanceAfterWork, beep, coachItems, countRep, nextCoachingCue, showCoachingCue, stageWork, startWork]);
+  }, [advanceAfterWork, beep, coachItems, countRep, nextCoachingCue, say, showCoachingCue, stageWork, startWork]);
 
   useEffect(() => {
     ctxRef.current = audioCtx;
+    setSoundLocked(!audioCtx || audioCtx.state !== "running");
   }, [audioCtx]);
 
   // 카운트 클립은 한 번만 받아 두고, 이후 카운트는 메모리에서 바로 재생한다.
@@ -526,6 +592,19 @@ export function VoiceCoachSession({
       if (cancelled) return;
       bankRef.current = bank;
       setCountAudio(bank.size > 0 ? "ready" : "unavailable");
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [audioCtx]);
+
+  // 고정 안내 멘트도 한 번만 받아 둔다. 실패해도 동적 멘트 폴백만 쓰면 된다.
+  useEffect(() => {
+    let cancelled = false;
+    const ctx = audioCtx;
+    if (!ctx) return;
+    void loadCueAudio(ctx).then((bank) => {
+      if (!cancelled) cueBankRef.current = bank;
     });
     return () => {
       cancelled = true;
@@ -711,6 +790,31 @@ export function VoiceCoachSession({
             </span>
           ))}
         </div>
+        {soundLocked || audioUnavailable ? (
+          <div
+            role="status"
+            data-testid="sound-unlock-banner"
+            className="mt-3 flex items-center justify-between gap-3 rounded-xl bg-[#EEF3FF] px-3 py-2"
+          >
+            <div className="min-w-0">
+              <p className="text-[13px] font-semibold leading-snug text-[#1E40AF]">
+                카톡 안에서는 소리가 잠겨 있을 수 있어요.
+              </p>
+              {audioUnavailable ? (
+                <p className="mt-0.5 text-[12px] leading-snug text-[#1E40AF]/80">
+                  소리를 다시 켜지 못했어요. 화면 타이머를 보며 계속 진행하세요.
+                </p>
+              ) : null}
+            </div>
+            <button
+              type="button"
+              onClick={() => void retrySound()}
+              className="min-h-9 shrink-0 rounded-full bg-[#2563EB] px-3 text-[13px] font-bold text-white transition-transform active:scale-[0.98]"
+            >
+              소리 켜기
+            </button>
+          </div>
+        ) : null}
       </header>
 
       <main className="relative flex flex-1 flex-col overflow-y-auto px-5 pb-3 pt-4">
@@ -820,11 +924,6 @@ export function VoiceCoachSession({
         {needsResume ? (
           <p className="mt-4 rounded-xl bg-[#F5F6F8] px-3 py-2 text-sm font-semibold text-[#374151]">
             화면이 꺼졌거나 앱이 백그라운드로 갔습니다. 이어서를 누르세요.
-          </p>
-        ) : null}
-        {audioUnavailable ? (
-          <p role="status" className="mt-4 rounded-xl bg-[#F5F6F8] px-3 py-2 text-sm font-semibold text-[#374151]">
-            소리를 재개하지 못했습니다. 화면 타이머를 보며 계속 진행하세요.
           </p>
         ) : null}
       </main>

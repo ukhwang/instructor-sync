@@ -1,34 +1,40 @@
-/** 연필 버디 (Figma 'Mascot / PencilBuddy' 에서 그대로 내보낸 SVG) */
-export function PencilBuddy({ size = 56, className = "" }: { size?: number; className?: string }) {
+"use client";
+
+import { cn } from "@/lib/utils";
+import { Cheki } from "@/components/cheki/Cheki";
+import type { ChekiScene } from "@/lib/cheki/types";
+
+/**
+ * 도트 체키 (구 '연필 버디' 자리)
+ *
+ * Figma 시절 SVG 연필을 쓰던 자리를 도트 마스코트 `<Cheki />` 로 통일한다.
+ * 한 화면에 연필이 두 종류(옛 SVG + 도트)로 섞여 보이지 않게 하는 것이 목적이라
+ * 호출부는 그대로 두고 이 파일 안에서만 바꿔 끼웠다.
+ *
+ * `size` 는 예전 SVG 의 한 변(px)이다. 도트 체키는 32×44 무대라
+ * 정수배(2·3·4…)로만 그려 픽셀이 뭉개지지 않게 가장 가까운 배율을 고른다.
+ */
+export function PencilBuddy({
+  size = 56,
+  className = "",
+  scene = "idle",
+  holdLoops,
+}: {
+  size?: number;
+  className?: string;
+  scene?: ChekiScene;
+  holdLoops?: number;
+}) {
+  const scale = Math.min(12, Math.max(2, Math.round(size / 32)));
   return (
-    <svg
-      width={size}
-      height={size}
-      viewBox="0 0 56 56"
-      fill="none"
-      xmlns="http://www.w3.org/2000/svg"
-      className={className}
-      role="img"
-      aria-label="연필 버디"
-    >
-      <path d="M36.75 3.5H19.25C17.317 3.5 15.75 5.067 15.75 7V7.875C15.75 9.808 17.317 11.375 19.25 11.375H36.75C38.683 11.375 40.25 9.808 40.25 7.875V7C40.25 5.067 38.683 3.5 36.75 3.5Z" fill="#111111" strokeWidth="1.6" stroke="#111111" />
-      <path d="M40.25 11.375H15.75V15.75H40.25V11.375Z" fill="#E8EAED" strokeWidth="1.6" stroke="#111111" />
-      <path d="M40.25 15.75H15.75V41.125H40.25V15.75Z" fill="white" strokeWidth="1.6" stroke="#111111" />
-      <path d="M15.75 41.125H40.25L28 53.8125L15.75 41.125Z" fill="#F3E7D3" strokeWidth="1.6" strokeLinejoin="round" stroke="#111111" />
-      <path d="M25.025 50.75H30.975L28 53.8125L25.025 50.75Z" fill="#111111" />
-      <path d="M21.4375 22.925L25.8125 23.975" strokeWidth="1.6" strokeLinecap="round" stroke="#111111" />
-      <path d="M30.1875 23.275L34.5625 21.35" strokeWidth="1.6" strokeLinecap="round" stroke="#111111" />
-      <path d="M24.0625 28.7C24.9323 28.7 25.6375 27.9948 25.6375 27.125C25.6375 26.2551 24.9323 25.55 24.0625 25.55C23.1926 25.55 22.4875 26.2551 22.4875 27.125C22.4875 27.9948 23.1926 28.7 24.0625 28.7Z" fill="#111111" />
-      <path d="M32.375 28.7C33.2448 28.7 33.95 27.9948 33.95 27.125C33.95 26.2551 33.2448 25.55 32.375 25.55C31.5051 25.55 30.8 26.2551 30.8 27.125C30.8 27.9948 31.5051 28.7 32.375 28.7Z" fill="#111111" />
-      <path d="M25.8125 33.425C27.2125 33.95 28.7875 33.95 30.1875 32.9" strokeWidth="1.6" strokeLinecap="round" stroke="#111111" />
-      <path d="M15.75 29.75L10.5 33.25" strokeWidth="1.6" strokeLinecap="round" stroke="#111111" />
-      <path d="M40.25 27.5625L45.0625 31.0625L40.25 34.5625" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" stroke="#111111" />
-    </svg>
+    <span className={cn("inline-flex shrink-0 items-end justify-center", className)}>
+      <Cheki scene={scene} scale={scale} holdLoops={holdLoops} />
+    </span>
   );
 }
 
-/** 버디 + 말풍선 (Figma 'MascotGuide') */
-export function BuddySays({ children, label = "연필 버디" }: { children: React.ReactNode; label?: string }) {
+/** 체키 + 말풍선 (구 'MascotGuide') */
+export function BuddySays({ children, label = "체키" }: { children: React.ReactNode; label?: string }) {
   return (
     <div className="flex items-start gap-3">
       <PencilBuddy size={52} className="shrink-0" />
