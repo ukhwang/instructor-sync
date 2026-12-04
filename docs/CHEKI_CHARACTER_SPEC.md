@@ -1,7 +1,8 @@
 # 체키(Cheki) 캐릭터 확정 사양 및 웹앱 연동 가이드
 
-- 상태: 사양 확정 (2026-12-04, 지욱). 코드는 `구현됨 · 로컬 검증됨(단위 테스트·타입체크·린트)`. 회원 화면 연결과 실기기·카카오톡 인앱 확인은 아직 안 됨.
-- 미리보기: `/demo/cheki` (공개 경로, 로그인 불필요)
+- 상태: 사양 확정 (2026-12-04, 지욱). 코드는 `구현됨 · 로컬 검증됨(단위 테스트·타입체크·린트)`.
+- 회원 화면 연결: `feat/cheki-dot` (PR #6)에 적용. 플로팅 QA 화면 `/demo/cheki-float`. 실기기·카카오톡 인앱 확인은 아직 안 됨.
+- 미리보기: `/demo/cheki` (장면 8종, 공개 경로), `/demo/cheki-float` (모서리 배회, 공개 경로)
 - 장면별 키프레임: `docs/assets/cheki-keyframes.png`
 
 ## 1. 캐릭터 확정 사양
@@ -53,14 +54,17 @@ lib/cheki/
   scenes.ts     장면 타임라인 (프레임 번호 → 상태), CHEKI_FPS = 7
   engine.ts     buildLayers + renderFrame (React 없음, 순수 함수)
   triggers.ts   앱 이벤트 → 장면 규칙 (ChekiEventSchema, sceneForEvent)
+  roam.ts       모서리 배회 상태 머신 (등장·머무름·퇴장·숨김 이동, 인터럽트, 정착)
 components/cheki/
-  useChekiPlayer.ts  재생 로직 훅 (7fps, 유한 반복, 동작 줄이기, 탭 숨김 시 정지)
+  useChekiPlayer.ts  재생 로직 훅 (7fps, 유한 반복, 동작 줄이기, 탭 숨김·paused 시 정지)
   ChekiCanvas.tsx    상태 한 장을 그리기만 하는 컴포넌트
   Cheki.tsx          <Cheki scene=... /> / <ConnectedCheki /> (스토어 연결형)
+  FloatingCheki.tsx  모서리 배회 플로팅 (회원 화면에 두는 것)
   ChekiGallery.tsx   QA 미리보기
 stores/cheki-store.ts  Zustand: 지금 장면(scene)과 재생 번호(playId)만 가짐
-app/demo/cheki/page.tsx 미리보기 화면
-tests/cheki.test.mjs    장면·렌더·규칙 테스트
+app/demo/cheki/page.tsx 미리보기 화면 (장면 8종)
+app/demo/cheki-float/page.tsx 미리보기 화면 (모서리 배회)
+tests/cheki.test.mjs    장면·렌더·규칙·배회 테스트
 ```
 
 렌더링 방식: 스프라이트 PNG를 쓰지 않고 캔버스에 직접 찍는다. 장면이 전부 코드라서 이미지 파일이 0개다. 장면을 고칠 때 좌표만 바꾸면 되고, 광각·회전·잔상 같은 변형을 프레임마다 계산할 수 있다. 라이브러리도 추가하지 않는다.
@@ -72,19 +76,39 @@ tests/cheki.test.mjs    장면·렌더·규칙 테스트
 - Zod: 장면 이름, 컴포넌트 입력, 이벤트를 모두 스키마로 검증한다. 잘못된 입력은 무시하거나 기본 장면으로 대체하고, 화면을 깨뜨리지 않는다.
 - 로직은 훅(`useChekiPlayer`)과 순수 함수(`engine`, `triggers`)에 있고, 화면 컴포넌트는 그리기만 한다.
 
-## 4. 회원 화면 연결 방법 (`components/homework/MemberHomeworkClient.tsx`)
+## 4. 회원 화면 연결 (적용됨 · `feat/cheki-dot`, PR #6)
 
-아래는 아직 적용하지 않은 변경이다. 적용 후 모바일 카카오톡 인앱에서 확인한다.
+체키는 회원 화면 아래쪽 모서리에 붙는 플로팅 컴포넌트 하나로 둔다. 화면 하나에 체키는 하나만 둔다 (스토어 장면이 하나이기 때문).
 
-1. 체키를 한 곳에만 둔다. 헤더 진행 바 아래, 말풍선 왼쪽에 `<ConnectedCheki scale={3} />`를 둔다. scale 3이면 96×132로, 회원 화면 여백을 덜 차지한다. 화면 하나에 체키는 하나만 둔다 (스토어 장면이 하나이기 때문).
-2. 이벤트를 보내는 곳 (줄 번호는 `feat/member-screens-v2` 최신 커밋 `bf9df3a` 기준):
-   - 화면 진입 시 `useChekiStore.getState().emit({ type: "enter" })`를 보낸다. 마운트 효과 한 곳에서 보낸다.
-   - 음성 코치 시작(`MemberHomeworkClient.tsx` 약 356행 `setVoiceOpen(true)` 직후)에 `emit({ type: "workoutStart" })`를 보낸다.
-   - 통증 부위 토글(약 271행 `setPainAreas`)에서 선택 개수가 0에서 1 이상이 될 때만 `emit({ type: "painSelected" })`를 보낸다. 운동 중 "아파요 · 질문" 시트(`components/member/WorkoutSheets.tsx`)에서 아파요 탭을 열 때도 같은 이벤트를 보낸다.
-   - '좀 있다 할게요'(`app/h/[token]/VoiceCoachSession.tsx` 약 900행 `onLater(snapshot())` 직전)에 `emit({ type: "postpone" })`를 보낸다.
-   - 제출 성공(약 424행 `session.finish()` 직후)에 `emit({ type: "submitDone", seed: homework.id })`를 보낸다.
-3. 아직 데이터가 없는 이벤트:
-   - `streak`, `missed`: 연속 달성 일수와 연속 밀림 수를 서버에서 계산해 페이지 props로 내려준 뒤 진입 시 보낸다. 지금은 데이터 계약이 없으므로 스키마를 새로 만들지 않는다.
+### 4-1. 모서리 배회 플로팅 (`components/cheki/FloatingCheki.tsx`)
+
+- `<ConnectedCheki scale={2} paused={숨김} />` (64×88)를 감싼다. 정수배만 허용하므로 2배.
+- `fixed` · 하단 96px(`bottom-24`, 하단 버튼 h-16 위) · 좌우 12px · `z-30` · **`pointer-events-none`** — 아래 버튼 터치를 막지 않는다.
+- 단계 (확정값은 `lib/cheki/roam.ts`):
+  1. 등장: 화면 밖 `translate3d(±88px, 0, 0)` → `translate3d(0, 0, 0)`, 0.35s `cubic-bezier(0.34, 1.56, 0.64, 1)`, opacity 0 → 1
+  2. 머무름: 4.5초 (그동안 7fps 재생)
+  3. 퇴장: 다시 화면 밖으로 0.3s `ease-in`, opacity 1 → 0
+  4. 숨김 이동 1.5초: `visibility: hidden` + 재생 루프 정지(`paused`)로 CPU·램 0. 이때 앵커만 right ↔ left 로 바꾼다(`transition: none`)
+  5. 반대편 등장: 같은 스프링 팝
+- 우 → 좌 → 우 3번 등장(왕복 2회)한 뒤 우하단에 정착한다. 무한 반복 없음(`lib/motion.ts`) 규칙을 따른다.
+- `left`/`right` 는 보이지 않을 때만 바꾸고, 애니메이션은 `transform: translate3d()` 와 `opacity` 만 쓴다.
+- 이벤트 우선 인터럽트: 스토어 `playId` 가 오르면 숨김·퇴장 중이어도 지금 코너에서 바로 나타나 그 장면을 튼다. 머무는 중이면 그 자리에서 재생만 한다.
+- '동작 줄이기'가 켜져 있으면 배회하지 않고 우하단 정지 컷으로만 둔다.
+
+### 4-2. 이벤트를 보내는 곳
+
+| 화면 순간 | 파일 | 이벤트 |
+|---|---|---|
+| 화면 진입 (마운트 1회) | `components/homework/MemberHomeworkClient.tsx` | `enter` |
+| 음성 코치 시작 (`setVoiceOpen(true)` 직후) | 같은 파일 `openVoiceCoach` | `workoutStart` |
+| 통증 부위를 0개 → 1개 이상으로 처음 고를 때 | 같은 파일 `useFeedbackForm` | `painSelected` |
+| '아파요 · 질문' 시트의 아파요 탭 | `components/member/WorkoutSheets.tsx` `IssueSheet` | `painSelected` |
+| '좀 있다 할게요' (`onLater(snapshot())` 직전) | `app/h/[token]/VoiceCoachSession.tsx` | `postpone` |
+| 제출 성공 (`session.finish()` 직후) | `MemberHomeworkClient.tsx` `handleSubmit` | `submitDone` + `seed: homework.id` |
+
+### 4-3. 아직 데이터가 없는 이벤트
+
+- `streak`, `missed`: 연속 달성 일수와 연속 밀림 수를 서버에서 계산해 페이지 props로 내려준 뒤 진입 시 보낸다. 지금은 데이터 계약이 없으므로 스키마를 새로 만들지 않는다.
 
 ### 실패와 낙관적 처리
 
@@ -106,5 +130,6 @@ tests/cheki.test.mjs    장면·렌더·규칙 테스트
 
 ## 6. 검증
 
-- 로컬 검증됨: `node --test tests/cheki.test.mjs` (7개 통과), `tsc --noEmit`, 관련 파일 eslint
-- 남은 확인: 회원 화면 연결 후 iOS·안드로이드 카카오톡 인앱 브라우저에서 재생, 동작 줄이기 설정, 저사양 기기 프레임 유지
+- 로컬 검증됨: `node --test tests/cheki.test.mjs` (10개 통과 — 장면·렌더·규칙·배회), `tsc --noEmit`, 관련 파일 eslint 오류 0
+- 배회 동작 브라우저 확인(headless Chromium, 390×844): 우하단 등장 → 숨김 상태에서 앵커 좌측 전환(transform -88px, visibility hidden) → 이벤트 시 좌하단 즉시 등장 → 우하단 정착 후 6초 이상 배회 없음. 플로팅 영역의 `elementFromPoint` 가 아래 버튼을 그대로 가리킨다(터치 통과)
+- 남은 확인: 실기기(iOS·안드로이드) 카카오톡 인앱 브라우저에서 재생, 동작 줄이기 설정, 저사양 기기 프레임 유지

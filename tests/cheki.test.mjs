@@ -6,6 +6,8 @@ const { SCENES, CHEKI_FPS } = loadModule('lib/cheki/scenes.ts');
 const { buildLayers, renderFrame, outputSize, STAGE_W, STAGE_H } = loadModule('lib/cheki/engine.ts');
 const { CHEKI_SCENES, ChekiPropsSchema } = loadModule('lib/cheki/types.ts');
 const { sceneForEvent, seededUnit, ChekiEventSchema } = loadModule('lib/cheki/triggers.ts');
+const { INITIAL_ROAM, ROAM_TIMING, ROAM_OFFSET_PX, ROAM_MAX_VISITS, advance, appear, interrupt, isSettled, nextSideAfterHide } =
+  loadModule('lib/cheki/roam.ts');
 
 const fakeImage = (scale) => {
   const { width, height } = outputSize(scale);
@@ -82,4 +84,47 @@ test('입력 검증: 정수 scale 과 유한 반복만 허용', () => {
   assert.equal(ChekiPropsSchema.safeParse({ scene: 'nope' }).success, false);
   assert.equal(ChekiPropsSchema.parse({ scene: 'check' }).holdLoops, 2);
   assert.equal(ChekiEventSchema.safeParse({ type: 'submitDone', seed: '' }).success, false);
+});
+
+/* ── 모서리 배회 (Edge-Peek Roaming) ─────────────────────────── */
+
+test('배회: 우 → 좌 → 우 순서로 3번 등장하고 우하단에 정착한다', () => {
+  let state = INITIAL_ROAM;
+  assert.equal(state.phase, 'hidden');
+  assert.equal(advance(state), null, '첫 등장 전에는 스스로 나타나지 않는다');
+
+  state = appear(state);
+  assert.deepEqual(state, { side: 'right', phase: 'enter', visits: 1 });
+
+  const sides = [state.side];
+  // enter → rest → exit → hidden → enter 를 두 번
+  for (let visit = 1; visit < ROAM_MAX_VISITS; visit++) {
+    state = advance(advance(advance(advance(state)))); // rest, exit, hidden, enter
+    sides.push(state.side);
+    assert.equal(state.visits, visit + 1);
+  }
+  assert.deepEqual(sides, ['right', 'left', 'right']);
+
+  state = advance(state); // enter → rest
+  assert.ok(isSettled(state), '등장 예산을 다 쓰면 멈춘다 (무한 반복 없음)');
+  assert.equal(advance(state), null);
+});
+
+test('배회: 숨김·퇴장 중 이벤트가 오면 지금 코너에서 다시 나타난다', () => {
+  // 머무는 중이면 그 자리에서 재생만 한다
+  assert.equal(interrupt({ side: 'left', phase: 'rest', visits: 2 }), null);
+  assert.equal(interrupt({ side: 'right', phase: 'enter', visits: 1 }), null);
+
+  assert.deepEqual(interrupt({ side: 'left', phase: 'exit', visits: 2 }), { side: 'left', phase: 'enter', visits: 3 });
+  assert.deepEqual(interrupt({ side: 'right', phase: 'hidden', visits: 1 }), { side: 'right', phase: 'enter', visits: 2 });
+  // 아직 첫 등장 전이면 등장 순서를 지킨다
+  assert.deepEqual(interrupt(INITIAL_ROAM), { side: 'right', phase: 'enter', visits: 1 });
+});
+
+test('배회: 마지막 숨김 이동은 우하단으로 돌아오고, 시간·거리는 확정값이다', () => {
+  assert.equal(nextSideAfterHide(1, 'right'), 'left');
+  assert.equal(nextSideAfterHide(2, 'left'), 'right');
+  assert.equal(nextSideAfterHide(2, 'right'), 'right');
+  assert.deepEqual(ROAM_TIMING, { enterMs: 350, restMs: 4500, exitMs: 300, hiddenMs: 1500 });
+  assert.equal(ROAM_OFFSET_PX, 88);
 });

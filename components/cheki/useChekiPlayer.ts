@@ -37,9 +37,15 @@ export interface ChekiPlayer {
  * - 대기 구간은 holdLoops 번만 반복하고 대표 자세(holdFrom 프레임)에서 멈춘다 → 무한 반복 없음.
  * - '동작 줄이기' 설정이면 처음부터 대표 자세 한 장만 보여준다.
  * - 탭이 숨겨지면 멈춘다.
+ * - paused 면 화면에 보이지 않는 동안이라 타이머를 돌리지 않는다 (플로팅 체키의 숨김 이동).
  * 장면을 바꾸거나 다시 틀 때는 부모가 key 를 바꿔 이 훅의 상태를 새로 만든다.
  */
-export function useChekiPlayer(scene: ChekiScene, holdLoops: number, onEnd?: () => void): ChekiPlayer {
+export function useChekiPlayer(
+  scene: ChekiScene,
+  holdLoops: number,
+  onEnd?: () => void,
+  paused = false,
+): ChekiPlayer {
   const def = SCENES[scene];
   const reduced = useSyncExternalStore(subscribeReducedMotion, getReducedMotion, () => false);
   const hidden = useSyncExternalStore(subscribeVisibility, getHidden, () => false);
@@ -53,10 +59,10 @@ export function useChekiPlayer(scene: ChekiScene, holdLoops: number, onEnd?: () 
   }, [onEnd]);
 
   useEffect(() => {
-    if (finished || hidden) return;
+    if (finished || hidden || paused) return;
     const id = window.setInterval(() => setT((prev) => prev + 1), 1000 / CHEKI_FPS);
     return () => window.clearInterval(id);
-  }, [finished, hidden]);
+  }, [finished, hidden, paused]);
 
   useEffect(() => {
     if (finished) onEndRef.current?.();

@@ -13,10 +13,11 @@ interface PlayerProps {
   background: Hex | null;
   className?: string;
   onEnd?: () => void;
+  paused?: boolean;
 }
 
-function ChekiPlayerView({ scene, scale, holdLoops, background, className, onEnd }: PlayerProps) {
-  const { state } = useChekiPlayer(scene, holdLoops, onEnd);
+function ChekiPlayerView({ scene, scale, holdLoops, background, className, onEnd, paused = false }: PlayerProps) {
+  const { state } = useChekiPlayer(scene, holdLoops, onEnd, paused);
   return <ChekiCanvas state={state} scale={scale} background={background} label={`체키 · ${SCENES[scene].name}`} className={className} />;
 }
 
@@ -27,13 +28,15 @@ export type ChekiProps = ChekiPropsInput & {
   onEnd?: () => void;
   /** 같은 장면을 처음부터 다시 틀고 싶을 때 바꾸는 값 */
   playKey?: number | string;
+  /** 화면에 보이지 않는 동안 재생 루프를 멈춘다 (플로팅 체키 숨김 이동) */
+  paused?: boolean;
 };
 
 /**
  * 장면 이름을 직접 받아 재생한다 (프리뷰·고정 위치용).
  * 잘못된 입력이면 기본 대기 장면으로 대체한다.
  */
-export function Cheki({ background = null, className, onEnd, playKey = 0, ...input }: ChekiProps) {
+export function Cheki({ background = null, className, onEnd, playKey = 0, paused = false, ...input }: ChekiProps) {
   const parsed = ChekiPropsSchema.safeParse(input);
   const { scene, scale, holdLoops } = parsed.success ? parsed.data : { scene: "idle" as const, scale: 6, holdLoops: 2 };
   return (
@@ -45,6 +48,7 @@ export function Cheki({ background = null, className, onEnd, playKey = 0, ...inp
       background={background}
       className={className}
       onEnd={onEnd}
+      paused={paused}
     />
   );
 }
