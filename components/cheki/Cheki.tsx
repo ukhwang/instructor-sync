@@ -57,5 +57,8 @@ export function Cheki({ background = null, className, onEnd, playKey = 0, paused
 export function ConnectedCheki(props: Omit<ChekiProps, "scene" | "playKey">) {
   const scene = useChekiStore((s) => s.scene);
   const playId = useChekiStore((s) => s.playId);
-  return <Cheki {...props} scene={scene} playKey={playId} />;
+  // 호루라기는 운동 세트 내내 보이므로 대기(박자 펀치)를 최대한 길게 튼다.
+  // 그래도 유한 반복이다 — 세트가 바뀌면 workoutStart 이벤트로 처음부터 다시 튼다.
+  const holdLoops = props.holdLoops ?? (scene === "whistle" ? 6 : 2);
+  return <Cheki {...props} scene={scene} playKey={playId} holdLoops={holdLoops} />;
 }
