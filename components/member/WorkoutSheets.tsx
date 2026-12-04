@@ -1,10 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { motion, useReducedMotion } from "motion/react";
 import { Check, Loader2, Mic, Square } from "lucide-react";
 
 import { reportHomeworkEventAction } from "@/app/actions/member-link";
+import { useChekiStore } from "@/stores/cheki-store";
 import { vibrate } from "@/lib/kakao-share";
 import { createRequestId } from "@/lib/homework-assignment";
 import { MEMBER_BODY_AREAS, PAIN_INTENSITY, type PainIntensity } from "@/lib/member-link-schemas";
@@ -134,6 +135,11 @@ export function IssueSheet({
   const [painRequestId] = useState(() => createRequestId());
   const [questionRequestId] = useState(() => createRequestId());
   const voice = useVoiceMemo();
+
+  // 체키 '반창고' — 시트가 '아파요' 탭으로 열릴 때(기본값)와 질문에서 되돌아올 때
+  useEffect(() => {
+    if (tab === "pain") useChekiStore.getState().emit({ type: "painSelected" });
+  }, [tab]);
 
   const exerciseName = item?.exerciseName || item?.name || "운동";
   const score = PAIN_INTENSITY.find((option) => option.value === intensity)?.score ?? null;

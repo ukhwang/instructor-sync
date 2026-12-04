@@ -11,6 +11,8 @@ import { createRequestId } from "@/lib/homework-assignment";
 import { VoiceCoachSession, unlockAudioFromGesture, type VoiceCoachProgress } from "@/app/h/[token]/VoiceCoachSession";
 import { BuddySays, PencilBuddy } from "@/components/member/PencilBuddy";
 import { IssueSheet, LaterSheet } from "@/components/member/WorkoutSheets";
+import { FloatingCheki } from "@/components/cheki/FloatingCheki";
+import { useChekiStore } from "@/stores/cheki-store";
 import { useSavedProgress } from "@/components/member/useSavedProgress";
 import { streakAfterToday, weekCountAfterToday, type MemberLinkProgress } from "@/lib/member-link-schemas";
 
@@ -257,6 +259,15 @@ export function useFeedbackForm() {
   const [painAreas, setPainAreas] = useState<PainArea[]>([]);
   const [painScore, setPainScore] = useState<number | null>(null);
 
+  // 체키 '반창고' 장면: 통증 부위를 0개 → 1개 이상으로 처음 고를 때 한 번만 보낸다.
+  const painAreaCount = useRef<number>(0);
+  useEffect(() => {
+    if (painAreaCount.current === 0 && painAreas.length > 0) {
+      useChekiStore.getState().emit({ type: "painSelected" });
+    }
+    painAreaCount.current = painAreas.length;
+  }, [painAreas.length]);
+
   const selectMood = useCallback((next: FeedbackMood) => {
     vibrate(15);
     setMood(next);
@@ -323,6 +334,11 @@ export function MemberHomeworkClient({
   const [submitting, setSubmitting] = useState<boolean>(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
 
+  // 화면 진입 1회 — 체키가 처음 인사('idle')를 튼다.
+  useEffect(() => {
+    useChekiStore.getState().emit({ type: "enter" });
+  }, []);
+
   // 음성 코치: 버튼 탭(사용자 제스처)에서 오디오를 열고 카운트 클립을 미리 받는다.
   const [voiceOpen, setVoiceOpen] = useState<boolean>(false);
   const [voiceAudioCtx, setVoiceAudioCtx] = useState<AudioContext | null>(initialAudioCtx);
@@ -354,6 +370,8 @@ export function MemberHomeworkClient({
       setStartedAt((current) => current ?? Date.now());
       setPausedToday(false);
       setVoiceOpen(true);
+      // 체키 '호루라기' — 운동(카운트) 시작
+      useChekiStore.getState().emit({ type: "workoutStart" });
     } finally {
       setVoicePreparing(false);
     }
@@ -422,6 +440,8 @@ export function MemberHomeworkClient({
       savedProgress.clear();
       setFinishedAt((current) => current ?? Date.now());
       session.finish();
+      // 체키 '체크!'(4번에 1번 '의심') — 제출 성공에만 보낸다. 실패(outcome.ok === false)에서는 절대 보내지 않는다.
+      useChekiStore.getState().emit({ type: "submitDone", seed: homework.id });
     } catch {
       setSubmitError("전송에 실패했어요. 버튼을 한 번 더 눌러주세요");
     } finally {
@@ -897,6 +917,9 @@ export function MemberHomeworkClient({
           }}
         />
       )}
+
+      {/* 화면 하나에 체키는 하나만 — 아래 버튼을 가리지 않는 모서리 배회 */}
+      <FloatingCheki scale={2} />
     </main>
   );
 }

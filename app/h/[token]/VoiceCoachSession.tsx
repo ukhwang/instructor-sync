@@ -10,6 +10,7 @@ import {
   type CountAudioBank,
 } from "@/lib/voice-coach/count-audio";
 import type { HomeworkItem, VoiceCoachSummary } from "@/lib/types";
+import { useChekiStore } from "@/stores/cheki-store";
 
 type BeepKind = "start" | "tick" | "rest" | "done";
 type CoachPhase = "ready" | "work" | "rest" | "prepare";
@@ -897,6 +898,8 @@ export function VoiceCoachSession({
                 type="button"
                 onClick={() => {
                   pauseSession();
+                  // 체키 '알람시계' — 좀 있다 할게요
+                  useChekiStore.getState().emit({ type: "postpone" });
                   onLater(snapshot());
                 }}
                 className="min-h-12 rounded-2xl text-[15px] font-semibold text-[#374151] transition-transform active:scale-[0.98]"
