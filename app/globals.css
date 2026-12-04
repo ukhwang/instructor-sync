@@ -339,6 +339,29 @@ html {
 }
 }
 
+/* 운동 중 '올리고 / 내리고' — 한 회(rep) 동안 앞 절반·뒤 절반 (transform·opacity 만) */
+@keyframes ds-rep-up {
+  0% { opacity: 0; transform: translateY(6px); }
+  8% { opacity: 1; transform: translateY(0); }
+  44% { opacity: 1; transform: translateY(0); }
+  50% { opacity: 0; transform: translateY(-6px); }
+  100% { opacity: 0; transform: translateY(-6px); }
+}
+@keyframes ds-rep-down {
+  0% { opacity: 0; transform: translateY(6px); }
+  50% { opacity: 0; transform: translateY(6px); }
+  56% { opacity: 1; transform: translateY(0); }
+  100% { opacity: 1; transform: translateY(0); }
+}
+.ds-rep-up,
+.ds-rep-down {
+  animation-timing-function: linear;
+  animation-fill-mode: both;
+  animation-iteration-count: 1;
+}
+.ds-rep-up { animation-name: ds-rep-up; }
+.ds-rep-down { animation-name: ds-rep-down; }
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     transition-duration: 0.01ms !important;

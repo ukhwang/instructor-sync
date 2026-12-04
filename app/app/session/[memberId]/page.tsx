@@ -350,7 +350,11 @@ export default function NextSessionAlertPage({
                             : log.kind === "cant"
                             ? "못 함"
                             : log.kind === "pain"
-                            ? "통증 보고"
+                            ? log.payload?.source === "live"
+                              ? `운동 중 통증${log.payload.pain_level ? ` ${log.payload.pain_level}/10` : ""}`
+                              : "통증 보고"
+                            : log.payload?.question
+                            ? "회원 질문"
                             : "메모"}
                         </span>
                         <span>{getSeoulDateTimeString(log.created_at)}</span>

@@ -234,6 +234,23 @@ export default function MemberDetailPage({
   }
 
   const isExpiring = member.package_remaining <= 4;
+  // 회원이 운동 중 '아파요'·'질문 있어요'로 바로 보낸 기록 (최신 5개)
+  const liveEvents = homeworks
+    .flatMap((hw) =>
+      (hw.logs ?? [])
+        .filter((log) => log.payload?.source === "live" && (log.kind === "pain" || log.payload?.question))
+        .map((log) => ({
+          id: log.id,
+          homeworkId: hw.id,
+          kind: log.kind === "pain" ? ("pain" as const) : ("question" as const),
+          level: log.payload?.pain_level ?? null,
+          areas: log.payload?.pain_areas?.join(", ") ?? log.payload?.pain_area ?? "",
+          note: log.payload?.note ?? "",
+          createdAt: log.created_at ?? "",
+        })),
+    )
+    .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))
+    .slice(0, 5);
   const usedSessions = Math.max(0, member.package_total - member.package_remaining);
   const refreshHomeworks = () => {
     getHomeworksForMember(member.id).then(setHomeworks);
@@ -324,6 +341,36 @@ export default function MemberDetailPage({
               <div className="rounded-[20px] bg-subtle px-5 py-8 text-center text-sm text-ink-tertiary">
                 숙제 기록이 쌓이면 수업 전 브리핑이 여기에 떠요
               </div>
+            )}
+
+            {liveEvents.length > 0 && (
+              <section aria-label="운동 중 바로 온 기록" className="space-y-2">
+                <h2 className="ds-section-title">운동 중 바로 온 기록</h2>
+                <ul className="divide-y divide-line rounded-[20px] border border-line">
+                  {liveEvents.map((event) => (
+                    <li key={event.id}>
+                      <Link href={`/app/homework/${event.homeworkId}`} className="ds-press flex items-start gap-3 px-4 py-3">
+                        <span
+                          className={`mt-0.5 shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold ${
+                            event.kind === "pain" ? "bg-red-50 text-red-700" : "bg-ink text-white"
+                          }`}
+                        >
+                          {event.kind === "pain" ? `통증 ${event.level ?? ""}/10` : "질문"}
+                        </span>
+                        <span className="min-w-0 flex-1">
+                          <span className="block text-[15px] font-semibold">
+                            {event.kind === "pain" ? event.areas || "불편함" : event.note}
+                          </span>
+                          {event.kind === "pain" && event.note && (
+                            <span className="block truncate text-[13px] text-ink-tertiary">{event.note}</span>
+                          )}
+                          <span className="block text-xs text-ink-tertiary">{getSeoulDateTimeString(event.createdAt)}</span>
+                        </span>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </section>
             )}
 
             {isExpiring && (

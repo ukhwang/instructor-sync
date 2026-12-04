@@ -2,7 +2,7 @@ import "server-only";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { asDataAccessError } from "./data-access-error";
-import { assembleWeekBoard, type HomeworkRow, type LessonRow, type MemberRow, type SubmissionRow } from "./schedule-board";
+import { assembleWeekBoard, type HomeworkRow, type LessonRow, type LivePainRow, type MemberRow, type SubmissionRow } from "./schedule-board";
 import {
   SCHEDULE_REASON_MESSAGE,
   addDays,
@@ -20,7 +20,7 @@ const HOMEWORK_LOOKBACK_DAYS = 60;
 
 type LessonWithMemberRow = LessonRow & { member: MemberRow | MemberRow[] | null };
 type SubmissionEmbed = Omit<SubmissionRow, "homework_id">;
-type HomeworkWithSubmissionRow = HomeworkRow & { submission: SubmissionEmbed | SubmissionEmbed[] | null };
+type HomeworkWithSubmissionRow = HomeworkRow & { submission: SubmissionEmbed | SubmissionEmbed[] | null; logs?: unknown };
 
 function single<T>(value: T | T[] | null | undefined): T | null {
   if (Array.isArray(value)) return value[0] ?? null;
@@ -68,7 +68,7 @@ export async function getWeekBoard(weekStart: string, now: Date = new Date()): P
   const lookbackStart = `${addDays(weekStart, -HOMEWORK_LOOKBACK_DAYS)}T00:00:00+09:00`;
   const homeworkRes = await supabase
     .from("homework")
-    .select("id, member_id, created_at, status, revoked_at, submission:homework_submissions(submitted_at, snapshot)")
+    .select("id, member_id, created_at, status, revoked_at, submission:homework_submissions(submitted_at, snapshot), logs:homework_logs(kind, payload, created_at)")
     .in("member_id", memberIds)
     .gte("created_at", lookbackStart)
     .lt("created_at", rangeEnd)
@@ -88,6 +88,7 @@ export async function getWeekBoard(weekStart: string, now: Date = new Date()): P
     const submission = single(row.submission);
     return submission ? [{ homework_id: row.id, submitted_at: submission.submitted_at, snapshot: submission.snapshot }] : [];
   });
+  const livePain: LivePainRow[] = homeworkRows.flatMap((row) => parseLivePainLogs(row.id, row.logs));
 
   return assembleWeekBoard({
     weekStart,
@@ -96,6 +97,31 @@ export async function getWeekBoard(weekStart: string, now: Date = new Date()): P
     members: [...membersById.values()],
     homeworks,
     submissions,
+    livePain,
+  });
+}
+
+/** 회원이 운동 중 바로 보낸 통증 기록만 골라 검증한다 (그 외 로그·형식 오류는 무시). */
+const livePainPayloadSchema = z.object({
+  source: z.literal("live"),
+  pain_level: z.number().int().min(1).max(10),
+  pain_areas: z.array(z.string().min(1).max(10)).max(8),
+});
+
+function parseLivePainLogs(homeworkId: string, logs: unknown): LivePainRow[] {
+  if (!Array.isArray(logs)) return [];
+  return logs.flatMap((log: unknown) => {
+    if (!log || typeof log !== "object") return [];
+    const entry = log as { kind?: unknown; payload?: unknown; created_at?: unknown };
+    if (entry.kind !== "pain" || typeof entry.created_at !== "string") return [];
+    const payload = livePainPayloadSchema.safeParse(entry.payload);
+    if (!payload.success) return [];
+    return [{
+      homework_id: homeworkId,
+      created_at: entry.created_at,
+      pain_level: payload.data.pain_level,
+      pain_areas: payload.data.pain_areas,
+    }];
   });
 }
 

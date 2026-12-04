@@ -4,6 +4,12 @@ import { createClient } from "@/lib/supabase/server";
 import { isDemoMode, withCoachFields } from "./demo";
 import type { ExerciseSnapshot, Homework, Member, OpenHomeworkResult, Profile } from "./types";
 import { asDataAccessError } from "./data-access-error";
+import {
+  memberProgressSchema,
+  reportHomeworkEventRpcSchema,
+  verifyMemberPhoneRpcSchema,
+  type MemberLinkProgress,
+} from "./member-link-schemas";
 import { normalizeCoachItem } from "./coach";
 import type { AssignmentPurpose, AssignmentRequirement } from "./homework-assignment";
 
@@ -519,4 +525,142 @@ export async function openHomeworkRpc(token: string): Promise<OpenHomeworkResult
     items: hw.items || [],
     logs: hw.logs || [],
   };
+}
+
+/* ────────────────────────────────────────────────────────────
+ * 회원 링크 v2: 휴대폰 뒷자리 확인 · 확인을 거친 열기 · 운동 중 즉시 기록
+ * 새 RPC(20261201120000 마이그레이션)가 아직 적용되지 않은 DB 에서는
+ * 기존 open_homework 흐름으로 돌아간다(확인 없이 열기 = 지금까지의 동작).
+ * ──────────────────────────────────────────────────────────── */
+
+/** PostgREST: 함수를 찾을 수 없음(마이그레이션 미적용) */
+function isMissingRpc(error: { code?: string | null; message?: string | null } | null): boolean {
+  if (!error) return false;
+  return error.code === "PGRST202" || error.code === "42883" || /could not find the function/i.test(error.message ?? "");
+}
+
+const openCheckedEnvelopeSchema = z.object({
+  success: z.boolean(),
+  reason: z.string().optional(),
+  member: z.object({ name: z.string() }).partial().optional(),
+  progress: memberProgressSchema.optional(),
+});
+
+export type MemberLinkOpenResult =
+  | {
+      kind: "open";
+      result: OpenHomeworkResult;
+      progress: MemberLinkProgress | null;
+      phoneCheck: "passed" | "unavailable" | "demo";
+    }
+  | { kind: "phone_check_required"; memberName: string }
+  | { kind: "failed"; reason: NonNullable<OpenHomeworkResult["reason"]> };
+
+function failedReason(reason: string | undefined): NonNullable<OpenHomeworkResult["reason"]> {
+  return reason === "revoked" || reason === "expired" || reason === "not_found" ? reason : "unavailable";
+}
+
+export async function openHomeworkForMember(token: string, pass: string | null): Promise<MemberLinkOpenResult> {
+  if (isPublicDemoToken(token)) {
+    const today = new Date(Date.now() + 9 * 60 * 60 * 1000).toISOString().slice(0, 10);
+    const yesterday = new Date(Date.now() + 9 * 60 * 60 * 1000 - 86_400_000).toISOString().slice(0, 10);
+    return {
+      kind: "open",
+      result: buildPublicDemoHomework(token),
+      progress: { streak_days: 12, last_day: yesterday, week_count: 2, today },
+      phoneCheck: "demo",
+    };
+  }
+
+  try {
+    const supabase = await createClient();
+    const { data, error } = await withTimeout(
+      supabase.rpc("open_homework_checked", { p_token: token, p_pass: pass }),
+      6000
+    );
+    if (isMissingRpc(error)) {
+      const legacy = await openHomeworkRpc(token);
+      return legacy.success
+        ? { kind: "open", result: legacy, progress: null, phoneCheck: "unavailable" }
+        : { kind: "failed", reason: failedReason(legacy.reason) };
+    }
+    if (error) return { kind: "failed", reason: "unavailable" };
+    const envelope = openCheckedEnvelopeSchema.safeParse(data);
+    if (!envelope.success) return { kind: "failed", reason: "unavailable" };
+    if (!envelope.data.success) {
+      if (envelope.data.reason === "phone_check_required") {
+        return { kind: "phone_check_required", memberName: envelope.data.member?.name ?? "회원" };
+      }
+      return { kind: "failed", reason: failedReason(envelope.data.reason) };
+    }
+    return {
+      kind: "open",
+      result: data as OpenHomeworkResult,
+      progress: envelope.data.progress ?? null,
+      phoneCheck: "passed",
+    };
+  } catch {
+    // 로컬 데모 모드: 기존 흐름(샘플 숙제)을 그대로 쓴다.
+    if (isDemoMode()) {
+      const legacy = await openHomeworkRpc(token);
+      return legacy.success
+        ? { kind: "open", result: legacy, progress: null, phoneCheck: "unavailable" }
+        : { kind: "failed", reason: failedReason(legacy.reason) };
+    }
+    return { kind: "failed", reason: "unavailable" };
+  }
+}
+
+export type VerifyMemberPhoneRpcOutcome =
+  | { ok: true; pass: string; expiresAt: string }
+  | { ok: false; reason: string; remainingAttempts?: number; retryAfterSeconds?: number };
+
+export async function verifyMemberPhoneRpc(token: string, last4: string): Promise<VerifyMemberPhoneRpcOutcome> {
+  const supabase = await createClient();
+  const { data, error } = await withTimeout(
+    supabase.rpc("verify_homework_member_phone", { p_token: token, p_last4: last4 }),
+    6000
+  );
+  if (isMissingRpc(error)) return { ok: false, reason: "unsupported" };
+  if (error) return { ok: false, reason: "rpc_failed" };
+  const parsed = verifyMemberPhoneRpcSchema.safeParse(data);
+  if (!parsed.success) return { ok: false, reason: "unexpected_response" };
+  if (parsed.data.success) return { ok: true, pass: parsed.data.pass, expiresAt: parsed.data.expires_at };
+  return {
+    ok: false,
+    reason: parsed.data.reason,
+    remainingAttempts: parsed.data.remaining_attempts,
+    retryAfterSeconds: parsed.data.retry_after_seconds,
+  };
+}
+
+export type ReportHomeworkEventRpcOutcome = { ok: true } | { ok: false; reason: string };
+
+export async function reportHomeworkEventRpc(input: {
+  token: string;
+  pass: string | null;
+  kind: "pain" | "question";
+  painAreas: string[];
+  painScore: number | null;
+  note: string | null;
+  requestId: string;
+}): Promise<ReportHomeworkEventRpcOutcome> {
+  const supabase = await createClient();
+  const { data, error } = await withTimeout(
+    supabase.rpc("report_homework_event", {
+      p_token: input.token,
+      p_pass: input.pass,
+      p_kind: input.kind,
+      p_pain_areas: input.kind === "pain" ? input.painAreas : null,
+      p_pain_level: input.kind === "pain" ? input.painScore : null,
+      p_note: input.note,
+      p_request_id: input.requestId,
+    }),
+    6000
+  );
+  if (isMissingRpc(error)) return { ok: false, reason: "unsupported" };
+  if (error) return { ok: false, reason: "rpc_failed" };
+  const parsed = reportHomeworkEventRpcSchema.safeParse(data);
+  if (!parsed.success) return { ok: false, reason: "unexpected_response" };
+  return parsed.data.success ? { ok: true } : { ok: false, reason: parsed.data.reason };
 }
