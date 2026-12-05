@@ -12,6 +12,7 @@
     "verify": "node --test && tsc --noEmit && eslint",
     "test:e2e": "playwright test",
     "dev": "next dev",
+    "brand:icons": "node scripts/generate-cheki-icon.mjs",
     "build": "next build",
     "start": "next start"
   },
