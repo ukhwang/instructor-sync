@@ -57,16 +57,20 @@ lib/cheki/
   roam.ts       모서리 배회 상태 머신 (등장·머무름·퇴장·숨김 이동, 인터럽트, 정착)
   move.ts       회피로 자리를 옮길 때의 방향·거리 (classifyMove — 이동 표정을 붙일 자리)
   avoid.ts      텍스트·버튼 충돌 회피 계산 (가장 가까운 빈 여백, 순수 함수)
+  trainer.ts    원장 화면 대사·표정 규칙 (dashboardCue · memberListCue · homeworkCue)
 components/cheki/
   useChekiPlayer.ts  재생 로직 훅 (7fps, 유한 반복, 동작 줄이기, 탭 숨김·paused 시 정지)
   ChekiCanvas.tsx    상태 한 장을 그리기만 하는 컴포넌트
   Cheki.tsx          <Cheki scene=... /> / <ConnectedCheki /> (스토어 연결형)
   FloatingCheki.tsx  모서리 배회 + 충돌 회피 플로팅 (회원 화면에 두는 것)
+  ChekiCoach.tsx     원장 화면 인라인 도우미 + 완료 리액션 (ChekiCoach · ChekiReaction)
   ChekiGallery.tsx   QA 미리보기
 stores/cheki-store.ts  Zustand: 지금 장면(scene)과 재생 번호(playId)만 가짐
 app/demo/cheki/page.tsx 미리보기 화면 (장면 8종)
 app/demo/cheki-float/page.tsx 미리보기 화면 (모서리 배회)
+app/demo/cheki-trainer/page.tsx 미리보기 화면 (원장 화면 인라인 도우미)
 tests/cheki.test.mjs    장면·렌더·규칙·배회·충돌 회피 테스트
+tests/cheki-trainer.test.mjs 원장 화면 대사 규칙 테스트
 ```
 
 렌더링 방식: 스프라이트 PNG를 쓰지 않고 캔버스에 직접 찍는다. 장면이 전부 코드라서 이미지 파일이 0개다. 장면을 고칠 때 좌표만 바꾸면 되고, 광각·회전·잔상 같은 변형을 프레임마다 계산할 수 있다. 라이브러리도 추가하지 않는다.
@@ -146,9 +150,23 @@ tests/cheki.test.mjs    장면·렌더·규칙·배회·충돌 회피 테스트
 - 낙관적 재생은 하지 않는다: "체크!" 장면은 체크 자국을 남기는 축하 장면이라, 실패 후 되돌리면 더 어색하다. 제출 중에는 지금의 로딩 표시를 그대로 쓰고, 성공 응답 직후에 재생한다.
 - 캔버스를 쓸 수 없는 환경: `getContext`가 null이면 아무것도 그리지 않는다. 체키는 장식이므로 화면 기능에는 영향이 없다.
 
-### 원장 화면
+### 원장 화면 (2026-12-06 추가)
 
-원장 화면(B2B 도구)에는 장면 재생을 넣지 않는다. 필요하면 `<Cheki scene="idle" holdLoops={0} />`로 정지 컷만 쓴다.
+원장 화면은 회원 화면과 규칙이 다르다. 정보 밀도가 높고 여백이 중요하므로 **화면 모서리를 배회하는 플로팅 체키를 두지 않는다**. 대신 브리핑 카드·안내 배너 **안에** 앉는 인라인 도우미(`components/cheki/ChekiCoach.tsx`) 하나로 'AI 부원장' 역할을 한다.
+
+- 표정은 기존 8장면을 그대로 쓴다(새 장면 없음). 대사·표정 선택은 순수 함수 `lib/cheki/trainer.ts` 가 한다.
+- 캔버스는 2배(64×88), 7fps, `holdLoops` 1회 — 원장 화면에서는 한 번만 움직이고 대표 자세로 멈춘다.
+- 대사는 한 줄(`TRAINER_CUE_MAX_LENGTH = 40자`)이며, 강조는 테두리(`ring-line-strong`)로만 하고 빨강은 쓰지 않는다.
+
+| 화면 | 함수 | 상황 → 표정 | 예시 대사 |
+|---|---|---|---|
+| 오늘 대시보드(수업 전 3초 브리핑) | `dashboardCue()` | 통증 회원 → `bandage`, 케어 큐 → `suspicious`, 모두 마무리 → `check`, 평온 → `idle` | "오늘 먼저 챙겨볼 회원 2명 있어요" |
+| 회원 목록(재등록 안내 배너) | `memberListCue()` | 잔여 4회 이하 회원 → `suspicious`, 순항 → `cool` | "재등록 상담할 회원 2명 · 잔여 4회 이하예요" |
+| 숙제 출제(인라인 도우미) | `homeworkCue()` | 저장 중 → `suspicious`, 준비 완료 → `check`, 대기 → `idle` | "잠깐만요, 숙제를 만드는 중이에요" |
+
+우선순위: 통증 > 케어 큐 > 수업 없음 > 모두 마무리 > 남은 수업. 숫자는 화면(서버 컴포넌트·클라이언트 상태)에서 계산해 넘기고, 체키는 문구만 고른다.
+
+QA 미리보기(공개, 로그인 불필요): `/demo/cheki-trainer` — 세 자리에서의 표정·대사와 카톡 공유 모달 리액션을 샘플 데이터로 보여준다.
 
 ## 5. 새 장면 추가 절차
 

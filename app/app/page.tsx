@@ -6,6 +6,8 @@ import { getSeoulDateTimeString } from "@/lib/token";
 import { buildCareQueue, CARE_QUEUE_LABELS } from "@/lib/care-queue";
 import { QuickAssignTrigger } from "@/components/homework/QuickAssignTrigger";
 import { DashboardBriefingSection, DashboardBriefingSkeleton } from "@/components/briefing/DashboardBriefingSection";
+import { ChekiCoach } from "@/components/cheki/ChekiCoach";
+import { dashboardCue } from "@/lib/cheki/trainer";
 import { getTodayLessons } from "@/lib/schedule-server";
 import type { LessonBlock } from "@/lib/schedule-schemas";
 import { formatTime } from "@/lib/schedule-display";
@@ -84,6 +86,21 @@ export default async function TrainerDashboardPage() {
 
   // 긴급: 오늘 수업 회원 중 통증 기록이 있는 사람 (기존 스케줄 뱃지 값 그대로 사용)
   const painLesson = todayLessons.find((lesson) => lesson.badge === "pain" && lesson.status === "scheduled");
+  // 체키(AI 부원장) 한마디 — 숫자만 넘기고 표정·대사는 lib/cheki/trainer.ts 가 고른다.
+  const chekiCue = dashboardCue({
+    memberCount: members.length,
+    careCount: careQueue.length,
+    painCount: todayLessons.filter((lesson) => lesson.badge === "pain" && lesson.status === "scheduled").length,
+    lessonCount: todayLessons.length,
+    remainingLessonCount: todayLessons.filter((lesson) => lesson.status === "scheduled").length,
+    pendingHomeworkCount: homeworks.filter(
+      (homework) =>
+        homework.status === "sent" ||
+        homework.status === "opened" ||
+        homework.status === "assigned" ||
+        homework.status === "in_progress",
+    ).length,
+  });
   const clock = currentSeoulClock();
   const markerAt = nowMarkerIndex(todayLessons);
   const careMemberIds = new Set(careQueue.map((entry) => entry.member.id));
@@ -216,6 +233,7 @@ export default async function TrainerDashboardPage() {
 
         {/* ② 3초 브리핑 (E-1 가운데) */}
         <div id="briefing" className="min-w-0 scroll-mt-6 lg:rounded-[20px] lg:bg-subtle lg:p-4">
+          <ChekiCoach cue={chekiCue} className="mb-3" />
           {primaryMemberId ? (
             <Suspense key={primaryMemberId} fallback={<DashboardBriefingSkeleton title={briefingTitle} />}>
               <DashboardBriefingSection memberId={primaryMemberId} title={briefingTitle} />

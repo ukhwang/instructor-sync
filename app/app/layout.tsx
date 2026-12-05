@@ -1,4 +1,4 @@
-import { TrainerSidebar, TrainerTabBar } from "@/components/TrainerNav";
+import { TrainerMobileHeader, TrainerSidebar, TrainerTabBar } from "@/components/TrainerNav";
 import { MotionPageTransition } from "@/components/motion/MotionPageTransition";
 import { getCurrentTrainerProfile } from "@/lib/db-server";
 
@@ -17,6 +17,7 @@ export default async function TrainerAppLayout({
     <div className="flex min-h-screen bg-white text-ink">
       <TrainerSidebar trainerName={trainerName.replace(/\s*원장님$/, "")} studioLabel={profile?.email ?? null} />
       <div className="flex min-w-0 flex-1 flex-col">
+        <TrainerMobileHeader />
         <main className="mx-auto w-full max-w-[1180px] flex-1 px-5 pb-32 pt-6 lg:px-10 lg:pb-16 lg:pt-8">
           <MotionPageTransition>{children}</MotionPageTransition>
         </main>

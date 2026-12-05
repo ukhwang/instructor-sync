@@ -5,7 +5,6 @@ import { AnimatePresence, motion, useDragControls, type PanInfo } from "motion/r
 import {
   Activity,
   CalendarCheck,
-  Check,
   Copy,
   ExternalLink,
   Loader2,
@@ -27,6 +26,8 @@ import {
   type RehabExerciseItem,
 } from "@/lib/exercises/rehab-db";
 import type { ExercisePickerItem } from "@/lib/exercises/master-db";
+import { ChekiCoach, ChekiReaction } from "@/components/cheki/ChekiCoach";
+import { homeworkCue, type HomeworkCueStage } from "@/lib/cheki/trainer";
 
 function buildCardFromRehabId(id: string, sets?: number): SelectedCardItem | null {
   const item = REHAB_EXERCISES.find((e) => e.id === id);
@@ -518,6 +519,19 @@ export function QuickAssignDrawer(props: QuickAssignDrawerProps) {
 
 function QuickAssignBody({ open: _open, onOpenChange, ...params }: QuickAssignDrawerProps) {
   const qa = useQuickAssign(params);
+  // 체키(AI 부원장) — 출제 단계에 맞춰 표정·한 줄만 바꾼다. 레이아웃은 그대로 둔다.
+  const chekiStage: HomeworkCueStage =
+    qa.assignStatus === "loading"
+      ? "loading"
+      : qa.assigned
+        ? "ready"
+        : qa.assignStatus === "error"
+          ? "error"
+          : "idle";
+  const chekiCue = homeworkCue(chekiStage, {
+    exerciseCount: qa.selectedCards.length,
+    memberName: qa.selectedMember?.name ?? null,
+  });
 
   return (
     <>
@@ -539,6 +553,9 @@ function QuickAssignBody({ open: _open, onOpenChange, ...params }: QuickAssignDr
       </header>
 
       <div className="flex-1 space-y-5 overflow-y-auto overscroll-contain px-6 pb-6">
+        {/* 0. 체키 인라인 도우미 — 출제 단계(대기·만드는 중·완료)에 맞춰 한 줄만 말한다 */}
+        <ChekiCoach cue={chekiCue} live className="-mb-1" />
+
         {/* 1. 회원 정보 */}
         <section>
           {qa.selectedMember && !qa.isPickingMember ? (
@@ -875,9 +892,7 @@ function QuickAssignBody({ open: _open, onOpenChange, ...params }: QuickAssignDr
               className="w-full max-w-sm rounded-3xl bg-white p-5 border border-[#E8EAED] flex flex-col gap-3.5"
             >
               <div className="text-center">
-                <div className="mx-auto inline-flex size-12 items-center justify-center rounded-full bg-[#EEF3FF] text-[#2563EB] mb-2">
-                  <Check className="size-6 stroke-[3]" />
-                </div>
+                <ChekiReaction scene="check" className="mb-1" />
                 <h3 className="text-lg font-bold text-[#111111]">
                   {qa.selectedMember?.name ?? "회원"}님 숙제 준비 완료!
                 </h3>

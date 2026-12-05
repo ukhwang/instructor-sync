@@ -5,6 +5,8 @@ import Link from "next/link";
 import { motion, useReducedMotion } from "motion/react";
 import { ChevronRight, Lock, Plus, Search, X } from "lucide-react";
 import { MemberAvatar } from "@/components/design/MemberAvatar";
+import { ChekiCoach } from "@/components/cheki/ChekiCoach";
+import { memberListCue } from "@/lib/cheki/trainer";
 import {
   BACKDROP_TRANSITION,
   SHEET_SPRING,
@@ -172,6 +174,8 @@ export default function MembersPage() {
 
   const isFreeLimitReached = !profile?.is_pro && members.length >= 5;
   const renewalMembers = members.filter((member) => member.package_remaining <= 4);
+  // 체키(AI 부원장) — 재등록 안내 배너 옆에서 잔여 회차 적은 회원을 짚어 준다.
+  const chekiCue = memberListCue({ memberCount: members.length, renewalCount: renewalMembers.length });
   const normalizedPhone = phone.replace(/\D/g, "");
   const possibleDuplicates = members.filter((member) => {
     const samePhone = normalizedPhone.length >= 8 && member.phone.replace(/\D/g, "") === normalizedPhone;
@@ -207,6 +211,7 @@ export default function MembersPage() {
       </label>
 
       {/* 재등록 상담: 원장님만 보는 요약 카드 */}
+      {!loading && !errorMsg && <ChekiCoach cue={chekiCue} className="mb-3" />}
       {renewalMembers.length > 0 && (
         <Link href="/app/renewals" className="ds-press flex min-h-[72px] items-center gap-3 rounded-[20px] bg-subtle px-4 py-3">
           <span className="min-w-0 flex-1">

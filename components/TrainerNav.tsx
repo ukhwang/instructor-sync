@@ -14,6 +14,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { useSignOut } from "@/components/nav/useSignOut";
+import { ChekiLogo, ChekiMark } from "@/components/cheki/ChekiLogo";
 
 type NavItem = { label: string; href: string; icon: LucideIcon };
 
@@ -45,8 +46,8 @@ function isActivePath(pathname: string, href: string) {
   return pathname.startsWith(href);
 }
 
-/** 숙제 출제는 자체 전체 화면이라 하단 탭을 숨긴다 */
-function hidesTabBar(pathname: string) {
+/** 숙제 출제는 자체 전체 화면이라 상단 헤더·하단 탭을 숨긴다 */
+function hidesChrome(pathname: string) {
   return pathname.startsWith("/app/homework/new");
 }
 
@@ -56,8 +57,8 @@ export function TrainerSidebar({ trainerName, studioLabel }: { trainerName: stri
 
   return (
     <aside className="sticky top-0 hidden h-screen w-[240px] shrink-0 flex-col border-r border-line bg-subtle px-4 py-7 lg:flex">
-      <Link href="/app" className="px-3 text-xl font-bold tracking-tight text-ink">
-        운동숙제
+      <Link href="/app" aria-label="운동숙제 홈" className="ds-press flex items-center rounded-xl px-3 py-1">
+        <ChekiLogo size={36} />
       </Link>
 
       <nav aria-label="원장 메뉴" className="mt-9 flex flex-col gap-1">
@@ -104,7 +105,7 @@ export function TrainerSidebar({ trainerName, studioLabel }: { trainerName: stri
 
 export function TrainerTabBar() {
   const pathname = usePathname();
-  if (hidesTabBar(pathname)) return null;
+  if (hidesChrome(pathname)) return null;
 
   const renderTab = (item: NavItem) => {
     const active = isActivePath(pathname, item.href);
@@ -143,6 +144,19 @@ export function TrainerTabBar() {
         {TAB_RIGHT.map(renderTab)}
       </div>
     </nav>
+  );
+}
+
+export function TrainerMobileHeader() {
+  const pathname = usePathname();
+  if (hidesChrome(pathname)) return null;
+
+  return (
+    <header className="sticky top-0 z-30 flex h-14 items-center justify-center border-b border-line bg-white/90 backdrop-blur-md lg:hidden">
+      <Link href="/app" aria-label="운동숙제 홈" className="ds-press inline-flex items-center justify-center rounded-xl px-5 py-2.5">
+        <ChekiMark size={36} />
+      </Link>
+    </header>
   );
 }
 
