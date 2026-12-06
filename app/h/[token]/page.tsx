@@ -12,6 +12,7 @@ import {
   getExerciseCoachingTags,
 } from "@/lib/exercise-media";
 import { resolveCoachingCues } from "@/lib/voice-coach/coaching-cues";
+import { parseRepsAmount } from "@/lib/homework-amount";
 
 export const metadata: Metadata = {
   title: "운동숙제 — 회원 기록",
@@ -86,6 +87,10 @@ export default async function MemberHomeworkPage({
     // GIF 는 <img> 로 재생되므로 "image" 로 분류한다.
     const mediaUrl = media?.video || media?.animatedFallback || media?.poster || null;
     const mediaType: HomeworkItem["mediaType"] = media?.video ? "video" : mediaUrl ? "image" : null;
+    // 원장이 저장한 한 문장(target_reps)과 DB 코치 필드를 같은 해석으로 맞춘다.
+    // (예전에는 hold 운동도 parseInt 로 '30회'가 될 수 있었다)
+    const amount = parseRepsAmount(it.target_reps);
+    const effortKind = it.effort_kind ?? amount.kind;
 
     return {
       id: it.id || `item-${idx + 1}`,
@@ -93,14 +98,15 @@ export default async function MemberHomeworkPage({
       order: it.order_index ?? idx + 1,
       exerciseName: name,
       sets: it.target_sets ?? 3,
-      reps: Number.parseInt(it.target_reps || "10", 10) || 10,
-      durationSec: null,
+      reps: effortKind === "hold" ? null : (it.reps ?? amount.value),
+      durationSec: effortKind === "hold" ? (it.hold_seconds ?? amount.value) : null,
       restSec: it.rest_seconds ?? 30,
       cue: it.cue || getHomeworkExerciseDescription(source) || "정확한 자세와 호흡에 집중하세요",
       // 음성 코치: 원장님 코칭 태그(cue에 이어 붙음) → 운동 DB 기본 코칭 태그 순서
       coachingCues: resolveCoachingCues(it.cue, getExerciseCoachingTags(name)),
       target_reps: it.target_reps ?? undefined,
-      hold_seconds: it.hold_seconds ?? null,
+      effort_kind: effortKind,
+      hold_seconds: it.hold_seconds ?? (effortKind === "hold" ? amount.value : null),
       seconds_per_rep: it.seconds_per_rep ?? undefined,
       per_side: it.per_side ?? false,
       mediaUrl,

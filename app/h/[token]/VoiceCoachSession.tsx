@@ -10,6 +10,14 @@ import {
   type CountAudioBank,
 } from "@/lib/voice-coach/count-audio";
 import { loadCueAudio, playCueAudio, type CueAudioBank } from "@/lib/voice-coach/cue-audio";
+import {
+  hasMediaChannels,
+  playCountClips,
+  playCueClip,
+  primeMediaChannels,
+  stopCountMedia,
+  stopCueMedia,
+} from "@/lib/voice-coach/media-audio";
 import type { HomeworkItem, VoiceCoachSummary } from "@/lib/types";
 import { useChekiStore } from "@/stores/cheki-store";
 
@@ -93,7 +101,26 @@ function speakRepCount(count: number, cancelPending = false) {
   speakCue(KOREAN_REP_COUNTS[count] ?? String(count), cancelPending);
 }
 
+/**
+ * 제스처 안에서 동기적으로 호출해야 하는 무음 펄스.
+ * iOS 는 `await` 뒤에 시작한 오디오를 사용자 제스처로 인정하지 않는다.
+ */
+function pulseSilent(ctx: AudioContext): void {
+  try {
+    const buffer = ctx.createBuffer(1, 1, 22050);
+    const src = ctx.createBufferSource();
+    src.buffer = buffer;
+    src.connect(ctx.destination);
+    src.start(0);
+  } catch {
+    // AudioBuffer 를 못 만드는 브라우저 — 아래 resume 경로만 쓴다.
+  }
+}
+
 export async function unlockAudioFromGesture(): Promise<AudioContext | null> {
+  // 1) 같은 제스처 안에서 HTML5 <audio> 채널을 먼저 연다.
+  //    iOS 측면 무음 스위치가 켜져 있어도 이 채널은 들린다(미디어 재생 카테고리).
+  primeMediaChannels();
   const AC =
     window.AudioContext ||
     (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
@@ -101,12 +128,10 @@ export async function unlockAudioFromGesture(): Promise<AudioContext | null> {
   let ctx: AudioContext | null = null;
   try {
     ctx = new AC();
+    // 2) resume() 을 기다리기 전에 무음 소스를 동기로 재생해 세션을 연다.
+    pulseSilent(ctx);
     if (!(await resumeAudioFromGesture(ctx))) return ctx;
-    const buffer = ctx.createBuffer(1, 1, 22050);
-    const src = ctx.createBufferSource();
-    src.buffer = buffer;
-    src.connect(ctx.destination);
-    src.start(0);
+    pulseSilent(ctx);
   } catch {
     // continue
   }
@@ -250,15 +275,17 @@ export function VoiceCoachSession({
     stopCountAudio(countSourcesRef.current);
     // 진행 중인 고정 멘트도 같이 끊는다 (일시정지·화면 이탈).
     stopCountAudio(cueSourcesRef.current);
+    stopCountMedia();
+    stopCueMedia();
   }, []);
 
   /**
    * 고정 안내 멘트는 사전 녹음 파일로, 파일이 없는 동적 문장만 말하기 합성으로.
    * (speechSynthesis 는 카카오톡 인앱 브라우저에서 무음이 되므로 고정 문장에 쓰지 않는다)
+   *
+   * 재생 순서: HTML5 <audio>(미디어 채널) → AudioBuffer → 말하기 합성.
    */
-  const say = useCallback((text: string, cancelPending = true) => {
-    const cue = text.trim();
-    if (!cue) return;
+  const fallbackCue = useCallback((cue: string, cancelPending: boolean) => {
     const ctx = ctxRef.current;
     if (ctx && ctx.state === "running") {
       const sources = playCueAudio(ctx, cueBankRef.current, cue);
@@ -271,8 +298,24 @@ export function VoiceCoachSession({
     speakCue(cue, cancelPending);
   }, []);
 
-  /** 카운트: 준비된 버퍼가 있으면 0ms 재생, 없으면 말하기 합성으로 폴백. */
-  const countRep = useCallback((rep: number) => {
+  const say = useCallback((text: string, cancelPending = true) => {
+    const cue = text.trim();
+    if (!cue) return;
+    // 1순위: HTML5 <audio> — 아이폰 무음 스위치에서도 들린다.
+    // 재생이 거부되면 AudioBuffer → 말하기 순으로 폴백한다.
+    if (
+      playCueClip(cue, {
+        cancel: cancelPending,
+        onRejected: () => fallbackCue(cue, cancelPending),
+      })
+    ) {
+      return;
+    }
+    fallbackCue(cue, cancelPending);
+  }, [fallbackCue]);
+
+  /** AudioBuffer → 말하기 폴백 (미디어 채널 재생이 거부됐을 때) */
+  const fallbackCount = useCallback((rep: number) => {
     const ctx = ctxRef.current;
     if (ctx && ctx.state === "running") {
       const sources = playCountAudio(ctx, bankRef.current, rep);
@@ -283,6 +326,15 @@ export function VoiceCoachSession({
     }
     speakRepCount(rep);
   }, []);
+
+  /** 카운트: 미디어 채널 → 준비된 버퍼 → 말하기 합성 순서로 재생. */
+  const countRep = useCallback((rep: number) => {
+    // 1순위: HTML5 <audio> (미디어 채널)
+    if (playCountClips(rep, { onRejected: () => fallbackCount(rep) })) {
+      return;
+    }
+    fallbackCount(rep);
+  }, [fallbackCount]);
 
   /** 화면 중앙 코칭 배지 + (카운트와 겹치지 않게) 음성 큐. */
   const showCoachingCue = useCallback((text: string | undefined, voiceDelayMs = COACHING_VOICE_DELAY_MS) => {
@@ -328,6 +380,8 @@ export function VoiceCoachSession({
     resumingRef.current = true;
     setResuming(true);
     const attempt = ++resumeAttemptRef.current;
+    // '이어서' 탭도 제스처다 — 미디어 채널을 같은 자리에서 다시 연다.
+    const mediaReady = primeMediaChannels();
     const audioReady = await resumeAudioFromGesture(ctxRef.current);
     // A hide, close, or finish during the await invalidates this continuation.
     if (attempt !== resumeAttemptRef.current) return;
@@ -338,8 +392,9 @@ export function VoiceCoachSession({
     }
     resumingRef.current = false;
     pausedRef.current = false;
-    setAudioUnavailable(!audioReady);
-    setSoundLocked(!audioReady);
+    // 미디어 채널이 열렸으면 Web Audio 가 잠겨 있어도 카운트·멘트는 들린다.
+    setAudioUnavailable(!audioReady && !mediaReady);
+    setSoundLocked(!audioReady && !mediaReady);
     setResuming(false);
     setNeedsResume(false);
     setPaused(false);
@@ -350,6 +405,8 @@ export function VoiceCoachSession({
    * 카카오톡 인앱 브라우저처럼 제스처 없이는 소리가 안 나는 곳을 위한 복구 버튼.
    */
   const retrySound = useCallback(async () => {
+    // 이 탭은 사용자 제스처다 — 미디어 채널을 먼저 연다.
+    const mediaReady = primeMediaChannels();
     let ctx = ctxRef.current;
     if (!ctx || ctx.state === "closed") {
       ctx = await unlockAudioFromGesture();
@@ -361,20 +418,22 @@ export function VoiceCoachSession({
     }
     ctxRef.current = ctx;
     const ready = await resumeAudioFromGesture(ctx);
-    setSoundLocked(!ready);
-    setAudioUnavailable(!ready);
-    if (!ready) return;
+    setSoundLocked(!ready && !mediaReady);
+    setAudioUnavailable(!ready && !mediaReady);
+    if (!ready && !mediaReady) return;
     if (bankRef.current.size === 0) {
       setCountAudio("loading");
       const bank = await loadCountAudio(ctx);
       bankRef.current = bank;
-      setCountAudio(bank.size > 0 ? "ready" : "unavailable");
+      setCountAudio(bank.size > 0 || hasMediaChannels() ? "ready" : "unavailable");
     }
     if (cueBankRef.current.size === 0) {
       cueBankRef.current = await loadCueAudio(ctx);
     }
     // 잠금을 풀었으니 지금 들려줘야 '켜졌다'는 걸 알 수 있다.
-    playCountAudio(ctx, bankRef.current, 1);
+    if (!playCountClips(1, { onRejected: () => speakRepCount(1) })) {
+      if (!playCountAudio(ctx, bankRef.current, 1)) speakRepCount(1);
+    }
   }, []);
 
   const beep = useCallback((kind: BeepKind) => {
@@ -432,6 +491,8 @@ export function VoiceCoachSession({
         if (firstCue) showCoachingCue(firstCue, 1400);
       }
       if (!pausedRef.current) {
+        // '세트 시작' 탭(사용자 제스처) 안에서 미디어 채널을 연다.
+        if (primeMediaChannels()) setSoundLocked(false);
         beep("start");
         // 체키 '호루라기' — 세트/동작이 시작될 때마다 다시 튼다.
         // (호루라기 장면은 유한 반복 뒤 대표 자세에서 멈추므로, 새 세트가 시작되면 처음부터 다시)
@@ -579,6 +640,14 @@ export function VoiceCoachSession({
     setSoundLocked(!audioCtx || audioCtx.state !== "running");
   }, [audioCtx]);
 
+  // 입장 전 '소리 확인'에서 미디어 채널을 이미 열었다면 배너 없이 시작한다.
+  useEffect(() => {
+    if (!hasMediaChannels()) return;
+    setSoundLocked(false);
+    setAudioUnavailable(false);
+    setCountAudio((prev) => (prev === "unavailable" ? "ready" : prev));
+  }, []);
+
   // 카운트 클립은 한 번만 받아 두고, 이후 카운트는 메모리에서 바로 재생한다.
   useEffect(() => {
     let cancelled = false;
@@ -591,7 +660,7 @@ export function VoiceCoachSession({
     void loadCountAudio(ctx).then((bank) => {
       if (cancelled) return;
       bankRef.current = bank;
-      setCountAudio(bank.size > 0 ? "ready" : "unavailable");
+      setCountAudio(bank.size > 0 || hasMediaChannels() ? "ready" : "unavailable");
     });
     return () => {
       cancelled = true;

@@ -26,6 +26,17 @@ import {
   type RehabExerciseItem,
 } from "@/lib/exercises/rehab-db";
 import type { ExercisePickerItem } from "@/lib/exercises/master-db";
+import {
+  HOLD_MAX,
+  HOLD_UI_MIN,
+  REPS_MAX,
+  REPS_MIN,
+  parseRepsAmount,
+  repsAmountValueLabel,
+  stepRepsAmount,
+  switchRepsAmountKind,
+  type RepsAmountKind,
+} from "@/lib/homework-amount";
 import { ChekiCoach, ChekiReaction } from "@/components/cheki/ChekiCoach";
 import { homeworkCue, type HomeworkCueStage } from "@/lib/cheki/trainer";
 
@@ -118,7 +129,7 @@ export interface ShareModalData {
   homework: Homework;
   url: string;
   kakaoText: string;
-  items: Array<{ name: string; sets: number; tags: string[] }>;
+  items: Array<{ name: string; sets: number; reps: string; tags: string[] }>;
 }
 
 type AsyncStatus = "idle" | "loading" | "success" | "error";
@@ -229,6 +240,22 @@ export function useQuickAssign({
     );
   }, []);
 
+  // 횟수/시간 조정 (+ / -). 회는 1회, 초는 5초 단위.
+  const updateCardReps = useCallback((id: string, delta: number) => {
+    vibrate(6);
+    setSelectedCards((prev) =>
+      prev.map((c) => (c.id === id ? { ...c, reps: stepRepsAmount(c.reps, delta) } : c))
+    );
+  }, []);
+
+  // 회 ↔ 초 전환 (플랭크처럼 시간으로 하는 동작)
+  const setCardAmountKind = useCallback((id: string, kind: RepsAmountKind) => {
+    vibrate(6);
+    setSelectedCards((prev) =>
+      prev.map((c) => (c.id === id ? { ...c, reps: switchRepsAmountKind(c.reps, kind) } : c))
+    );
+  }, []);
+
   // 운동별 코칭 태그 토글 (Pacefit 맞춤 연동)
   const toggleCardTag = useCallback((cardId: string, tag: string) => {
     vibrate(6);
@@ -324,11 +351,12 @@ export function useQuickAssign({
         homework: assigned,
         url,
         kakaoText: `📋 [${memberName}님 오늘의 운동숙제]\n\n${selectedCards
-          .map((c, i) => `${i + 1}. ${c.koreanOnlyName} ${c.sets}세트 ${c.selectedCoachingTags.map((t) => `#${t}`).join(" ")}`)
+          .map((c, i) => `${i + 1}. ${c.koreanOnlyName} ${c.reps} × ${c.sets}세트 ${c.selectedCoachingTags.map((t) => `#${t}`).join(" ")}`)
           .join("\n")}\n\n👉 바로 시작하기:\n${url}`,
         items: selectedCards.map((c) => ({
           name: c.koreanOnlyName,
           sets: c.sets,
+          reps: c.reps,
           tags: c.selectedCoachingTags,
         })),
       });
@@ -344,7 +372,7 @@ export function useQuickAssign({
     const exerciseListText = selectedCards
       .map((c) => {
         const tagText = c.selectedCoachingTags.length > 0 ? ` (#${c.selectedCoachingTags.join(" #")})` : "";
-        return `${c.koreanOnlyName} ${c.sets}세트${tagText}`;
+        return `${c.koreanOnlyName} ${c.reps} × ${c.sets}세트${tagText}`;
       })
       .join(", ");
     const allTags = Array.from(new Set(selectedCards.flatMap((c) => c.selectedCoachingTags)));
@@ -393,7 +421,7 @@ export function useQuickAssign({
       copyToClipboard(url);
 
       const kakaoText = `📋 [${memberName}님 오늘의 운동숙제]\n\n${selectedCards
-        .map((c, i) => `${i + 1}. ${c.koreanOnlyName} ${c.sets}세트 ${c.selectedCoachingTags.map((t) => `#${t}`).join(" ")}`)
+        .map((c, i) => `${i + 1}. ${c.koreanOnlyName} ${c.reps} × ${c.sets}세트 ${c.selectedCoachingTags.map((t) => `#${t}`).join(" ")}`)
         .join("\n")}\n\n👉 바로 시작하기:\n${url}`;
 
       setShareModal({
@@ -404,6 +432,7 @@ export function useQuickAssign({
         items: selectedCards.map((c) => ({
           name: c.koreanOnlyName,
           sets: c.sets,
+          reps: c.reps,
           tags: c.selectedCoachingTags,
         })),
       });
@@ -428,6 +457,8 @@ export function useQuickAssign({
 
     selectedCards,
     updateCardSets,
+    updateCardReps,
+    setCardAmountKind,
     toggleCardTag,
     removeCard,
     addExercise,
@@ -696,7 +727,7 @@ function QuickAssignBody({ open: _open, onOpenChange, ...params }: QuickAssignDr
                 {qa.selectedCards.length}/{MAX_HOMEWORK_ITEMS}
               </span>
             </div>
-            <span className="text-xs text-[#9CA3AF]">좌우 [-/+] 세트 · 태그 탭</span>
+            <span className="text-xs text-[#9CA3AF]">[-/+] 횟수·세트 · 태그 탭</span>
           </div>
 
           <div className="flex gap-3 overflow-x-auto pb-2 scrollbar-none snap-x">
@@ -743,34 +774,17 @@ function QuickAssignBody({ open: _open, onOpenChange, ...params }: QuickAssignDr
                       {card.koreanOnlyName}
                     </p>
                     <p className="text-[11px] text-[#6B7280] truncate mt-0.5">
-                      {card.reps} · {card.cue}
+                      {card.cue}
                     </p>
                   </div>
 
-                  {/* 세트 조절 (왼쪽 -, 오른쪽 +) */}
-                  <div className="mt-2.5 flex items-center justify-between rounded-xl bg-[#F5F6F8] p-1">
-                    <button
-                      type="button"
-                      onClick={() => qa.updateCardSets(card.id, -1)}
-                      disabled={card.sets <= 1}
-                      className="flex size-7 items-center justify-center rounded-lg bg-white text-[#111111] shadow-xs font-bold text-sm disabled:opacity-30 active:scale-90 transition-transform duration-150 ease-out"
-                      aria-label="세트 감소"
-                    >
-                      <Minus className="size-3.5 stroke-[2.5]" />
-                    </button>
-                    <span className="text-xs font-bold text-[#111111] tabular-nums">
-                      {card.sets}세트
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => qa.updateCardSets(card.id, 1)}
-                      disabled={card.sets >= 10}
-                      className="flex size-7 items-center justify-center rounded-lg bg-white text-[#111111] shadow-xs font-bold text-sm disabled:opacity-30 active:scale-90 transition-transform duration-150 ease-out"
-                      aria-label="세트 증가"
-                    >
-                      <Plus className="size-3.5 stroke-[2.5]" />
-                    </button>
-                  </div>
+                  {/* 횟수(시간) · 세트 조절 */}
+                  <CardAmountControls
+                    card={card}
+                    onStep={(delta) => qa.updateCardReps(card.id, delta)}
+                    onKind={(kind) => qa.setCardAmountKind(card.id, kind)}
+                    onSets={(delta) => qa.updateCardSets(card.id, delta)}
+                  />
 
                   {/* 운동별 맞춤 코칭 태그 (Pacefit 연동) */}
                   <div className="mt-2 pt-2 border-t border-[#F0F1F3]">
@@ -907,9 +921,9 @@ function QuickAssignBody({ open: _open, onOpenChange, ...params }: QuickAssignDr
                   출제된 운동 &amp; 코칭 큐
                 </p>
                 {qa.shareModal.items.map((item, idx) => (
-                  <div key={idx} className="flex items-center justify-between text-xs">
-                    <span className="font-bold text-[#111111]">
-                      {item.name} {item.sets}세트
+                  <div key={idx} className="flex items-center justify-between gap-2 text-xs">
+                    <span className="min-w-0 truncate font-bold text-[#111111]">
+                      {item.name} {item.reps} × {item.sets}세트
                     </span>
                     <span className="text-[11px] font-bold text-[#2563EB] truncate max-w-[140px]">
                       {item.tags.map((t) => `#${t}`).join(" ")}
@@ -983,6 +997,104 @@ function QuickAssignBody({ open: _open, onOpenChange, ...params }: QuickAssignDr
         )}
       </AnimatePresence>
     </>
+  );
+}
+
+function CardAmountControls({
+  card,
+  onStep,
+  onKind,
+  onSets,
+}: {
+  card: SelectedCardItem;
+  onStep: (delta: number) => void;
+  onKind: (kind: RepsAmountKind) => void;
+  onSets: (delta: number) => void;
+}) {
+  const amount = parseRepsAmount(card.reps);
+  const atMin = amount.value <= (amount.kind === "hold" ? HOLD_UI_MIN : REPS_MIN);
+  const atMax = amount.value >= (amount.kind === "hold" ? HOLD_MAX : REPS_MAX);
+
+  const stepButton = (label: string, disabled: boolean, delta: number, icon: "minus" | "plus") => (
+    <button
+      type="button"
+      onClick={() => onStep(delta)}
+      disabled={disabled}
+      className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-white text-[#111111] shadow-xs transition-transform duration-150 ease-out active:scale-90 disabled:opacity-30"
+      aria-label={label}
+    >
+      {icon === "minus" ? <Minus className="size-3.5 stroke-[2.5]" /> : <Plus className="size-3.5 stroke-[2.5]" />}
+    </button>
+  );
+
+  return (
+    <div className="mt-2.5 space-y-1.5">
+      {/* 횟수 / 시간 — 같은 값 조절기를 세트 바로 위에 둔다 */}
+      <div className="flex items-center justify-between gap-1 rounded-xl bg-[#F5F6F8] p-1">
+        <div className="flex shrink-0 rounded-lg bg-white p-0.5" role="group" aria-label="횟수 또는 시간">
+          <button
+            type="button"
+            onClick={() => onKind("reps")}
+            aria-pressed={amount.kind === "reps"}
+            className={cn(
+              "rounded-md px-1.5 py-1 text-[10px] font-bold transition-colors",
+              amount.kind === "reps" ? "bg-[#111111] text-white" : "text-[#6B7280]",
+            )}
+          >
+            회
+          </button>
+          <button
+            type="button"
+            onClick={() => onKind("hold")}
+            aria-pressed={amount.kind === "hold"}
+            className={cn(
+              "rounded-md px-1.5 py-1 text-[10px] font-bold transition-colors",
+              amount.kind === "hold" ? "bg-[#111111] text-white" : "text-[#6B7280]",
+            )}
+          >
+            초
+          </button>
+        </div>
+        <div className="flex items-center gap-1">
+          {stepButton(amount.kind === "hold" ? "시간 줄이기" : "횟수 줄이기", atMin, -1, "minus")}
+          <span
+            aria-live="polite"
+            className="min-w-[40px] text-center text-xs font-bold tabular-nums text-[#111111]"
+          >
+            {repsAmountValueLabel(amount)}
+          </span>
+          {stepButton(amount.kind === "hold" ? "시간 늘리기" : "횟수 늘리기", atMax, 1, "plus")}
+        </div>
+      </div>
+
+      {/* 세트 수 */}
+      <div className="flex items-center justify-between gap-1 rounded-xl bg-[#F5F6F8] p-1">
+        <span className="pl-1.5 text-[10px] font-bold text-[#9CA3AF]">세트</span>
+        <div className="flex items-center gap-1">
+          <button
+            type="button"
+            onClick={() => onSets(-1)}
+            disabled={card.sets <= 1}
+            className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-white text-[#111111] shadow-xs transition-transform duration-150 ease-out active:scale-90 disabled:opacity-30"
+            aria-label="세트 감소"
+          >
+            <Minus className="size-3.5 stroke-[2.5]" />
+          </button>
+          <span className="min-w-[40px] text-center text-xs font-bold tabular-nums text-[#111111]">
+            {card.sets}세트
+          </span>
+          <button
+            type="button"
+            onClick={() => onSets(1)}
+            disabled={card.sets >= 10}
+            className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-white text-[#111111] shadow-xs transition-transform duration-150 ease-out active:scale-90 disabled:opacity-30"
+            aria-label="세트 증가"
+          >
+            <Plus className="size-3.5 stroke-[2.5]" />
+          </button>
+        </div>
+      </div>
+    </div>
   );
 }
 

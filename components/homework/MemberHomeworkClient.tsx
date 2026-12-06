@@ -8,6 +8,8 @@ import { FEEDBACK_MOODS, PAIN_AREAS, type FeedbackMood, type Homework, type Home
 import { cn } from "@/lib/utils";
 import { CARD_SPRING, EASE_OUT, PAGE_TRANSITION, POP_SPRING, PRESS_SCALE, PUSH_TRANSITION } from "@/lib/motion";
 import { createRequestId } from "@/lib/homework-assignment";
+import { estimateItemSetSeconds, formatHomeworkItemAmount } from "@/lib/homework-amount";
+import { primeMediaChannels } from "@/lib/voice-coach/media-audio";
 import { VoiceCoachSession, resumeAudioFromGesture, unlockAudioFromGesture, type VoiceCoachProgress } from "@/app/h/[token]/VoiceCoachSession";
 import { BuddySays, PencilBuddy } from "@/components/member/PencilBuddy";
 import { IssueSheet, LaterSheet } from "@/components/member/WorkoutSheets";
@@ -355,6 +357,9 @@ export function MemberHomeworkClient({
 
   const openVoiceCoach = async () => {
     if (voicePreparing) return;
+    // 같은 탭 제스처 안에서 HTML5 <audio> 채널을 즉시 연다.
+    // iOS 측면 무음 스위치가 켜져 있어도 카운트·멘트가 들리는 경로다.
+    primeMediaChannels();
     setVoicePreparing(true);
     vibrate(12);
     try {
@@ -393,7 +398,7 @@ export function MemberHomeworkClient({
     Math.round(
       session.items.reduce((acc, item) => {
         const sets = Math.max(1, item.sets ?? 1);
-        const perSet = item.durationSec ?? (item.reps ?? 10) * (item.seconds_per_rep ?? 3);
+        const perSet = estimateItemSetSeconds(item);
         return acc + sets * (perSet + (item.restSec ?? 20));
       }, 0) / 60,
     ),
@@ -525,7 +530,7 @@ export function MemberHomeworkClient({
             <ul className="-mx-5 mt-3 flex snap-x snap-mandatory gap-3 overflow-x-auto px-5 pb-2" aria-label="오늘 운동 목록">
               {session.items.map((item, index) => {
                 const done = savedProgress.saved?.completedItemIds.includes(item.id) ?? false;
-                const amount = item.reps != null ? `${item.reps}회` : item.durationSec != null ? `${item.durationSec}초` : null;
+                const amount = formatHomeworkItemAmount(item);
                 return (
                   <li key={item.id} className="w-[78%] shrink-0 snap-start rounded-[20px] border border-[#E8EAED] p-3">
                     <p className="mb-2 text-xs font-semibold tabular-nums text-[#4B5563]">
@@ -966,8 +971,7 @@ function ExerciseCard({
   doneSets: number;
 }) {
   const sets = Math.max(1, item.sets ?? 1);
-  const amount =
-    item.reps != null ? `${item.reps}회` : item.durationSec != null ? `${item.durationSec}초` : null;
+  const amount = formatHomeworkItemAmount(item);
 
   return (
     <div>
