@@ -333,7 +333,7 @@ export function PhoneShowcase() {
                     <div className="mb-2 rounded-[11px_11px_3px_11px] bg-[#111827] px-2 py-1.5 text-[9px] font-semibold tracking-[-0.02em] text-white shadow-[0_8px_18px_-10px_rgba(17,24,39,0.7)]">
                       말 안 해도 준비 끝.
                     </div>
-                    <Cheki scene="bandage" scale={2} holdLoops={1} paused={active !== 2} />
+                    <Cheki scene="cool" scale={2} holdLoops={1} paused={active !== 2} />
                   </div>
                   <div className={APP_BTN}>수업 시작</div>
                 </div>
