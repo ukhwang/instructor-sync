@@ -10,6 +10,7 @@ import { unlockAudioFromGesture } from "@/app/h/[token]/VoiceCoachSession";
 import { copyToClipboard, vibrate } from "@/lib/kakao-share";
 import { BACKDROP_TRANSITION, CARD_SPRING, POP_SPRING, PRESS_SCALE } from "@/lib/motion";
 import { loadCountAudio, playCountAudio } from "@/lib/voice-coach/count-audio";
+import { playCountClips, primeMediaChannels } from "@/lib/voice-coach/media-audio";
 import { BuddySays, PencilBuddy, StepDots } from "./PencilBuddy";
 
 /* ────────────────────────────────────────────────────────────
@@ -319,20 +320,27 @@ export function SoundCheckScreen({
     if (playing) return;
     setPlaying(true);
     vibrate(10);
+    // 이 탭(사용자 제스처) 안에서 HTML5 <audio> 채널을 먼저 연다.
+    primeMediaChannels();
     const audio = ctx ?? (await unlockAudioFromGesture());
     setCtx(audio);
     const bank = audio ? await loadCountAudio(audio) : new Map<string, AudioBuffer>();
+    const speakFallback = (count: number, index: number) => {
+      const sources = playCountAudio(audio, bank, count);
+      if (sources) return;
+      try {
+        const utterance = new SpeechSynthesisUtterance(["하나", "둘", "셋"][index]);
+        utterance.lang = "ko-KR";
+        window.speechSynthesis?.speak(utterance);
+      } catch {
+        // 소리 합성을 못 쓰는 브라우저 — 팝업 안내로 돕는다.
+      }
+    };
     [1, 2, 3].forEach((count, index) => {
       const id = window.setTimeout(() => {
-        const sources = playCountAudio(audio, bank, count);
-        if (!sources) {
-          try {
-            const utterance = new SpeechSynthesisUtterance(["하나", "둘", "셋"][index]);
-            utterance.lang = "ko-KR";
-            window.speechSynthesis?.speak(utterance);
-          } catch {
-            // 소리 합성을 못 쓰는 브라우저 — 팝업 안내로 돕는다.
-          }
+        // 1순위: 미디어 채널(아이폰 무음 스위치에서도 들린다)
+        if (!playCountClips(count, { onRejected: () => speakFallback(count, index) })) {
+          speakFallback(count, index);
         }
         if (index === 2) {
           setPlaying(false);
