@@ -1,6 +1,8 @@
 import { Metadata } from "next";
 import { cookies } from "next/headers";
 import { isPublicDemoToken, openHomeworkForMember } from "@/lib/db-server";
+import { getMemberLoop } from "@/lib/loop-server";
+import type { MemberLoop } from "@/lib/loop-types";
 import { HOMEWORK_PASS_COOKIE } from "@/lib/member-link-schemas";
 import { MemberHomeworkContainer } from "./MemberHomeworkContainer";
 import type { Homework, HomeworkItem } from "@/lib/types";
@@ -23,6 +25,22 @@ export const metadata: Metadata = {
 };
 
 export const dynamic = "force-dynamic";
+
+/** 데모 토큰용 루프 정보 — 실제 DB를 쓰지 않고 화면 시연에 필요한 값만 만든다. */
+function buildDemoLoop(): MemberLoop {
+  const tomorrow = new Date(Date.now() + 5 * 60 * 60 * 1000);
+  const yesterday = new Date(Date.now() + 9 * 60 * 60 * 1000 - 86_400_000).toISOString().slice(0, 10);
+  return {
+    plan: { id: "demo-hw-1", planState: "active", endsOn: null, items: [] },
+    nextLesson: { id: "demo-lesson-1", startsAt: tomorrow.toISOString(), precheck: null },
+    trainerComment: {
+      text: "지난번에 허리가 뻐근하다고 하셔서 오늘은 골반을 말아올리는 범위만 가볍게 봤어요. 통증 없는 범위에서 천천히 해주세요.",
+      at: new Date(Date.now() - 86_400_000).toISOString(),
+      performedOn: yesterday,
+    },
+    recent: [],
+  };
+}
 
 export default async function MemberHomeworkPage({
   params,
@@ -80,6 +98,15 @@ export default async function MemberHomeworkPage({
   // 데모 토큰에서 받은 이름이 있으면 그것을, 아니면 DB가 준 이름을 쓴다 (표시 전용).
   const displayName = demoName ?? result.member?.name ?? "회원";
 
+  // 3단계: 다음 수업 사전 체크·동작 매핑·원장 한마디.
+  // 새 RPC(20261209030000)가 없는 DB와 데모 토큰에서는 이 영역만 빠지고 기존 화면은 그대로 돈다.
+  const loopResult = isPublicDemoToken(token) ? null : await getMemberLoop(token);
+  const loop: MemberLoop | null = isPublicDemoToken(token)
+    ? buildDemoLoop()
+    : loopResult && loopResult.ok
+      ? loopResult.data
+      : null;
+
   const items: HomeworkItem[] = (result.items || []).map((it, idx) => {
     const name = it.name ?? "운동";
     const source = { name, cue: it.cue ?? null, exercise_snapshot: it.exercise_snapshot ?? null };
@@ -102,6 +129,7 @@ export default async function MemberHomeworkPage({
       durationSec: effortKind === "hold" ? (it.hold_seconds ?? amount.value) : null,
       restSec: it.rest_seconds ?? 30,
       cue: it.cue || getHomeworkExerciseDescription(source) || "정확한 자세와 호흡에 집중하세요",
+      exerciseId: it.exerciseId ?? (it as { exercise_id?: string | null }).exercise_id ?? null,
       // 음성 코치: 원장님 코칭 태그(cue에 이어 붙음) → 운동 DB 기본 코칭 태그 순서
       coachingCues: resolveCoachingCues(it.cue, getExerciseCoachingTags(name)),
       target_reps: it.target_reps ?? undefined,
@@ -144,6 +172,8 @@ export default async function MemberHomeworkPage({
         name: displayName,
       }}
       progress={progress}
+      loop={loop}
+      demo={isPublicDemoToken(token)}
     />
   );
 }
