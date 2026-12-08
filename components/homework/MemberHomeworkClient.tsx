@@ -8,6 +8,10 @@ import { FEEDBACK_MOODS, PAIN_AREAS, type FeedbackMood, type Homework, type Home
 import { cn } from "@/lib/utils";
 import { CARD_SPRING, EASE_OUT, PAGE_TRANSITION, POP_SPRING, PRESS_SCALE, PUSH_TRANSITION } from "@/lib/motion";
 import { createRequestId } from "@/lib/homework-assignment";
+import { submitSurveyInputSchema, type SubmitSurveyInput } from "@/lib/loop-schemas";
+import { PAIN_AREA_BODY_PART, type MemberLoop } from "@/lib/loop-types";
+import { submitDemoWorkout } from "@/lib/demo-loop";
+import { PrecheckCard } from "@/components/member/PrecheckCard";
 import { estimateItemSetSeconds, formatHomeworkItemAmount } from "@/lib/homework-amount";
 import { primeMediaChannels } from "@/lib/voice-coach/media-audio";
 import { VoiceCoachSession, resumeAudioFromGesture, unlockAudioFromGesture, type VoiceCoachProgress } from "@/app/h/[token]/VoiceCoachSession";
@@ -42,14 +46,24 @@ export interface MemberHomeworkClientProps {
   onLogSet: (input: LogSetInput) => Promise<void>;
   /** Server Action: 최종 피드백 제출 (실패는 값으로 돌려받는다) */
   onSubmitFeedback: (input: SubmitFeedbackInput) => Promise<SubmitFeedbackOutcome>;
+  /** Server Action: 동작별 기록 + 통증 설문 (3단계). 없으면 기존 경로만 쓴다. */
+  onSubmitSurvey?: (input: SubmitSurveyInput) => Promise<SubmitSurveyOutcome>;
   /** 회원 본인 제출 일수 집계 (연속 일수 뱃지). 없으면 뱃지 숫자를 숨긴다. */
   progress?: MemberLinkProgress | null;
+  /** 3단계: 다음 수업 사전 체크·원장 한마디·동작 매핑 (RPC 없으면 null) */
+  loop?: MemberLoop | null;
+  /** 공개 데모 토큰: 서버 대신 브라우저에만 저장한다 */
+  demo?: boolean;
   /** 소리 확인(1-5)에서 이미 연 오디오 — 음성 코치가 이어서 쓴다 */
   initialAudioCtx?: AudioContext | null;
 }
 
 export type SubmitFeedbackOutcome =
   | { ok: true; alreadySubmitted: boolean }
+  | { ok: false; message: string; retryable: boolean };
+
+export type SubmitSurveyOutcome =
+  | { ok: true; alerts: string[]; savedToWorkouts: boolean }
   | { ok: false; message: string; retryable: boolean };
 
 /* ────────────────────────────────────────────────────────────
@@ -260,6 +274,7 @@ export function useFeedbackForm() {
   const [mood, setMood] = useState<FeedbackMood | null>(null);
   const [painAreas, setPainAreas] = useState<PainArea[]>([]);
   const [painScore, setPainScore] = useState<number | null>(null);
+  const [numbness, setNumbness] = useState<boolean>(false);
 
   // 체키 '반창고' 장면: 통증 부위를 0개 → 1개 이상으로 처음 고를 때 한 번만 보낸다.
   const painAreaCount = useRef<number>(0);
@@ -276,6 +291,7 @@ export function useFeedbackForm() {
     if (next === "good") {
       setPainAreas([]);
       setPainScore(null);
+      setNumbness(false);
     }
   }, []);
 
@@ -293,7 +309,7 @@ export function useFeedbackForm() {
     setPainScore(score);
   }, []);
 
-  return { mood, painAreas, painScore, selectMood, togglePainArea, selectPainScore };
+  return { mood, painAreas, painScore, numbness, selectMood, togglePainArea, selectPainScore, setNumbness };
 }
 
 /* ────────────────────────────────────────────────────────────
@@ -301,10 +317,12 @@ export function useFeedbackForm() {
  * ──────────────────────────────────────────────────────────── */
 
 const MOOD_OPTIONS: ReadonlyArray<{ value: FeedbackMood; emoji: string; label: string }> = [
-  { value: "good", emoji: "😃", label: "좋음" },
-  { value: "hard", emoji: "😐", label: "버거움" },
-  { value: "pain", emoji: "😣", label: "아픔" },
+  { value: "good", emoji: "😃", label: "괜찮았어요" },
+  { value: "hard", emoji: "😐", label: "약간 불편" },
+  { value: "pain", emoji: "😣", label: "많이 아픔" },
 ];
+
+const MOOD_TO_FEEL = { good: "good", hard: "uneasy", pain: "hurt" } as const;
 
 const PAIN_SCORES: readonly number[] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
 
@@ -313,7 +331,10 @@ export function MemberHomeworkClient({
   member,
   onLogSet,
   onSubmitFeedback,
+  onSubmitSurvey,
   progress = null,
+  loop = null,
+  demo = false,
   initialAudioCtx = null,
 }: MemberHomeworkClientProps) {
   const session = useHomeworkSession(homework, onLogSet);
@@ -335,6 +356,27 @@ export function MemberHomeworkClient({
   const feedback = useFeedbackForm();
   const [submitting, setSubmitting] = useState<boolean>(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  // 동작별 완료 — 자동 판정값을 기본으로 두고 설문에서 고칠 수 있다.
+  const [manualDone, setManualDone] = useState<Record<string, boolean> | null>(null);
+  const [riskNotice, setRiskNotice] = useState<boolean>(false);
+
+  const doneIds = useMemo<string[]>(() => {
+    if (!manualDone) return session.completedItemIds;
+    return session.items.filter((item) => manualDone[item.id]).map((item) => item.id);
+  }, [manualDone, session.completedItemIds, session.items]);
+
+  const toggleItemDone = (itemId: string) => {
+    vibrate(8);
+    const base =
+      manualDone ??
+      Object.fromEntries(session.items.map((item) => [item.id, session.completedItemIds.includes(item.id)]));
+    setManualDone({ ...base, [itemId]: !base[itemId] });
+  };
+
+  const painScoreForSubmit = feedback.mood !== "good" ? feedback.painScore : null;
+  const firstPainArea = feedback.mood !== "good" ? feedback.painAreas[0] ?? null : null;
+  const showSafetyNotice =
+    feedback.mood !== "good" && ((painScoreForSubmit ?? 0) >= 7 || feedback.numbness);
 
   // 화면 진입 1회 — 체키가 처음 인사('idle')를 튼다.
   useEffect(() => {
@@ -412,25 +454,91 @@ export function MemberHomeworkClient({
 
   const handleSubmit = async () => {
     if (!feedback.mood || submitting) return;
+    const memoText = composeMemo(voice.text, deferredNotes);
+    setSubmitting(true);
+    setSubmitError(null);
+
+    if (onSubmitSurvey) {
+      const parsed = submitSurveyInputSchema.safeParse({
+        token: homework.token,
+        homeworkId: homework.id,
+        requestId,
+        feel: MOOD_TO_FEEL[feedback.mood],
+        mood: feedback.mood,
+        items: session.items.map((item) => ({
+          itemId: item.id,
+          exerciseId: item.exerciseId ?? null,
+          completed: doneIds.includes(item.id),
+        })),
+        painBodyPartId: firstPainArea ? PAIN_AREA_BODY_PART[firstPainArea] ?? null : null,
+        painAreaLabels: feedback.mood !== "good" ? feedback.painAreas : [],
+        painScore: firstPainArea ? painScoreForSubmit : null,
+        numbness: feedback.mood !== "good" ? feedback.numbness : false,
+        completedSets: session.completedSets,
+        totalSets: Math.max(1, session.totalSets),
+        memo: memoText,
+      });
+      if (!parsed.success) {
+        setSubmitError("기록을 다시 확인해주세요");
+        setSubmitting(false);
+        return;
+      }
+      try {
+        await session.flushLogs();
+        const outcome = await onSubmitSurvey(parsed.data);
+        if (!outcome.ok) {
+          setSubmitError(outcome.message);
+          return;
+        }
+        if (outcome.alerts.length > 0 || showSafetyNotice) setRiskNotice(true);
+        if (demo) {
+          // 체험 모드: 원장 데모(/demo)가 같은 브라우저에서 이어 볼 수 있게 저장한다.
+          submitDemoWorkout({
+            memberName: member.name,
+            requestId,
+            feel: MOOD_TO_FEEL[feedback.mood],
+            performedOn: new Date(Date.now() + 9 * 60 * 60 * 1000).toISOString().slice(0, 10),
+            items: session.items.map((item, index) => ({
+              name: item.exerciseName ?? "운동",
+              completed: doneIds.includes(item.id),
+              // 설문 통증은 한 벌이라 첫 동작 기록에만 붙인다 (서버 submit_workout 과 같은 규칙).
+              painBodyPartId: index === 0 && firstPainArea ? PAIN_AREA_BODY_PART[firstPainArea] ?? null : null,
+              painScore: index === 0 && firstPainArea ? painScoreForSubmit : null,
+              numbness: index === 0 && feedback.mood !== "good" ? feedback.numbness : false,
+            })),
+            note: memoText,
+          });
+        }
+        vibrate([40, 50, 120]);
+        savedProgress.clear();
+        setFinishedAt((current) => current ?? Date.now());
+        session.finish();
+        useChekiStore.getState().emit({ type: "submitDone", seed: homework.id });
+      } catch {
+        setSubmitError("전송에 실패했어요. 버튼을 한 번 더 눌러주세요");
+      } finally {
+        setSubmitting(false);
+      }
+      return;
+    }
+
     const parsed = submitFeedbackInputSchema.safeParse({
       token: homework.token,
       homeworkId: homework.id,
       requestId,
-      completedItemIds: session.completedItemIds,
+      completedItemIds: doneIds,
       completedSets: session.completedSets,
       totalSets: Math.max(1, session.totalSets),
       mood: feedback.mood,
       painAreas: feedback.painAreas,
       painScore: feedback.painAreas.length > 0 ? feedback.painScore : null,
-      voiceMemoText: composeMemo(voice.text, deferredNotes),
+      voiceMemoText: memoText,
     });
     if (!parsed.success) {
       setSubmitError("기록을 다시 확인해주세요");
+      setSubmitting(false);
       return;
     }
-
-    setSubmitting(true);
-    setSubmitError(null);
     try {
       await session.flushLogs();
       const outcome = await onSubmitFeedback(parsed.data);
@@ -442,7 +550,6 @@ export function MemberHomeworkClient({
       savedProgress.clear();
       setFinishedAt((current) => current ?? Date.now());
       session.finish();
-      // 체키 '체크!'(4번에 1번 '의심') — 제출 성공에만 보낸다. 실패(outcome.ok === false)에서는 절대 보내지 않는다.
       useChekiStore.getState().emit({ type: "submitDone", seed: homework.id });
     } catch {
       setSubmitError("전송에 실패했어요. 버튼을 한 번 더 눌러주세요");
@@ -493,6 +600,11 @@ export function MemberHomeworkClient({
             transition={PAGE_TRANSITION}
           >
             <h1 className="text-[22px] font-bold tracking-tight">운동숙제</h1>
+            {loop?.nextLesson && (
+              <div className="mt-3">
+                <PrecheckCard token={homework.token} nextLesson={loop.nextLesson} demo={demo} />
+              </div>
+            )}
             <div className="mt-5">
               <BuddySays>
                 {pausedToday || savedProgress.saved ? (
@@ -517,6 +629,16 @@ export function MemberHomeworkClient({
                   <span className="mr-1.5 font-bold text-[#111111]">원장님 한마디</span>
                   {homework.why}
                 </p>
+              </div>
+            )}
+
+            {loop?.trainerComment && (
+              <div className="mt-2 rounded-2xl bg-[#F5F6F8] px-4 py-3">
+                <p className="text-[12px] font-bold text-[#6B7280]">
+                  지난번 원장님 확인
+                  {loop.trainerComment.performedOn ? ` · ${loop.trainerComment.performedOn.slice(5).replace("-", "/")}` : ""}
+                </p>
+                <p className="mt-1 text-[15px] leading-relaxed text-[#111111]">“{loop.trainerComment.text}”</p>
               </div>
             )}
 
@@ -669,6 +791,51 @@ export function MemberHomeworkClient({
             <BuddySays>수고했어요! 오늘 운동은 어땠는지 알려주세요. 원장님께 그대로 전해드릴게요.</BuddySays>
             <h2 className="mt-6 text-[26px] font-bold leading-snug">오늘 운동, 어떠셨어요?</h2>
 
+            {/* 동작별 완료 — 기본은 실제로 끝낸 동작, 잘못되었으면 직접 고친다 */}
+            <div className="mt-4 space-y-1.5">
+              <p className="text-[13px] font-bold text-[#6B7280]">오늘 한 동작</p>
+              <ul className="space-y-1.5">
+                {session.items.map((item) => {
+                  const done = doneIds.includes(item.id);
+                  return (
+                    <li key={item.id} className="flex items-center gap-3 rounded-2xl bg-[#F5F6F8] px-3.5 py-2.5">
+                      <span className="min-w-0 flex-1 truncate text-[15px] font-semibold">{item.exerciseName}</span>
+                      <div className="flex shrink-0 gap-1" role="radiogroup" aria-label={`${item.exerciseName} 완료 여부`}>
+                        <button
+                          type="button"
+                          role="radio"
+                          aria-checked={done}
+                          onClick={() => {
+                            if (!done) toggleItemDone(item.id);
+                          }}
+                          className={cn(
+                            "min-h-11 rounded-xl px-3 text-[13px] font-bold transition-transform active:scale-95",
+                            done ? "bg-[#111111] text-white" : "bg-white text-[#6B7280]",
+                          )}
+                        >
+                          완료
+                        </button>
+                        <button
+                          type="button"
+                          role="radio"
+                          aria-checked={!done}
+                          onClick={() => {
+                            if (done) toggleItemDone(item.id);
+                          }}
+                          className={cn(
+                            "min-h-11 rounded-xl px-3 text-[13px] font-bold transition-transform active:scale-95",
+                            !done ? "bg-white text-[#111111] ring-2 ring-[#111111]" : "bg-white text-[#6B7280]",
+                          )}
+                        >
+                          못함
+                        </button>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+
             <div className="mt-6 grid grid-cols-3 gap-3" role="radiogroup" aria-label="운동 후 느낌">
               {MOOD_OPTIONS.map((option) => {
                 const active = feedback.mood === option.value;
@@ -756,6 +923,45 @@ export function MemberHomeworkClient({
                         <span>10 매우 아픔</span>
                       </div>
                     </>
+                  )}
+
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={feedback.numbness}
+                    onClick={() => {
+                      vibrate(8);
+                      feedback.setNumbness(!feedback.numbness);
+                    }}
+                    className={cn(
+                      "mt-5 flex min-h-14 w-full items-center justify-between rounded-2xl border-2 px-4 text-left transition-transform active:scale-[0.99]",
+                      feedback.numbness ? "border-rose-400 bg-rose-50" : "border-[#E8EAED] bg-white",
+                    )}
+                  >
+                    <span className="text-[15px] font-bold text-[#111111]">저려요 (손·발이 저리거나 감각이 이상해요)</span>
+                    <span
+                      className={cn(
+                        "relative h-7 w-12 shrink-0 rounded-full transition-colors",
+                        feedback.numbness ? "bg-rose-500" : "bg-[#E8EAED]",
+                      )}
+                      aria-hidden
+                    >
+                      <span
+                        className={cn(
+                          "absolute top-0.5 size-6 rounded-full bg-white shadow-sm transition-transform",
+                          feedback.numbness ? "translate-x-[22px]" : "translate-x-0.5",
+                        )}
+                      />
+                    </span>
+                  </button>
+
+                  {showSafetyNotice && (
+                    <p
+                      role="alert"
+                      className="mt-3 rounded-2xl bg-rose-600 px-4 py-3.5 text-[15px] font-bold leading-relaxed text-white"
+                    >
+                      지금은 운동을 멈춰주세요. 통증이 심하거나 저림이 있으면 즉시 중단하고 의료기관 진료를 권고합니다.
+                    </p>
                   )}
                 </motion.div>
               )}
@@ -851,6 +1057,11 @@ export function MemberHomeworkClient({
               )}
             </div>
             <p className="pb-2 text-[14px] font-medium text-[#374151]">이번 기록은 원장님께 전달됐어요</p>
+            {riskNotice && (
+              <p className="mx-1 mb-2 rounded-2xl bg-rose-50 px-4 py-3 text-left text-[13px] font-semibold leading-relaxed text-rose-700">
+                통증·저림 기록을 원장님께 그대로 전했어요. 통증이 계속되면 운동을 쉬고 의료기관 진료를 권고합니다.
+              </p>
+            )}
           </motion.section>
         )}
       </AnimatePresence>

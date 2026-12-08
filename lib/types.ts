@@ -96,6 +96,8 @@ export interface HomeworkItem {
   seconds_per_rep?: number;
   per_side?: boolean;
   requirement?: 'required' | 'optional';
+  /** 운동 카탈로그 uuid — 데이터 v2 운동 기록(submit_workout)의 동작 키 */
+  exerciseId?: string | null;
   /** 음성 코치가 띄우는 코칭 멘트(원장님 태그 우선, 없으면 운동 DB 기본값) */
   coachingCues?: string[];
   created_at?: string;

@@ -3,7 +3,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { AnimatePresence, motion } from "motion/react";
 import { BellRing, ChevronDown, ChevronLeft, ChevronRight, ChevronUp } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { toast } from "sonner";
 
 import { getMemberBriefingAction } from "@/app/actions/briefing";
@@ -20,6 +20,7 @@ import { useScheduleUiStore } from "@/stores/schedule-ui-store";
 
 import { CreateLessonSheet, type SchedulableMember } from "./CreateLessonSheet";
 import { LessonDetailSheet, lessonDateLabel, type BriefingState } from "./LessonDetailSheet";
+import { LessonLoopSheet } from "./LessonLoopSheet";
 import { DayAgenda } from "./DayAgenda";
 import { ScheduleCalendar } from "./ScheduleCalendar";
 import { scheduleKeys, useLessonMutations, useNow, useWeekBoard, useWeekBoards, useWeekNavigation } from "./useScheduleBoard";
@@ -187,7 +188,14 @@ export function ScheduleScreen({
   const minutesToNext = nextLesson ? Math.round((Date.parse(nextLesson.startsAt) - now.getTime()) / 60_000) : null;
   const isImminent = minutesToNext !== null && minutesToNext <= BRIEFING_LEAD_MINUTES;
 
+  const [loopTarget, setLoopTarget] = useState<LessonBlock | null>(null);
+
   const handleComplete = (lesson: LessonBlock) => {
+    vibrate(10);
+    setLoopTarget(lesson);
+  };
+
+  const handleLegacyComplete = (lesson: LessonBlock) => {
     mutations.completeLesson.mutate(lesson.id, {
       onSuccess: () => {
         openAssign({
@@ -399,6 +407,29 @@ export function ScheduleScreen({
           })
         }
         onRemind={() => detailLesson && handleRemind(detailLesson)}
+      />
+
+      <LessonLoopSheet
+        open={loopTarget !== null}
+        onOpenChange={(open) => {
+          if (!open) setLoopTarget(null);
+        }}
+        lesson={
+          loopTarget
+            ? {
+                id: loopTarget.id,
+                memberId: loopTarget.memberId,
+                memberName: loopTarget.memberName,
+                startsAt: loopTarget.startsAt,
+              }
+            : null
+        }
+        onFallback={() => {
+          if (loopTarget) handleLegacyComplete(loopTarget);
+        }}
+        onFinished={() => {
+          void queryClient.invalidateQueries({ queryKey: scheduleKeys.all });
+        }}
       />
 
       {assignTarget && assignMember && (

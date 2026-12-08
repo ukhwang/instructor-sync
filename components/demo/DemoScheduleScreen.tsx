@@ -25,6 +25,10 @@ import { PAGE_TRANSITION } from "@/lib/motion";
 
 import { DemoAssignLayer, type DemoAssignTarget } from "./DemoAssignLayer";
 import { useDemo } from "./DemoProvider";
+import { LessonLoopSheet } from "@/components/schedules/LessonLoopSheet";
+import { ReviewQueueSection } from "@/components/review/ReviewQueueSection";
+import { DEMO_MEMBER_SEEDS, demoUuid } from "@/lib/demo-seed";
+import type { LoopExerciseOption } from "@/lib/loop-types";
 import { useIsDesktop, useNow } from "./useDemoView";
 
 const BRIEFING_LEAD_MINUTES = 10;
@@ -84,6 +88,7 @@ export function DemoScheduleScreen() {
 
   const [sheet, setSheet] = useState<DemoSheet>({ kind: "none" });
   const [assignTarget, setAssignTarget] = useState<DemoAssignTarget | null>(null);
+  const [loopTarget, setLoopTarget] = useState<LessonBlock | null>(null);
   const closeSheet = () => setSheet({ kind: "none" });
 
   const lessons = board.lessons;
@@ -135,17 +140,29 @@ export function DemoScheduleScreen() {
   };
 
   const handleComplete = async (lesson: LessonBlock) => {
-    const result = await demo.completeLesson(lesson.id);
-    if (showFailure(result) || !result.ok) return;
-    vibrate([20, 40, 60]);
-    if (!result.data.replayed) {
-      toast.success(
-        result.data.packageRemaining !== null ? `수업 완료 · 남은 회차 ${result.data.packageRemaining}회` : "수업 완료",
-        { action: { label: "되돌리기", onClick: () => void revertCompletion(lesson.id) }, duration: 6000 },
-      );
-    }
-    // 프로덕션과 동일한 원루프: 수업 완료 → 숙제 출제 드로어 자동 오픈
-    openAssignFor(lesson);
+    vibrate(10);
+    setLoopTarget(lesson);
+  };
+
+  const demoLoopOptions = (memberName: string): LoopExerciseOption[] => {
+    const seed = DEMO_MEMBER_SEEDS.find((member) => member.name === memberName);
+    const options: LoopExerciseOption[] = (seed?.lastHomework.items ?? []).map((item, index) => ({
+      exerciseId: demoUuid("b", index + 1),
+      name: item.name,
+      measureUnit: null,
+      isAssessment: false,
+      lastDone: true,
+      lastPainScore: null,
+    }));
+    options.push({
+      exerciseId: demoUuid("c", 1),
+      name: "무릎 굽힘 ROM",
+      measureUnit: "°",
+      isAssessment: true,
+      lastDone: false,
+      lastPainScore: null,
+    });
+    return options;
   };
 
   const setStatus = async (lessonId: string, status: "scheduled" | "no_show" | "cancelled") => {
@@ -197,7 +214,11 @@ export function DemoScheduleScreen() {
   };
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-6">
+      {/* 3단계: 회원이 /h/demo-token 에서 남긴 기록이 여기에 먼저 보인다 */}
+      <ReviewQueueSection mode="demo" />
+
+      <div className="space-y-4">
       <header className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <p className="ds-eyebrow">스케줄 · 체험</p>
@@ -336,6 +357,29 @@ export function DemoScheduleScreen() {
       />
 
       <DemoAssignLayer target={assignTarget} onClose={() => setAssignTarget(null)} />
+
+      <LessonLoopSheet
+        open={loopTarget !== null}
+        onOpenChange={(open) => {
+          if (!open) setLoopTarget(null);
+        }}
+        mode="demo"
+        demoOptions={loopTarget ? demoLoopOptions(loopTarget.memberName) : []}
+        lesson={
+          loopTarget
+            ? {
+                id: loopTarget.id,
+                memberId: loopTarget.memberId,
+                memberName: loopTarget.memberName,
+                startsAt: loopTarget.startsAt,
+              }
+            : null
+        }
+        onFinished={() => {
+          if (loopTarget) void demo.completeLesson(loopTarget.id);
+        }}
+      />
+      </div>
     </div>
   );
 }

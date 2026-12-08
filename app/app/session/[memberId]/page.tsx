@@ -15,6 +15,7 @@ import { Member, Homework, MemberImportRecord, SessionNote } from "@/lib/types";
 import { generateOpeningLine } from "@/lib/template";
 import { getSeoulDateTimeString } from "@/lib/token";
 import { COPY } from "@/lib/copy";
+import { getMemberLoopSummaryAction } from "@/app/actions/loop";
 import { ExercisePicker } from "@/components/exercises/ExercisePicker";
 import {
   parseStructuredSessionNote,
@@ -84,6 +85,7 @@ export default function NextSessionAlertPage({
   const [latestHomework, setLatestHomework] = useState<Homework | null>(null);
   const [sessionNotes, setSessionNotes] = useState<SessionNote[]>([]);
   const [importRecords, setImportRecords] = useState<MemberImportRecord[]>([]);
+  const [loopSummary, setLoopSummary] = useState<Awaited<ReturnType<typeof getMemberLoopSummaryAction>> | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
 
@@ -115,6 +117,10 @@ export default function NextSessionAlertPage({
       setLatestHomework(hwList.length > 0 ? hwList[0] : null);
       setSessionNotes(notes);
       setImportRecords(imported);
+      // 3단계 운동 루프 기록: 새 표가 없는 DB 에서는 supported:false 로 조용히 빠진다.
+      void getMemberLoopSummaryAction(memberId)
+        .then(setLoopSummary)
+        .catch(() => setLoopSummary(null));
     } catch {
       setLoadError("수업 준비 기록을 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.");
     } finally {
@@ -227,6 +233,40 @@ export default function NextSessionAlertPage({
           <h1 className="truncate text-[24px] font-bold tracking-tight">{member.name}님</h1>
         </div>
       </header>
+
+      {/* 3단계: 지난 수업 이후 운동 줄 · 위험 알림 */}
+      {loopSummary && loopSummary.supported && loopSummary.workouts.length > 0 && (
+        <section aria-label="지난 수업 이후 기록" className="space-y-2">
+          <div className="flex items-center justify-between">
+            <h2 className="ds-section-title">지난 수업 이후 기록</h2>
+            {loopSummary.openAlertCount > 0 && (
+              <span className="rounded-full bg-rose-50 px-2.5 py-1 text-xs font-bold text-rose-700">
+                위험 알림 {loopSummary.openAlertCount}
+              </span>
+            )}
+          </div>
+          <ul className="divide-y divide-line rounded-[20px] bg-subtle px-4">
+            {loopSummary.workouts.slice(0, 4).map((workout) => {
+              const done = workout.items.filter((item) => item.completed).length;
+              const pain = workout.items.find((item) => (item.painScore ?? 0) > 0 || item.numbness);
+              return (
+                <li key={`${workout.performedOn}-${workout.kind}`} className="flex items-center justify-between gap-3 py-2.5">
+                  <span className="min-w-0">
+                    <span className="block text-[13px] font-bold tabular-nums">{workout.performedOn.slice(5).replace("-", "/")}</span>
+                    <span className="block truncate text-[12px] text-ink-tertiary">
+                      {workout.kind === "class" ? "수업" : "집 운동"} · {done}/{workout.items.length}개 완료
+                      {pain?.numbness ? " · 저림" : pain?.painScore != null ? ` · 통증 ${pain.painScore}점` : ""}
+                    </span>
+                  </span>
+                  <span className="shrink-0 text-[12px] font-semibold text-ink-tertiary">
+                    {workout.reviewed ? "확인함" : "확인 전"}
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      )}
 
       {/* 첫마디 */}
       <section aria-label="수업 준비 메모" className="space-y-3">

@@ -13,7 +13,9 @@ import {
 } from "@/components/member/EntryScreens";
 import { useDeviceFlag } from "@/components/member/useDeviceFlag";
 import { logSetAction, submitFeedbackAction } from "@/app/actions/homework";
+import { submitSurveyAction } from "@/app/actions/loop";
 import type { MemberLinkProgress } from "@/lib/member-link-schemas";
+import type { MemberLoop } from "@/lib/loop-types";
 import { PAGE_TRANSITION } from "@/lib/motion";
 
 /* ────────────────────────────────────────────────────────────
@@ -36,6 +38,8 @@ type Open = {
   homework: MemberHomeworkClientProps["homework"];
   member: MemberHomeworkClientProps["member"];
   progress: MemberLinkProgress | null;
+  loop?: MemberLoop | null;
+  demo?: boolean;
 };
 
 export type MemberHomeworkContainerProps = Gate | Open;
@@ -126,9 +130,12 @@ export function MemberHomeworkContainer(props: MemberHomeworkContainerProps) {
           homework={props.homework}
           member={props.member}
           progress={props.progress}
+          loop={props.loop ?? null}
+          demo={props.demo ?? false}
           initialAudioCtx={audioCtx}
           onLogSet={logSetAction}
           onSubmitFeedback={submitFeedbackAction}
+          onSubmitSurvey={submitSurveyAction}
         />
       ),
     };

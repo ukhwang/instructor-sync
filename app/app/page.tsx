@@ -13,6 +13,8 @@ import type { LessonBlock } from "@/lib/schedule-schemas";
 import { formatTime } from "@/lib/schedule-display";
 import { MemberAvatar } from "@/components/design/MemberAvatar";
 import { UrgentBanner } from "@/components/dashboard/UrgentBanner";
+import { ReviewQueueSection } from "@/components/review/ReviewQueueSection";
+import { getReviewQueue } from "@/lib/loop-server";
 import type { HomeworkStatus } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
@@ -66,6 +68,8 @@ export default async function TrainerDashboardPage() {
       return [];
     }),
   ]);
+  // 확인할 기록: 새 표(데이터 v2)가 없는 DB 에서는 supported:false 로 조용히 빠진다.
+  const review = await getReviewQueue().catch(() => ({ supported: false, queue: { workouts: [], idleMembers: [] } }));
   const careQueue = buildCareQueue(members, homeworks);
 
   // 3초 브리핑 대상: 오늘 아직 끝나지 않은 다음 수업 회원 → 없으면 케어 큐 1순위
@@ -141,8 +145,13 @@ export default async function TrainerDashboardPage() {
         />
       )}
 
-      <div className="grid gap-10 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)_minmax(0,0.85fr)] lg:gap-6">
-        {/* ① 오늘 수업 타임라인 (D-1 / E-1 왼쪽) */}
+      {(review.supported || review.queue.workouts.length > 0) && (
+        <div className="rounded-[20px] bg-white lg:border lg:border-line lg:p-5">
+          <ReviewQueueSection queue={review.queue} />
+        </div>
+      )}
+
+      <div className="grid gap-10 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)_minmax(0,0.85fr)] lg:gap-6">        {/* ① 오늘 수업 타임라인 (D-1 / E-1 왼쪽) */}
         <section aria-label="오늘 수업" className="min-w-0 space-y-3">
           <div className="flex items-center justify-between">
             <h2 className="ds-section-title">
