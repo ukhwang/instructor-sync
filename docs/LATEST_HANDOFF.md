@@ -4,9 +4,9 @@
 > 갱신일: 2026-12-09  
 > 제품 정책은 `PRODUCT_BASELINE.md`, 데이터 기준은 `DATA_INTEGRITY_AND_POSTGRES_MIGRATION.md`가 우선한다.
 
-## 2026-12-09: 데이터 v2 3단계 — 운동 루프 화면 연결 — **구현됨 · 로컬 검증됨 · 데모 실행 검증됨 (운영 DB 미적용)**
+## 2026-12-09: 데이터 v2 3단계 — 운동 루프 화면 연결 — **구현됨 · 로컬 검증됨 · 프로덕션 데모 경로 실환경 검증됨 (운영 DB 미적용)**
 
-- **상태: 구현됨 · 로컬 검증됨.** `docs/DATA_V2_EXERCISE_LOOP_PLAN_2026-12-09.md` §4(운동 루프 화면)를 1단계 RPC 위에 연결했다. 화면·카톡 문구에서 "처방"을 쓰지 않고 "숙제·오늘의 운동·운동 플랜"으로 통일했다.
+- **상태: 구현됨 · 로컬 검증됨 · 프로덕션 배포됨.** PR #15 squash 머지(`091b497`) → Vercel 프로덕션(`https://instructor-sync-three.vercel.app`) 배포 성공(`Deployment has completed`). 배포된 실서비스에서 체험 경로(`/demo`, `/h/demo-token`)의 루프 전체를 390×844 로 다시 실행해 확인했다. `docs/DATA_V2_EXERCISE_LOOP_PLAN_2026-12-09.md` §4(운동 루프 화면)를 1단계 RPC 위에 연결했다. 화면·카톡 문구에서 "처방"을 쓰지 않고 "숙제·오늘의 운동·운동 플랜"으로 통일했다.
 - **운영 Supabase 미적용.** 1~3단계 SQL(`20261209000000`, `...010000`, `...020000`, `...030000`) 모두 운영 DB에 없다. 그래서 배포된 앱에서 로그인 원장이 보는 새 영역은 (a) 수업 완료 시트가 "기존 방식으로 수업 완료" 안내 + 기존 흐름(complete_lesson → 숙제 출제 드로어)으로 되돌아가고, (b) 홈 "확인할 기록" 영역이 숨는다. 회원 링크는 사전 체크 카드·원장 한마디가 빠지고 기존 제출 경로(`submit_homework_feedback_v2`)로 동작한다. **데모 `/demo`·`/h/demo-token` 은 DB 없이 전체 루프가 돈다.**
 - ① 사전 체크: `/h/[token]` 상단 "오늘 수업 전 체크" 카드 — 다음 예정 수업이 **24시간 안**일 때만(`open_homework_loop` 판정). 컨디션 3택(좋아요/그럭저럭/안 좋아요) + 안 좋을 때만 통증 0·2·4·6·8·10 → `save_lesson_precheck`. 저장 후 "그럭저럭이에요 · 통증 4점 · 원장님께 전달됐어요"와 "다시 고르기".
 - ③ 수업 완료 + 숙제: 스케줄 수업 상세의 "수업 완료하고 숙제 내기"가 새 `LessonLoopSheet`를 연다 — 지난 숙제 동작 기본 체크("오늘 한 동작") + 동작 검색 추가 + "숙제로 보낼 동작 1~3개" + 주기(매일·격일·주 3회) + 4주 평가 동작 측정값 + 회원 몸 상태 메모(`upsert_member_condition`) → `complete_lesson_with_plan` 한 번으로 수업 완료·수업 운동 줄·새 플랜·이전 플랜 종료. 성공하면 기존 형식의 카톡 문장과 `/h/[token]` 링크를 보여 주고 복사 버튼을 준다. 데모에서는 같은 시트가 브라우저 상태에만 반영된다.
@@ -16,8 +16,8 @@
 - 파일: `lib/loop-types.ts`(공용 타입·라벨·예외 우선 정렬), `lib/loop-schemas.ts`(Zod), `lib/loop-server.ts`(RPC 호출·마이그레이션 미적용 감지·확인 목록 조회·수업 후보 동작), `app/actions/loop.ts`(Server Actions), `components/member/PrecheckCard.tsx`, `components/review/ReviewQueueSection.tsx`, `components/schedules/LessonLoopSheet.tsx`, `lib/demo-loop.ts`(체험 모드 localStorage 루프 저장소). 수정: `app/h/[token]/page.tsx`·`MemberHomeworkContainer.tsx`, `components/homework/MemberHomeworkClient.tsx`, `components/schedules/ScheduleScreen.tsx`, `app/app/page.tsx`, `app/app/session/[memberId]/page.tsx`, `components/demo/DemoScheduleScreen.tsx`, `lib/types.ts`(`HomeworkItem.exerciseId`).
 - 디자인(`playbooks/ui-craft.md`): 그라데이션·장식 배지 없음, 카드 대신 `bg-subtle` 톤과 여백, 코발트 `#2563EB`는 회원 설문·"4주 평가 동작"/"다시 고르기" 같은 한 지점에만, 숫자는 `tabular-nums`, 한국어 `keep-all`(제목·버튼), 모든 버튼 `min-h-11` 이상(44px), 모션은 `transform`/`opacity`만(`active:scale-[0.97~0.98]`), 하단 시트는 `100dvh`·safe-area 반영. 색만으로 뜻을 전하지 않도록 부위·사유·확인 여부를 글자로 병기.
 - 검증: `node --test` 425개(새 `tests/loop-queue.test.mjs` 4개, `tests/data-v2-loop-ui.test.mjs` 6개 포함, 실패 0·skip 43), `tsc --noEmit`, `eslint`(오류 0), `next build` 통과. 로컬 프로덕션 빌드(`next start`)에서 Playwright 390×844 로 체험 loop 전체를 실행 — `/demo` 확인할 기록(위험 알림 2건) → 프리셋+1탭 일괄 확인 → 김선영 수업 마무리 시트(동작 2개 숙제) → 카톡 문장 → `/h/demo-token` 사전 체크 저장 → 운동 9세트 → 설문(많이 아픔·허리 8점·저림) → 안전 안내 → 제출 → `/demo` 에 그 기록이 위험 알림으로 올라옴. 콘솔 오류 0, 가로 넘침 0(`scrollWidth=390`).
-- 캡처: `screenshots/data-v2-loop-2026-12-09/` — `01-demo-review-queue`·`01b`·`01c`(1탭 확인), `02`~`04`(수업 마무리·숙제·카톡 문장), `05`~`07`(사전 체크), `08`~`10`(설문·통증·안전 안내), `11`(완료), `12`(원장 확인 목록에 반영), `loop-demo.webm`(루프 실행 영상).
-- **미검증·남은 일**: 운영 DB 마이그레이션 적용(별도 승인) 후 실제 로그인 원장·회원 링크 실기기 확인. 체험 모드는 브라우저(localStorage)에만 저장되는 시연용이라 발표 영상도 "데모 모드"임을 밝혀야 한다(운영 저장 아님). 회원 설문의 통증 한 벌은 첫 동작 기록에 붙인다(설문 UI가 1벌이기 때문 — 동작별 통증 입력은 다음 단계). 사전 체크는 회원 링크 토큰의 회원·가장 가까운 수업 기준이라 수업이 여러 개면 첫 수업에만 붙는다. 캘린더/홈 외 화면(회원 상세 요약 탭)은 2단계 그래프 그대로다.
+- 캡처(모두 **배포된 프로덕션** 실화면, 390×844): `screenshots/data-v2-loop-2026-12-09/` — `01-demo-review-queue`·`01b`·`01c`(1탭 확인), `02`~`04`(수업 마무리·숙제·카톡 문장), `05`~`07`(사전 체크), `08`~`10`(설문·통증·안전 안내), `11`(완료), `12`(원장 확인 목록에 반영), `loop-demo.webm`(루프 실행 영상).
+- **미검증·남은 일**: 운영 DB 마이그레이션 적용(별도 승인) 후 실제 로그인 원장 화면·실제 회원 링크·실기기(카카오톡 인앱) 확인 — 지금 배포된 앱에서 그 경로는 위 폴백 상태다. 체험 모드는 브라우저(localStorage)에만 저장되는 시연용이라 발표 영상도 "데모 모드"임을 밝혀야 한다(운영 저장 아님). 회원 설문의 통증 한 벌은 첫 동작 기록에 붙인다(설문 UI가 1벌이기 때문 — 동작별 통증 입력은 다음 단계). 사전 체크는 회원 링크 토큰의 회원·가장 가까운 수업 기준이라 수업이 여러 개면 첫 수업에만 붙는다. 캘린더/홈 외 화면(회원 상세 요약 탭)은 2단계 그래프 그대로다.
 
 ## 2026-12-09: 데이터 v2 2단계 — 회원 상세 요약 탭 재등록 지표 그래프 4종 — **구현됨 · 로컬 검증됨 (운영 DB 미적용)**
 
