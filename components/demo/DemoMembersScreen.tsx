@@ -1,7 +1,8 @@
 "use client";
 
 import { motion } from "motion/react";
-import { ClipboardList, FileBarChart, Sparkles } from "lucide-react";
+import { ChevronRight, ClipboardList, FileBarChart, Sparkles } from "lucide-react";
+import Link from "next/link";
 import { useState } from "react";
 
 import { SessionBriefingCard } from "@/components/briefing/SessionBriefingCard";
@@ -145,6 +146,14 @@ function MemberCard({
           </ul>
         </div>
       )}
+
+      <Link
+        href={`/demo/members/${seed.id}`}
+        className="ds-press flex min-h-12 items-center justify-between gap-2 rounded-[var(--ui-radius-sm)] bg-subtle px-3.5 text-sm font-bold text-ink"
+      >
+        요약 탭 · 재등록 지표 그래프
+        <ChevronRight className="size-4 shrink-0 text-ink-tertiary" aria-hidden />
+      </Link>
 
       <div className="grid grid-cols-2 gap-2.5">
         <button

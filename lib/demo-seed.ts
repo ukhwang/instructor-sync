@@ -1,4 +1,5 @@
 import type { Briefing, RiskLevel } from "./briefing/types";
+import type { RenewalMetrics } from "./renewal-metrics";
 import {
   addDays,
   kstDateOf,
@@ -545,4 +546,159 @@ export function buildDemoBriefing(memberId: string, now: Date): Briefing | null 
 
 export function painTrendLabel(trend: readonly number[]): string {
   return trend.length === 0 ? "기록 없음" : trend.join(" → ");
+}
+
+/* ── 재등록 지표 (요약 탭 그래프) 합성 데이터 ─────────────────────
+ * 4주 통증·이행률·측정 개선을 `now` 기준 상대 날짜로 만든다.
+ * 계약은 lib/renewal-metrics.ts 의 renewalMetricsSchema 와 같다.
+ * ──────────────────────────────────────────────────────────── */
+
+export interface DemoRenewalSeed {
+  plannedPerWeek: number;
+  /** 최근 8주, 오래된 주 → 이번 주. plannedPerWeek 보다 클 수 없다. */
+  doneByWeek: number[];
+  /** 4주 통증 점수(오래된 → 최근). 비면 통증 기록 없음 */
+  pain: { bodyPartId: string; scores: number[] } | null;
+  measures: Array<{
+    exerciseId: string;
+    name: string;
+    unit: string | null;
+    betterDirection: "up" | "down" | null;
+    target: number | null;
+    /** 측정값(오래된 → 최근). 통증 점수와 같은 날짜에 찍힌다. */
+    values: number[];
+  }>;
+  attendance: { completed: number; noShow: number };
+  reviewedCount: number;
+}
+
+export const DEMO_RENEWAL_SEEDS: Record<string, DemoRenewalSeed> = {
+  // 김선영 · 허리 통증 7→3, 이행률 60%→85%, 무릎 굽힘 ROM 90→120°
+  [DEMO_MEMBER_SEEDS[0].id]: {
+    plannedPerWeek: 5,
+    doneByWeek: [3, 3, 4, 4, 4, 4, 5, 4],
+    pain: { bodyPartId: "lower_back", scores: [7, 6, 4, 3] },
+    measures: [
+      {
+        exerciseId: demoUuid("c", 101),
+        name: "무릎 굽힘 ROM",
+        unit: "deg",
+        betterDirection: "up",
+        target: 130,
+        values: [90, 100, 110, 120],
+      },
+    ],
+    attendance: { completed: 4, noShow: 0 },
+    reviewedCount: 6,
+  },
+  // 박정훈 · 무릎 2→1, 출석 90%
+  [DEMO_MEMBER_SEEDS[1].id]: {
+    plannedPerWeek: 4,
+    doneByWeek: [3, 2, 3, 2, 2, 3, 2, 1],
+    pain: { bodyPartId: "knee", scores: [2, 2, 1, 1] },
+    measures: [],
+    attendance: { completed: 9, noShow: 1 },
+    reviewedCount: 3,
+  },
+  // 이서연 · 신규. 통증 기록 1건뿐 → 요약 탭 빈 상태 확인용
+  [DEMO_MEMBER_SEEDS[2].id]: {
+    plannedPerWeek: 4,
+    doneByWeek: [0, 0, 0, 0, 0, 0, 0, 0],
+    pain: { bodyPartId: "neck", scores: [4] },
+    measures: [],
+    attendance: { completed: 2, noShow: 0 },
+    reviewedCount: 0,
+  },
+  // 최영자 · 무릎 5→2, 의자 일어서기 5회 18→12초(낮을수록 좋음), 이행률 100%
+  [DEMO_MEMBER_SEEDS[3].id]: {
+    plannedPerWeek: 5,
+    doneByWeek: [4, 4, 5, 5, 5, 5, 5, 5],
+    pain: { bodyPartId: "knee", scores: [5, 4, 3, 2] },
+    measures: [
+      {
+        exerciseId: demoUuid("c", 102),
+        name: "의자 일어서기 5회",
+        unit: "sec",
+        betterDirection: "down",
+        target: 10,
+        values: [18, 16, 13, 12],
+      },
+    ],
+    attendance: { completed: 10, noShow: 0 },
+    reviewedCount: 8,
+  },
+};
+
+function round3(value: number): number {
+  return Math.round(value * 1000) / 1000;
+}
+
+/** `/demo/members/[id]` 요약 탭용 합성 지표. 모르는 회원이면 null. */
+export function buildDemoRenewalMetrics(memberId: string, now: Date): RenewalMetrics | null {
+  const seed = DEMO_RENEWAL_SEEDS[memberId];
+  if (!seed) return null;
+
+  const today = kstDateOf(now);
+  const period = { from: addDays(today, -27), to: today };
+  const thisWeekStart = mondayOf(now);
+  const weekly = seed.doneByWeek.map((done, index) => ({
+    weekStart: addDays(thisWeekStart, -7 * (7 - index)),
+    done: Math.min(done, seed.plannedPerWeek),
+    planned: seed.plannedPerWeek,
+  }));
+  const last4 = weekly.slice(4);
+  const done = last4.reduce((sum, week) => sum + week.done, 0);
+  const planned = last4.reduce((sum, week) => sum + week.planned, 0);
+
+  // 4주 통증·측정은 오늘에서 3·2·1·0주 전 같은 요일에 찍힌 것으로 둔다.
+  const scoreDates = [-21, -14, -7, 0];
+  const scores = seed.pain?.scores ?? [];
+  const painDates = scores.length === 0 ? [] : scoreDates.slice(-scores.length).map((offset) => addDays(today, offset));
+  const painSeries = scores.map((score, index) => ({
+    date: painDates[index],
+    bodyPartId: seed.pain?.bodyPartId ?? null,
+    score,
+    kind: (index % 2 === 0 ? "class" : "home") as "class" | "home",
+  }));
+  const first = scores.length > 0 ? scores[0] : null;
+  const latest = scores.length > 0 ? scores[scores.length - 1] : null;
+
+  const measures: RenewalMetrics["measures"] = seed.measures.map((measure) => {
+    const values = measure.values.slice(-scoreDates.length);
+    const dates = scoreDates.slice(-values.length).map((offset) => addDays(today, offset));
+    return {
+      exerciseId: measure.exerciseId,
+      name: measure.name,
+      unit: measure.unit,
+      betterDirection: measure.betterDirection,
+      target: measure.target,
+      series: values.map((value, index) => ({ date: dates[index], value })),
+    };
+  });
+
+  const lessons = seed.attendance.completed + seed.attendance.noShow;
+
+  return {
+    period,
+    pain: {
+      primaryBodyPartId: seed.pain?.bodyPartId ?? null,
+      first,
+      latest,
+      changeRate: first === null || latest === null || first === 0 ? null : round3((latest - first) / first),
+      series: painSeries,
+    },
+    adherence: {
+      last4Weeks: planned > 0 ? round3(done / planned) : null,
+      done,
+      planned,
+      weekly,
+    },
+    attendance: {
+      rate: lessons > 0 ? round3(seed.attendance.completed / lessons) : null,
+      completed: seed.attendance.completed,
+      noShow: seed.attendance.noShow,
+    },
+    measures,
+    reviewedCount: seed.reviewedCount,
+  };
 }

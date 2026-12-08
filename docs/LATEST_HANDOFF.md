@@ -4,6 +4,17 @@
 > 갱신일: 2026-12-09  
 > 제품 정책은 `PRODUCT_BASELINE.md`, 데이터 기준은 `DATA_INTEGRITY_AND_POSTGRES_MIGRATION.md`가 우선한다.
 
+## 2026-12-09: 데이터 v2 2단계 — 회원 상세 요약 탭 재등록 지표 그래프 4종 — **구현됨 · 로컬 검증됨 (운영 DB 미적용)**
+
+- **상태: 구현됨 · 로컬 검증됨.** `docs/DATA_V2_EXERCISE_LOOP_PLAN_2026-12-09.md` §5(그래프) 구현. 데이터는 1단계의 `get_member_renewal_metrics`(SECURITY DEFINER, 강사 전용)만 쓴다. **운영 Supabase 에는 두 마이그레이션 모두 미적용**이라, 배포된 앱에서 실제 로그인 원장이 요약 탭을 열면 지표 패널이 오류 상태로 보인다(수업·숙제 기록과 기존 화면은 그대로).
+- 화면: `app/app/members/[id]/page.tsx` 요약 탭에서 **수업 전 브리핑 카드 바로 아래**에 `RenewalMetricsPanel` 배치 — KPI 2×2(통증 변화 `7 → 3 · −57% · 나아짐`, 4주 이행률, 출석률, 원장 확인 수), 통증 추이 선(0~10, 기록 많은 부위 최대 2개 + `부위 미기록` 레거시 선, `kind='class'` 날짜 세로 점선, 마지막 값 라벨), 최근 8주 주간 이행률 막대(현재 주만 코발트), 측정 개선(평가 동작별 첫→최근, 목표 점선, `better_direction` 으로 좋아짐/나빠짐). 기록이 1건 이하면 "숙제 기록이 2번 이상 쌓이면 변화 그래프가 그려져요" 빈 상태, 조회 실패 시 다시 시도 버튼이 있는 오류 상태, 로딩 스켈레톤.
+- 기존 `MemberProgressPanel`(목표·재평가 직접 입력)은 삭제하지 않고 요약 탭 새 패널 아래 `<details>` 로 옮겼다. 측정 개선이 있으면 접힌 채로, 없으면 펼친 채로 나온다. '기록' 탭에는 가져온 기존 기록만 남는다.
+- 파일: `lib/renewal-metrics.ts`(Zod 응답 스키마 + 부위·단위·변화율·빈 상태·개선 판정 등 순수 계산), `lib/renewal-metrics-data.ts`(RPC 호출·응답 검증), `components/member-progress/useRenewalMetrics.ts`(TanStack Query, 서버 상태를 Zustand 로 복사하지 않음), `components/member-progress/RenewalMetricsPanel.tsx`, `components/member-progress/charts/{KpiTile,LineChart,WeeklyBars}.tsx`(SVG 직접 구현, 새 차트 라이브러리 없음).
+- 데모(로그인 없이): `lib/demo-seed.ts` 에 4주 합성 지표(`DEMO_RENEWAL_SEEDS`, 김선영 통증 7→3·이행률 85%·ROM 90→120°, 최영자 18→12초)를 추가하고 `app/demo/members/[id]` 요약 탭(`components/demo/DemoMemberSummary.tsx`)을 만들었다. 회원 카드에 "요약 탭 · 재등록 지표 그래프" 링크가 붙는다. 이서연(신규)은 빈 상태 확인용.
+- 디자인: `playbooks/ui-craft.md` 기준 — 그래디언트·장식 배지 없음, 카드 대신 톤(bg-subtle)과 여백으로 구획, 숫자 `tabular-nums`, 한국어 `keep-all`, 44px 터치 타깃, 코발트는 통증 1번 선·현재 주 막대·좋아짐 문구에만. 색만으로 뜻을 전하지 않도록 부위·판정을 글자로 병기.
+- 검증: `npm run verify` 동등 실행 — `node --test` 415개(새 `tests/renewal-metrics.test.mjs` 7개 포함, 실패 0·skip 43), `tsc --noEmit`, `eslint`(오류 0, 기존 경고만), `next build` 통과. 로컬 프로덕션 빌드(`next start`)의 `/demo` 를 Playwright 390×844 로 확인 — 가로 넘침 0(`scrollWidth=390`), 콘솔 오류 0. 스크린샷 `screenshots/data-v2-graphs-2026-12-09/`.
+- **미검증·남은 일**: 운영 DB 마이그레이션 적용(별도 승인) 후 실제 회원 데이터로 지표 확인, 로그인 상태의 `/app/members/[id]` 실화면·실기기 확인, 측정 `target` 은 저장 칸이 없어 계속 `null`(데모만 값 표시), 4단계 읽기 전환·수업 완료 시트·회원 설문 화면은 범위 밖.
+
 ## 2026-12-09: 데이터 v2 1단계 — DB 확장 · RPC · 백필 — **구현됨 · 로컬 검증됨 (운영 DB 미적용)**
 
 - **상태: 구현됨 · 로컬 검증됨 (운영 DB 미적용).** `docs/DATA_V2_EXERCISE_LOOP_PLAN_2026-12-09.md` §1~§6, §7(테스트) 중 DB·RPC·백필·지표 함수까지. UI(§4 화면, §5 그래프)와 4단계 읽기 전환은 이번 범위가 아니다.
