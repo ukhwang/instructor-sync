@@ -25,6 +25,7 @@ import {
 } from "@/lib/types";
 import { getSeoulDateTimeString } from "@/lib/token";
 import { MemberProgressPanel } from "@/components/member-progress/MemberProgressPanel";
+import { RenewalMetricsPanel } from "@/components/member-progress/RenewalMetricsPanel";
 import { getMemberBriefingAction } from "@/app/actions/briefing";
 import type { Briefing } from "@/lib/briefing/types";
 import { SessionBriefingCard } from "@/components/briefing/SessionBriefingCard";
@@ -343,6 +344,11 @@ export default function MemberDetailPage({
               </div>
             )}
 
+            <RenewalMetricsPanel
+              memberId={member.id}
+              legacySlot={<MemberProgressPanel memberId={member.id} />}
+            />
+
             {liveEvents.length > 0 && (
               <section aria-label="운동 중 바로 온 기록" className="space-y-2">
                 <h2 className="ds-section-title">운동 중 바로 온 기록</h2>
@@ -495,8 +501,6 @@ export default function MemberDetailPage({
 
         {activeTab === "records" && (
           <>
-            <MemberProgressPanel memberId={memberId} />
-
             <section aria-labelledby="import-records-heading" className="space-y-4">
               <div className="flex items-center justify-between gap-3">
                 <div>

@@ -222,6 +222,8 @@ exercise_catalog  + center_id uuid null references centers(id)   -- NULL = 기�
 
 ## 5. 회원 상세 요약 탭 — 재등록 지표 그래프
 
+> 상태(2026-12-09): **구현됨 · 로컬 검증됨** — `RenewalMetricsPanel`·SVG 차트 3종·데모 `/demo/members/[id]`. 운영 DB 미적용(지표 함수 미적용 시 오류 상태로 보임). 아래 내용은 구현 기준으로 남긴다.
+
 위치: `app/app/members/[id]/page.tsx`의 `activeTab === "summary"` 블록. **수업 전 브리핑 카드 아래**에 `RenewalMetricsPanel`을 넣는다. 기존 `MemberProgressPanel`은 유지(레거시 측정)하되, 새 패널에 측정 개선이 나오면 접어서 아래로 내린다.
 
 ### 5-1. 컴포넌트
