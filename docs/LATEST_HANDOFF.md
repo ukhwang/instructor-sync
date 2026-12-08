@@ -4,6 +4,20 @@
 > 갱신일: 2026-12-09  
 > 제품 정책은 `PRODUCT_BASELINE.md`, 데이터 기준은 `DATA_INTEGRITY_AND_POSTGRES_MIGRATION.md`가 우선한다.
 
+## 2026-12-09: 데이터 v2 1단계 — DB 확장 · RPC · 백필 — **구현됨 · 로컬 검증됨 (운영 DB 미적용)**
+
+- **상태: 구현됨 · 로컬 검증됨 (운영 DB 미적용).** `docs/DATA_V2_EXERCISE_LOOP_PLAN_2026-12-09.md` §1~§6, §7(테스트) 중 DB·RPC·백필·지표 함수까지. UI(§4 화면, §5 그래프)와 4단계 읽기 전환은 이번 범위가 아니다.
+- SQL 3개(추가만, 기존 계약 불변):
+  - `supabase/migrations/20261209000000_data_v2_expand.sql` — 신규 7개 테이블(`centers`, `body_parts`+시드 13개, `exercise_body_parts`, `member_conditions`, `workouts`, `workout_items`, `risk_alerts`), 기존 칸 추가(`profiles/members.center_id`, `lessons.precheck_*`, `homework.ends_on·plan_state`, `homework_items.exercise_id·주기·시작/중단일`, `exercise_catalog.center_id·measure_unit·better_direction·is_assessment`), RLS·권한.
+  - `supabase/migrations/20261209010000_data_v2_rpc.sql` — `save_lesson_precheck`, `complete_lesson_with_plan`, `submit_workout`, `review_workouts`, `ack_risk_alert`, `upsert_member_condition`, `resolve_member_condition`, `stop_plan_item`, `get_member_renewal_metrics`, 위험 알림 규칙(`pain_high`·`pain_jump`·`numbness`), 기존 경로 이중 기록.
+  - `supabase/migrations/20261209020000_data_v2_backfill.sql` — `homework_submissions`→`workouts`, `homework_item_results`→`workout_items`, 스냅샷→`homework_items.exercise_id`, 불편함·통증 로그→`pain_score`, 검증 함수 `data_v2_backfill_check()`.
+  - 롤백: `supabase/migrations/rollback/20261209000000_data_v2_expand.down.sql`, `.../20261209010000_data_v2_rpc.down.sql`.
+- **기존 RPC 계약 불변**: `open_homework`, `open_homework_checked`, `submit_homework_feedback(_v2)`, `create_homework(_v2)`, `report_homework_event`, `complete_lesson` 등의 정의·시그니처·응답을 바꾸지 않았다. 이중 기록은 기존 테이블의 AFTER INSERT 트리거(제출 1건 → 운동 줄, 동작 결과 → 운동 상세, 운동 중 '아파요' → 그날 통증)로만 붙였고, 트리거 실패는 삼켜 회원 제출 계약을 깨지 않는다. 테스트가 마이그레이션 전후 `pg_get_functiondef` 를 비교한다.
+- 쓰기 경계: `workouts`·`workout_items`·`risk_alerts`·`member_conditions` 는 강사 SELECT 만 직접 허용하고 쓰기는 SECURITY DEFINER RPC 로만 연다(계획서 §2-3 보다 좁게). 회원(토큰)은 테이블에 접근하지 않는다. `member_conditions` 는 토큰 응답에 넣지 않는다.
+- 검증(로컬 PGlite, 운영 DB 아님): `npm run verify` 통과 — `node --test` 408개(새 데이터 v2 테스트 32개 포함, 실패 0), `tsc --noEmit`, `eslint`(오류 0). 새 테스트 파일 `tests/data-v2-schema|workout|lesson-plan|metrics|backfill-rollback.test.mjs`(+`tests/data-v2-fixture.mjs`).
+- 이번에 확인한 범위: 소유권(강사 교차 읽기/쓰기 거절, 토큰은 자기 숙제만), 원자성(`complete_lesson_with_plan` 중간 실패 시 수업·운동·플랜·패키지 무변화), 멱등성(같은 request_id 재시도 = 같은 응답·행 증가 없음, 다른 payload = `request_payload_conflict`), 제약(`exercise_not_in_plan`, `(homework, 날짜, 구분)` 중복 금지, 수업 줄 지도 트레이너 필수), 위험 알림 3종·중복 없음·확인 기록, `get_member_renewal_metrics` 손계산 일치(통증 변화·주간/4주 이행률·출석률·측정·확인 수), 백필 멱등 + 검증 함수, 롤백 후 신규 객체 제거·기존 RPC 호출 성공.
+- **미검증·남은 일**: 운영 Supabase 적용(별도 승인), 실데이터 백필 결과 확인, 4단계 읽기 전환과 UI(수업 완료 시트·회원 설문·요약 탭 그래프), `member_conditions` 입력 화면. `get_member_renewal_metrics` 의 측정 `target` 은 저장 칸이 없어 `null` 로 내려간다(목표값 모델은 별도 결정).
+
 ## 2026-12-09: 데이터 v2 · 운동 루프 · 재등록 그래프 — 계획만 추가
 
 - **계획(미구현)**: [`DATA_V2_EXERCISE_LOOP_PLAN_2026-12-09.md`](DATA_V2_EXERCISE_LOOP_PLAN_2026-12-09.md) — 13개 논리 테이블(운동 플랜→운동 How 2개, 신체 부위·회원 몸 상태·위험 알림 등)을 기존 스키마에 추가 방식으로 올리고, 수업 준비→수업 완료+숙제→회원 운동·설문→원장 피드백 루프와 회원 상세 요약 탭 재등록 지표 그래프를 구현하는 실행 순서·완료 기준.
