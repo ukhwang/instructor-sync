@@ -4,6 +4,20 @@
 > 갱신일: 2026-12-09  
 > 제품 정책은 `PRODUCT_BASELINE.md`, 데이터 기준은 `DATA_INTEGRITY_AND_POSTGRES_MIGRATION.md`가 우선한다.
 
+## 2026-12-09: 데이터 v2 1~3단계 운영 Supabase 적용 — **운영 적용됨 (DB) · 실제 로그인 원장/회원 실기기 흐름 미검증**
+
+- **상태: 운영 적용됨(DB만).** 사용자 명시 요청에 따라 운영 프로젝트(`qqlztmckqvyhbbnqwoft`)에 `execute_sql` 로 저장소 파일을 순서대로 실행했다(`apply_migration` 미사용). 적용 순서: `20261201120000_member_link_check_and_live_events` → `20261209000000_data_v2_expand` → `20261209010000_data_v2_rpc` → `20261209020000_data_v2_backfill` → `20261209030000_data_v2_loop_ui`. 오류·중복 0건이라 롤백은 실행하지 않았다.
+- **이력 정합:** `supabase_migrations.schema_migrations` 의 어긋난 `20261205161916`(homework_items_twenty)을 `20261120120000` 으로 고쳤다. 이력 22행이 `supabase/migrations/*.sql` 22개 파일명(version_name)과 1:1 일치(diff 없음).
+- **전사 검증:** 적용한 모든 함수 본문 `md5(prosrc)` 가 저장소 파일 본문 MD5와 일치(RPC 14개·`data_v2_current_center`·`data_v2_backfill_check`·`open_homework_loop`). 트리거 3개(`data_v2_mirror_submission`·`data_v2_mirror_item_result`·`data_v2_apply_live_pain`) 존재.
+- **백업:** 적용 전 `backup_20261209` 스키마에 기존 11개 테이블 사본(anon·authenticated 권한 없음). 적용 후 원본 행 수와 일치.
+- **행 수(전 → 후):** members 3→3, profiles 1→1, homework 18→18, homework_items 41→41, homework_submissions 5→5, homework_item_results 6→6, homework_logs 10→10, lessons 0→0, exercise_catalog 0→0, session_notes 2→2, 열린 링크 5→5. 새 테이블: body_parts 13(시드), workouts 5(백필), workout_items 0, centers·exercise_body_parts·member_conditions·risk_alerts·요청 원장 2개 모두 0.
+- **중복 0건:** workouts `(homework_id, performed_on, kind)`, `(homework_id, request_id)`, workout_items `(workout_id, exercise_id)`, homework_items `(homework_id, exercise_id)`, risk_alerts `(workout_item_id, reason)`, homework token. 백필 INSERT 재실행 시 0행 추가(멱등).
+- **백필 한계(의도된 건너뜀):** 운영 `exercise_catalog` 가 비어 있어 동작→카탈로그 매핑 0건 → workout_items 0, `data_v2_backfill_check().ok = false`(사유: `item_results_unmapped 6`, `discomfort_missing_pain 5` — 통증을 붙일 동작 줄이 없음). `submissions_missing_workout 0`. 카탈로그를 채운 뒤 백필을 다시 실행하면 이어서 채워진다(멱등).
+- **보안 점검:** public 테이블 RLS 꺼진 것 0, 내부 함수(`data_v2_raise_risk_alerts`·미러 트리거·`data_v2_backfill_check`·`data_v2_plan_request_id`) anon/authenticated 실행 불가, 요청 원장 테이블 anon/authenticated SELECT 불가, 백업 스키마 USAGE 불가, SECURITY DEFINER 함수 전부 `search_path` 고정. anon 으로 `homework` 직접 SELECT 시 permission denied 확인.
+- **남은 보안 메모:** Supabase 기본 권한 때문에 강사 전용 RPC 7개(`complete_lesson_with_plan`·`review_workouts`·`ack_risk_alert`·`upsert_member_condition`·`resolve_member_condition`·`stop_plan_item`·`get_member_renewal_metrics`)에 anon EXECUTE 가 남아 있다. 함수 안 `auth.uid()` 검사로 anon 호출은 모두 `unauthorized` 를 돌려줌을 실측했다(쓰기 0). 방어 심층화를 위해 `REVOKE EXECUTE … FROM anon` 후속 마이그레이션을 권장(저장소 파일로 추가 후 적용). Advisor 의 `auth_leaked_password_protection` 경고는 기존 설정 사항.
+- **함수 응답(쓰기 없음):** `open_homework_loop` — 잘못된·빈 토큰 `not_found`, 만료 토큰 `expired`, 유효 토큰 `success:true` 키 `nextLesson/plan/recent/success/trainerComment`(동작 2개, 몸 상태·전화번호 미노출). `submit_workout`·`save_lesson_precheck` 잘못된 토큰 `not_found`, `request_id` 없음 `invalid_request_id`.
+- **미검증·남은 일:** 실제 로그인 원장 화면(수업 완료 시트·확인할 기록·지표 그래프)과 회원 링크 새 경로의 실환경·카카오톡 인앱 실기기 확인. 운영 `exercise_catalog` 시드 또는 기존 숙제 동작 매핑 방안 결정. anon EXECUTE 회수 마이그레이션.
+
 ## 2026-12-09: 데이터 v2 3단계 — 운동 루프 화면 연결 — **구현됨 · 로컬 검증됨 · 프로덕션 데모 경로 실환경 검증됨 (운영 DB 미적용)**
 
 - **상태: 구현됨 · 로컬 검증됨 · 프로덕션 배포됨.** PR #15 squash 머지(`091b497`) → Vercel 프로덕션(`https://instructor-sync-three.vercel.app`) 배포 성공(`Deployment has completed`). 배포된 실서비스에서 체험 경로(`/demo`, `/h/demo-token`)의 루프 전체를 390×844 로 다시 실행해 확인했다. `docs/DATA_V2_EXERCISE_LOOP_PLAN_2026-12-09.md` §4(운동 루프 화면)를 1단계 RPC 위에 연결했다. 화면·카톡 문구에서 "처방"을 쓰지 않고 "숙제·오늘의 운동·운동 플랜"으로 통일했다.
