@@ -4,6 +4,27 @@
 > 갱신일: 2026-12-09  
 > 제품 정책은 `PRODUCT_BASELINE.md`, 데이터 기준은 `DATA_INTEGRITY_AND_POSTGRES_MIGRATION.md`가 우선한다.
 
+## 2026-12-09: 기본 운동 카탈로그 시드 + 백필 연결 + 원장 RPC anon 권한 회수 — **구현됨 · 로컬 검증됨 · 운영 적용됨 (DB)**
+
+- **상태: 운영 적용됨(DB만).** 사용자 명시 요청. 운영 프로젝트(`qqlztmckqvyhbbnqwoft`)에 `execute_sql` 로 두 파일을 순서대로 실행하고 `schema_migrations` 에 파일명 그대로 기록했다. 이력 24행 = 저장소 `supabase/migrations/*.sql` 24개(1:1, diff 없음). 오류·중복 0건이라 롤백 미실행.
+- `supabase/migrations/20261209040000_exercise_catalog_seed.sql`
+  - 코드 기본 운동 목록(`lib/exercises/catalog.ts` `seedRecords` ← `lib/seed-exercises.ts`) 40개를 `exercise_catalog` 에 published·content_version 1 로 넣는다. `exercise_catalog_version_guard` 가 요구하는 검토 칸을 채운다(`source_note '기존 기본 운동 목록'`, `reviewed_by 'seed-import:lib/exercises/catalog.ts'`, `reviewed_at 2026-12-09T00:00Z`). aliases/tags/equipment·기본 반복/유지 시간은 seedRecords 규칙과 같다. `(name, content_version)` ON CONFLICT DO NOTHING.
+  - **매핑:** 기존 스냅샷의 `exercise_id` 는 `seed-17` 같은 문자열이라 UUID 카탈로그와 id 로는 연결되지 않는다(기존 백필 A단계가 0건이던 이유). 그래서 이름으로 연결한다 — ① 시드 스냅샷 name 일치 ② 정규화 이름 일치(`Bird Dog`=`Bird-Dog`) ③ 괄호 앞 기본 이름 일치(`글루트 브릿지 (Glute Bridge)`→`글루트 브릿지`). 같은 순위 후보가 둘 이상이면 연결하지 않고, 한 숙제 안 중복 연결은 막는다.
+  - **백필 재실행:** `20261209020000` B~E 를 다시 돌리고(멱등), 동작별 결과가 없는 v1 제출은 `snapshot.exercises[].id`(= homework_items.id) + `result` 로 옮긴다(`completed = result = 'complete'`).
+  - 롤백 `rollback/20261209040000_exercise_catalog_seed.down.sql`(시드 행과 그 행을 가리키는 운동 상세 삭제, 동작 매핑은 FK SET NULL).
+- `supabase/migrations/20261209050000_revoke_anon_trainer_rpc.sql` — 원장 전용 7개(`complete_lesson_with_plan`·`review_workouts`·`ack_risk_alert`·`upsert_member_condition`·`resolve_member_condition`·`stop_plan_item`·`get_member_renewal_metrics`)에서 `anon` EXECUTE 회수. 회원 토큰 경로(`submit_workout`·`save_lesson_precheck`·`open_homework_loop`)와 authenticated 권한은 그대로. 롤백 `rollback/20261209050000_revoke_anon_trainer_rpc.down.sql`.
+- **운영 결과**
+  - 카탈로그 40행, 내용 지문(md5) 로컬 PGlite 와 운영 일치 `f5e00792d2efd0bcba8b5094b98d04fa`.
+  - 동작 매핑 0 → 29건(7개 이름). 미매핑 12건은 기본 목록에 없는 이름(`QA 브릿지`·`점프스쿼트`·`바벨 런지`·`덤벨 런지`·`브릿지`·`버그`·`푸시→런`·`푸시업 (전완 대고)`·`푸시업 플러스`·`햄스트링 스트레칭`·`짐볼 시티드 햄스트링 스트레칭`) — 짧은 일반 이름은 일부러 연결하지 않았다.
+  - `data_v2_backfill_check()` → **`ok: true`** (submissions 5, home_workouts 5, item_results 6, workout_items 0 → **6**, item_results_unmapped 1(`QA 브릿지`), item_results_missing_item 0, discomfort_missing_pain 0, submissions_missing_workout 0).
+  - 운동 상세 6건: 데드버그 3(통증 1·1·6), 버드독 1, 글루트 브릿지 1, 힙 힌지 드릴 1(v1 제출, 완료·통증 4). 위험 알림 0(7점 이상·저림 없음).
+  - 중복 0건: workout_items `(workout_id, exercise_id)`, homework_items `(homework_id, exercise_id)`, exercise_catalog `(name, content_version)`. 백필 INSERT 재실행 0행 추가.
+  - 원본 행 수 불변: members 3, homework 18, homework_items 41, submissions 5, item_results 6, logs 10.
+  - 권한: 7개 함수 anon=false·authenticated=true, 회원 경로 3개 anon=true. anon 으로 `get_member_renewal_metrics` 호출 시 `permission denied for function`. 회원 경로 잘못된 토큰은 `not_found`. Advisor `anon_security_definer_function_executable` 17 → 10(남은 10개는 모두 토큰 기반 회원 경로로 의도된 공개).
+- **앱 영향:** 수업 마무리 시트의 동작 검색(`searchExercises`)이 이제 40개 카탈로그에서 결과를 낸다. 기존 숙제 출제 피커(`ExercisePicker`)는 재활 마스터 목록을 그대로 쓰며(`loadExerciseRecords` 는 import 만 있고 호출되지 않음) 기본 세트 수 등은 바뀌지 않았다. 그래서 기존 출제 드로어로 만든 새 숙제는 카탈로그에 자동 연결되지 않는다(연결은 수업 마무리 시트 경로).
+- 검증: 새 `tests/data-v2-catalog-seed.test.mjs` 7개(시드 행·검토 칸, 이름 매핑 3규칙·모호 이름 미연결, 백필 ok·통증 값, 멱등 재실행, Supabase 기본 권한 모델링 후 anon 회수·authenticated 유지·회원 경로 유지, 두 롤백 후 재적용). `npm run verify` 통과 — `node --test` 432개(실패 0·skip 43), `tsc --noEmit`, `eslint`(오류 0).
+- **미검증·남은 일:** 실제 로그인 원장 화면·회원 링크의 실환경/카카오톡 인앱 확인. 평가 동작(`is_assessment`)·측정 단위는 시드에 없어 "4주 평가 동작"·측정 개선 그래프는 비어 있다(평가 동작 지정은 별도 결정). 미매핑 12건을 카탈로그에 넣을지·기존 출제 피커를 카탈로그 UUID 로 연결할지 결정 필요.
+
 ## 2026-12-09: 데이터 v2 1~3단계 운영 Supabase 적용 — **운영 적용됨 (DB) · 실제 로그인 원장/회원 실기기 흐름 미검증**
 
 - **상태: 운영 적용됨(DB만).** 사용자 명시 요청에 따라 운영 프로젝트(`qqlztmckqvyhbbnqwoft`)에 `execute_sql` 로 저장소 파일을 순서대로 실행했다(`apply_migration` 미사용). 적용 순서: `20261201120000_member_link_check_and_live_events` → `20261209000000_data_v2_expand` → `20261209010000_data_v2_rpc` → `20261209020000_data_v2_backfill` → `20261209030000_data_v2_loop_ui`. 오류·중복 0건이라 롤백은 실행하지 않았다.
@@ -14,7 +35,7 @@
 - **중복 0건:** workouts `(homework_id, performed_on, kind)`, `(homework_id, request_id)`, workout_items `(workout_id, exercise_id)`, homework_items `(homework_id, exercise_id)`, risk_alerts `(workout_item_id, reason)`, homework token. 백필 INSERT 재실행 시 0행 추가(멱등).
 - **백필 한계(의도된 건너뜀):** 운영 `exercise_catalog` 가 비어 있어 동작→카탈로그 매핑 0건 → workout_items 0, `data_v2_backfill_check().ok = false`(사유: `item_results_unmapped 6`, `discomfort_missing_pain 5` — 통증을 붙일 동작 줄이 없음). `submissions_missing_workout 0`. 카탈로그를 채운 뒤 백필을 다시 실행하면 이어서 채워진다(멱등).
 - **보안 점검:** public 테이블 RLS 꺼진 것 0, 내부 함수(`data_v2_raise_risk_alerts`·미러 트리거·`data_v2_backfill_check`·`data_v2_plan_request_id`) anon/authenticated 실행 불가, 요청 원장 테이블 anon/authenticated SELECT 불가, 백업 스키마 USAGE 불가, SECURITY DEFINER 함수 전부 `search_path` 고정. anon 으로 `homework` 직접 SELECT 시 permission denied 확인.
-- **남은 보안 메모:** Supabase 기본 권한 때문에 강사 전용 RPC 7개(`complete_lesson_with_plan`·`review_workouts`·`ack_risk_alert`·`upsert_member_condition`·`resolve_member_condition`·`stop_plan_item`·`get_member_renewal_metrics`)에 anon EXECUTE 가 남아 있다. 함수 안 `auth.uid()` 검사로 anon 호출은 모두 `unauthorized` 를 돌려줌을 실측했다(쓰기 0). 방어 심층화를 위해 `REVOKE EXECUTE … FROM anon` 후속 마이그레이션을 권장(저장소 파일로 추가 후 적용). Advisor 의 `auth_leaked_password_protection` 경고는 기존 설정 사항.
+- **남은 보안 메모(→ 같은 날 `20261209050000` 으로 해결):** Supabase 기본 권한 때문에 강사 전용 RPC 7개(`complete_lesson_with_plan`·`review_workouts`·`ack_risk_alert`·`upsert_member_condition`·`resolve_member_condition`·`stop_plan_item`·`get_member_renewal_metrics`)에 anon EXECUTE 가 남아 있다. 함수 안 `auth.uid()` 검사로 anon 호출은 모두 `unauthorized` 를 돌려줌을 실측했다(쓰기 0). 방어 심층화를 위해 `REVOKE EXECUTE … FROM anon` 후속 마이그레이션을 권장(저장소 파일로 추가 후 적용). Advisor 의 `auth_leaked_password_protection` 경고는 기존 설정 사항.
 - **함수 응답(쓰기 없음):** `open_homework_loop` — 잘못된·빈 토큰 `not_found`, 만료 토큰 `expired`, 유효 토큰 `success:true` 키 `nextLesson/plan/recent/success/trainerComment`(동작 2개, 몸 상태·전화번호 미노출). `submit_workout`·`save_lesson_precheck` 잘못된 토큰 `not_found`, `request_id` 없음 `invalid_request_id`.
 - **미검증·남은 일:** 실제 로그인 원장 화면(수업 완료 시트·확인할 기록·지표 그래프)과 회원 링크 새 경로의 실환경·카카오톡 인앱 실기기 확인. 운영 `exercise_catalog` 시드 또는 기존 숙제 동작 매핑 방안 결정. anon EXECUTE 회수 마이그레이션.
 
