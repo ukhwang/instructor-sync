@@ -141,6 +141,31 @@ test('two lessons on the same day give two class rows; the old plan never ends b
   assert.equal(dayOf(old.ends_on), today, '오늘 기록이 있는 옛 플랜은 오늘까지 유지된다');
 });
 
+// ── 3-1. 흐름 시뮬레이션에서 찾은 규칙 두 개 ─────────────────────────────────
+test('absent or postponed lessons cannot be closed and return invalid_status instead of throwing', async () => {
+  const ex = await seedExercise(db, { name: `Synthetic absent move ${uuid()}` });
+  await seedHomework(db, { trainer: trainerB, member: memberB, exercises: [ex] });
+  for (const [startsAt, status] of [['2026-11-03T10:00:00+09:00', 'absent'], ['2026-11-04T10:00:00+09:00', 'postponed']]) {
+    const lesson = await seedLesson(db, { trainer: trainerB, member: memberB, startsAt });
+    assert.equal((await as(trainerB, 'SELECT public.set_lesson_status($1,$2) AS result', [lesson, status])).success, true);
+    const r = await as(trainerB, 'SELECT public.complete_lesson_with_plan($1,$2::jsonb,$3::jsonb,$4::uuid) AS result',
+      [lesson, JSON.stringify([{ exercise_id: ex, completed: true }]), null, uuid()]);
+    assert.deepEqual(r, { success: false, reason: 'invalid_status' }, status);
+    assert.equal((await one('SELECT status FROM public.lessons WHERE id=$1', [lesson])).status, status);
+  }
+});
+
+test('an old plan link cannot record days after that plan ended', async () => {
+  const ex = await seedExercise(db, { name: `Synthetic old link move ${uuid()}` });
+  const old = await seedHomework(db, { trainer: trainerB, member: memberB, exercises: [ex], createdDaysAgo: 10 });
+  await db.query(`UPDATE public.homework SET plan_state = 'ended', ends_on = $2::date WHERE id = $1`, [old.hw, seoulDay(-2)]);
+  const submit = (day) => db.query('SELECT public.submit_workout($1,$2::date,$3::jsonb,$4,$5,$6::uuid) AS result',
+    [old.token, day, JSON.stringify([{ exercise_id: ex, completed: true }]), 'good', null, uuid()]).then((r) => r.rows[0].result);
+  assert.equal((await submit(seoulDay(-2))).success, true, '끝난 날까지는 기록 가능');
+  assert.deepEqual(await submit(today), { success: false, reason: 'plan_ended' });
+  assert.equal((await one(`SELECT count(*)::int n FROM public.workouts WHERE homework_id=$1`, [old.hw])).n, 1);
+});
+
 // ── 4. 통증 +3 알림은 5점 이상일 때만 ────────────────────────────────────────
 test('a +3 pain rise raises pain_jump only when the new score is 5 or more', async () => {
   const ex = await seedExercise(db, { name: `Synthetic pain move ${uuid()}` });
@@ -295,6 +320,15 @@ test('sharing, importing and points follow the v7 rules and stay idempotent', as
   await seedHomework(db, { trainer: trainerB, member: memberB, exercises: [first.copyExerciseId] });
   assert.equal(await points(trainerA), 3);
   assert.equal(await points(trainerB), 0);
+
+  // 수업 마무리로 플랜을 만들 때도 남의 센터 원본은 invalid_plan 으로 거절 (예외 대신 사유 코드)
+  const lessonB = await seedLesson(db, { trainer: trainerB, member: memberB, startsAt: '2026-11-05T10:00:00+09:00' });
+  const closeWith = (exerciseId) => as(trainerB, 'SELECT public.complete_lesson_with_plan($1,$2::jsonb,$3::jsonb,$4::uuid) AS result',
+    [lessonB, '[]', JSON.stringify({ why: 'Synthetic', token: `synthetic-close-${uuid()}`, token_expires_at: new Date(Date.now() + 7 * 86400000).toISOString(),
+      items: [{ order_index: 1, name: 'Synthetic', cue: '', target_sets: 3, target_reps: '10회', effort_kind: 'reps', reps: 10, exercise_id: exerciseId, frequency_kind: 'daily' }] }), uuid()]);
+  assert.deepEqual(await closeWith(original), { success: false, reason: 'invalid_plan' });
+  assert.equal((await one('SELECT status FROM public.lessons WHERE id=$1', [lessonB])).status, 'scheduled');
+  assert.equal((await closeWith(first.copyExerciseId)).success, true, '가져온 복사본으로는 됨');
 
   // 같은 센터의 다른 강사도 각자 가져올 수 있고, 공유 취소 뒤에는 새로 못 가져간다
   assert.equal((await imp(trainerC, original)).success, true);

@@ -145,7 +145,7 @@ BEGIN
 END;
 $$;
 
--- submit_workout: 숙제 하루 키를 부분 UNIQUE 로
+-- submit_workout: 숙제 하루 키를 부분 UNIQUE 로 + 끝난 플랜 기간 밖 기록 거절(plan_ended)
 CREATE OR REPLACE FUNCTION public.submit_workout(
   p_token text,
   p_performed_on date,
@@ -191,6 +191,10 @@ BEGIN
   v_day := COALESCE(p_performed_on, v_today);
   IF v_day > v_today OR v_day < (v_hw.created_at AT TIME ZONE 'Asia/Seoul')::date THEN
     RETURN jsonb_build_object('success', false, 'reason', 'invalid_performed_on');
+  END IF;
+  -- v7: 새 플랜으로 바뀐 뒤 옛 링크로는 끝난 날 이후를 기록할 수 없다 (기록은 플랜 기간 안)
+  IF v_hw.plan_state = 'ended' AND v_hw.ends_on IS NOT NULL AND v_day > v_hw.ends_on THEN
+    RETURN jsonb_build_object('success', false, 'reason', 'plan_ended');
   END IF;
   IF v_feel IS NOT NULL AND v_feel NOT IN ('good', 'uneasy', 'hurt') THEN
     RETURN jsonb_build_object('success', false, 'reason', 'invalid_feel');
@@ -384,7 +388,7 @@ BEGIN
 END;
 $$;
 
--- complete_lesson_with_plan: 수업 키 · 이전 플랜 종료일 규칙
+-- complete_lesson_with_plan: 수업 키 · 이전 플랜 종료일 규칙 · 결석/연기 마무리 거절
 CREATE OR REPLACE FUNCTION public.complete_lesson_with_plan(
   p_lesson_id uuid,
   p_class_items jsonb DEFAULT '[]'::jsonb,
@@ -431,7 +435,7 @@ BEGIN
   IF NOT FOUND THEN
     RETURN jsonb_build_object('success', false, 'reason', 'lesson_not_found');
   END IF;
-  IF v_lesson.status IN ('cancelled', 'no_show') THEN
+  IF v_lesson.status IN ('cancelled', 'no_show', 'absent', 'postponed') THEN  -- v7: 결석 · 연기도 마무리 불가
     RETURN jsonb_build_object('success', false, 'reason', 'invalid_status');
   END IF;
 
@@ -494,7 +498,10 @@ BEGIN
              AND it->>'frequency_kind' NOT IN ('daily', 'every_other', 'weekly_n'))
         OR (NULLIF(it->>'per_week', '') IS NOT NULL AND it->>'per_week' !~ '^[1-7]$')
         OR (NULLIF(it->>'exercise_id', '') IS NOT NULL
-            AND NOT EXISTS (SELECT 1 FROM public.exercise_catalog ec WHERE ec.id::text = it->>'exercise_id'))
+            AND NOT EXISTS (SELECT 1 FROM public.exercise_catalog ec WHERE ec.id::text = it->>'exercise_id'
+                              -- v7: 플랜 동작은 공통 라이브러리 또는 우리 센터 동작만 (남의 센터 동작은 가져온 뒤에)
+                              AND (ec.center_id IS NULL
+                                   OR ec.center_id = (SELECT p.center_id FROM public.profiles p WHERE p.id = v_trainer))))
     ) THEN
       RETURN jsonb_build_object('success', false, 'reason', 'invalid_plan');
     END IF;

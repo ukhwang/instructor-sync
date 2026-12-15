@@ -48,9 +48,18 @@ parts.append('-- data_v2_raise_risk_alerts: +3 상승은 5점 이상일 때만\n
 
 # (2) 숙제 하루 1줄 키
 b = extract(RPC, 'submit_workout')
+b = sub(b, """  IF v_day > v_today OR v_day < (v_hw.created_at AT TIME ZONE 'Asia/Seoul')::date THEN
+    RETURN jsonb_build_object('success', false, 'reason', 'invalid_performed_on');
+  END IF;""", """  IF v_day > v_today OR v_day < (v_hw.created_at AT TIME ZONE 'Asia/Seoul')::date THEN
+    RETURN jsonb_build_object('success', false, 'reason', 'invalid_performed_on');
+  END IF;
+  -- v7: 새 플랜으로 바뀐 뒤 옛 링크로는 끝난 날 이후를 기록할 수 없다 (기록은 플랜 기간 안)
+  IF v_hw.plan_state = 'ended' AND v_hw.ends_on IS NOT NULL AND v_day > v_hw.ends_on THEN
+    RETURN jsonb_build_object('success', false, 'reason', 'plan_ended');
+  END IF;""", 'submit_workout/plan_ended')
 b = sub(b, 'ON CONFLICT (homework_id, performed_on, kind) DO UPDATE',
         "ON CONFLICT (homework_id, performed_on) WHERE kind = 'home' DO UPDATE  -- v7: 숙제 하루 1줄", 'submit_workout')
-parts.append('-- submit_workout: 숙제 하루 키를 부분 UNIQUE 로\n' + b)
+parts.append('-- submit_workout: 숙제 하루 키를 부분 UNIQUE 로 + 끝난 플랜 기간 밖 기록 거절(plan_ended)\n' + b)
 
 b = extract(RPC, 'data_v2_mirror_submission')
 b = sub(b, 'ON CONFLICT (homework_id, performed_on, kind) DO NOTHING',
@@ -59,6 +68,15 @@ parts.append('-- data_v2_mirror_submission: 숙제 하루 키를 부분 UNIQUE �
 
 # (2)(3) 수업은 예약 1건 = 1줄, 이전 플랜 종료일은 마지막 기록일보다 앞당기지 않음
 b = extract(RPC, 'complete_lesson_with_plan')
+b = sub(b, """  IF v_lesson.status IN ('cancelled', 'no_show') THEN""",
+        """  IF v_lesson.status IN ('cancelled', 'no_show', 'absent', 'postponed') THEN  -- v7: 결석 · 연기도 마무리 불가""",
+        'complete_lesson_with_plan/status')
+b = sub(b, """            AND NOT EXISTS (SELECT 1 FROM public.exercise_catalog ec WHERE ec.id::text = it->>'exercise_id'))""",
+        """            AND NOT EXISTS (SELECT 1 FROM public.exercise_catalog ec WHERE ec.id::text = it->>'exercise_id'
+                              -- v7: 플랜 동작은 공통 라이브러리 또는 우리 센터 동작만 (남의 센터 동작은 가져온 뒤에)
+                              AND (ec.center_id IS NULL
+                                   OR ec.center_id = (SELECT p.center_id FROM public.profiles p WHERE p.id = v_trainer))))""",
+        'complete_lesson_with_plan/center')
 b = sub(b, """  ON CONFLICT (homework_id, performed_on, kind) DO UPDATE
     SET coach_trainer_id = EXCLUDED.coach_trainer_id,
         lesson_id = COALESCE(workouts.lesson_id, EXCLUDED.lesson_id)""",
@@ -70,7 +88,7 @@ b = sub(b, 'ends_on = LEAST(COALESCE(ends_on, v_plan_start - 1), v_plan_start - 
              (created_at AT TIME ZONE 'Asia/Seoul')::date,
              (SELECT max(w.performed_on) FROM public.workouts w WHERE w.homework_id = homework.id)),""",
         'complete_lesson_with_plan/close')
-parts.append('-- complete_lesson_with_plan: 수업 키 · 이전 플랜 종료일 규칙\n' + b)
+parts.append('-- complete_lesson_with_plan: 수업 키 · 이전 플랜 종료일 규칙 · 결석/연기 마무리 거절\n' + b)
 
 # (5) 공개된 동작도 공유 칸은 바꿀 수 있게 (내용 칸은 여전히 새 버전으로만)
 b = extract('20260921075052_exercise_catalog_snapshots.sql', 'guard_exercise_catalog_version')
