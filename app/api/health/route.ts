@@ -1,5 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
 import { NextResponse } from "next/server";
+import { isCronAuthorized } from "@/lib/cron-auth";
 
 /**
  * Supabase Free 일시정지(Pause) 방어용 초경량 헬스 핑.
@@ -29,7 +30,11 @@ function payload(body: Record<string, unknown>, status: number) {
   });
 }
 
-export async function GET() {
+export async function GET(request: Request) {
+  if (!isCronAuthorized(request.headers.get("authorization"), process.env.CRON_SECRET)) {
+    return payload({ ok: false, error: "unauthorized" }, 401);
+  }
+
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
 
