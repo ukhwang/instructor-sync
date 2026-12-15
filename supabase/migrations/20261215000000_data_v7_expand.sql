@@ -53,7 +53,7 @@ ALTER TABLE public.members
 CREATE TABLE IF NOT EXISTS public.member_body_measurements (
   member_id   uuid NOT NULL,
   seq         integer NOT NULL CHECK (seq > 0),
-  trainer_id  uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+  trainer_id  uuid NOT NULL,                     -- 소유: (member_id, trainer_id) → members 로만 묶는다 (중복 관계 제거)
   measured_on date NOT NULL,
   height_cm   numeric(4,1) CHECK (height_cm IS NULL OR height_cm BETWEEN 50 AND 250),
   weight_kg   numeric(4,1) CHECK (weight_kg IS NULL OR weight_kg BETWEEN 10 AND 300),
@@ -65,6 +65,8 @@ CREATE TABLE IF NOT EXISTS public.member_body_measurements (
   CONSTRAINT member_body_measurements_owner_fk FOREIGN KEY (member_id, trainer_id)
     REFERENCES public.members (id, trainer_id) ON DELETE CASCADE
 );
+CREATE INDEX IF NOT EXISTS member_body_measurements_owner_idx
+  ON public.member_body_measurements (member_id, trainer_id);
 
 -- ── 3. 회원 몸 상태: '해결' 대신 관리 상태 ─────────────────────────────────
 -- resolved_on 은 지금 앱이 쓰므로 남긴다. 트리거가 두 표현을 항상 맞춘다.
@@ -117,7 +119,7 @@ CREATE TABLE IF NOT EXISTS public.member_condition_progress (
   condition_id uuid NOT NULL,
   assessed_on  date NOT NULL,
   member_id    uuid NOT NULL,
-  trainer_id   uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+  trainer_id   uuid NOT NULL,                    -- 소유: (member_id, trainer_id) → members
   severity     text NOT NULL CHECK (severity IN ('mild', 'moderate', 'severe')),
   pain_score   smallint CHECK (pain_score IS NULL OR pain_score BETWEEN 0 AND 10),
   rom_value    numeric CHECK (rom_value IS NULL OR rom_value >= 0),
@@ -130,8 +132,10 @@ CREATE TABLE IF NOT EXISTS public.member_condition_progress (
   CONSTRAINT member_condition_progress_owner_fk FOREIGN KEY (member_id, trainer_id)
     REFERENCES public.members (id, trainer_id) ON DELETE CASCADE
 );
-CREATE INDEX IF NOT EXISTS member_condition_progress_member_idx
-  ON public.member_condition_progress (member_id, assessed_on DESC);
+CREATE INDEX IF NOT EXISTS member_condition_progress_condition_idx
+  ON public.member_condition_progress (condition_id, member_id);
+CREATE INDEX IF NOT EXISTS member_condition_progress_owner_idx
+  ON public.member_condition_progress (member_id, trainer_id, assessed_on DESC);
 
 -- 지금까지의 몸 상태를 첫 경과로 옮긴다 (멱등)
 INSERT INTO public.member_condition_progress (condition_id, assessed_on, member_id, trainer_id, severity)
@@ -174,7 +178,7 @@ CREATE TABLE IF NOT EXISTS public.plan_target_conditions (
   homework_id  uuid NOT NULL,
   condition_id uuid NOT NULL,
   member_id    uuid NOT NULL,
-  trainer_id   uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+  trainer_id   uuid NOT NULL,                    -- 소유: (homework_id, trainer_id) → homework
   goal         text CHECK (goal IS NULL OR char_length(goal) <= 200),
   created_at   timestamptz NOT NULL DEFAULT now(),
   PRIMARY KEY (homework_id, condition_id),
@@ -186,7 +190,11 @@ CREATE TABLE IF NOT EXISTS public.plan_target_conditions (
     REFERENCES public.member_conditions (id, member_id) ON DELETE CASCADE
 );
 CREATE INDEX IF NOT EXISTS plan_target_conditions_condition_idx
-  ON public.plan_target_conditions (condition_id);
+  ON public.plan_target_conditions (condition_id, member_id);
+CREATE INDEX IF NOT EXISTS plan_target_conditions_plan_member_idx
+  ON public.plan_target_conditions (homework_id, member_id);
+CREATE INDEX IF NOT EXISTS plan_target_conditions_plan_owner_idx
+  ON public.plan_target_conditions (homework_id, trainer_id);
 
 -- ── 6. 운동: 회원 # (플랜·예약과 같은 회원) ────────────────────────────────
 ALTER TABLE public.workouts ADD COLUMN IF NOT EXISTS member_id uuid;
@@ -233,6 +241,8 @@ BEGIN
   END IF;
 END $$;
 CREATE INDEX IF NOT EXISTS workouts_member_day_idx ON public.workouts (member_id, performed_on DESC);
+CREATE INDEX IF NOT EXISTS workouts_plan_member_idx ON public.workouts (homework_id, member_id);
+CREATE INDEX IF NOT EXISTS workouts_lesson_member_idx ON public.workouts (lesson_id, member_id) WHERE lesson_id IS NOT NULL;
 
 -- ── 7. 운동 확인 (후속 업무, 운동과 1 : 0..1) ──────────────────────────────
 -- 지금 앱은 workouts.reviewed_* 에 쓴다. 트리거가 이 테이블에 그대로 옮겨 적는다.
@@ -245,6 +255,7 @@ CREATE TABLE IF NOT EXISTS public.workout_reviews (
   reviewed_at timestamptz NOT NULL
 );
 CREATE INDEX IF NOT EXISTS workout_reviews_trainer_idx ON public.workout_reviews (trainer_id, reviewed_at DESC);
+CREATE INDEX IF NOT EXISTS workout_reviews_reviewer_idx ON public.workout_reviews (reviewer_id);
 
 INSERT INTO public.workout_reviews (workout_id, trainer_id, reviewer_id, comment, reviewed_at)
 SELECT w.id, w.trainer_id, w.reviewed_by, w.trainer_comment, w.reviewed_at
@@ -302,6 +313,10 @@ BEGIN
 END $$;
 CREATE INDEX IF NOT EXISTS exercise_catalog_shared_idx
   ON public.exercise_catalog (shared_at DESC) WHERE share_state = 'shared';
+CREATE INDEX IF NOT EXISTS exercise_catalog_author_idx
+  ON public.exercise_catalog (author_trainer_id) WHERE author_trainer_id IS NOT NULL;
+CREATE INDEX IF NOT EXISTS exercise_catalog_source_idx
+  ON public.exercise_catalog (source_exercise_id) WHERE source_exercise_id IS NOT NULL;
 
 -- 센터 동작은 등록한 강사를 작성자로 남긴다. 공유·원본 칸은 공유 RPC 만 바꾼다.
 CREATE OR REPLACE FUNCTION public.data_v7_guard_exercise_share()
@@ -368,6 +383,11 @@ SELECT l.trainer_id, sum(l.points)::integer AS points
 FROM public.trainer_point_ledger l
 GROUP BY l.trainer_id;
 
+-- RLS 정책이 거르는 칸(trainer_id) 인덱스 — 정책 조건이 행마다 전체 스캔이 되지 않게
+CREATE INDEX IF NOT EXISTS member_body_measurements_trainer_idx ON public.member_body_measurements (trainer_id);
+CREATE INDEX IF NOT EXISTS member_condition_progress_trainer_idx ON public.member_condition_progress (trainer_id);
+CREATE INDEX IF NOT EXISTS plan_target_conditions_trainer_idx ON public.plan_target_conditions (trainer_id);
+
 -- ── 11. RLS ─────────────────────────────────────────────────────────────────
 ALTER TABLE public.member_body_measurements  ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.member_condition_progress ENABLE ROW LEVEL SECURITY;
@@ -415,9 +435,10 @@ CREATE POLICY "Trainers can view own points" ON public.trainer_point_ledger
   FOR SELECT TO authenticated USING (trainer_id = (SELECT auth.uid()));
 
 -- 공유 중인 동작은 다른 센터 강사도 둘러볼 수 있다 (쓰기는 여전히 내 센터만).
-DROP POLICY IF EXISTS "Trainers can view shared exercises" ON public.exercise_catalog;
-CREATE POLICY "Trainers can view shared exercises" ON public.exercise_catalog
-  FOR SELECT TO authenticated USING (share_state = 'shared');
+-- 새 정책을 늘리지 않고 기존 공개 동작 정책에 합친다 (같은 역할·동작의 permissive 정책 수 유지).
+DROP POLICY IF EXISTS "Authenticated trainers can view published exercises" ON public.exercise_catalog;
+CREATE POLICY "Authenticated trainers can view published exercises" ON public.exercise_catalog
+  FOR SELECT TO authenticated USING (status = 'published' OR share_state = 'shared');
 
 DROP POLICY IF EXISTS "Trainers can view visible exercise body parts" ON public.exercise_body_parts;
 CREATE POLICY "Trainers can view visible exercise body parts" ON public.exercise_body_parts
@@ -426,5 +447,5 @@ CREATE POLICY "Trainers can view visible exercise body parts" ON public.exercise
     SELECT 1 FROM public.exercise_catalog ec
     WHERE ec.id = exercise_body_parts.exercise_id
       AND (ec.status = 'published' OR ec.share_state = 'shared'
-           OR ec.center_id = public.data_v2_current_center())
+           OR ec.center_id = (SELECT public.data_v2_current_center()))
   ));

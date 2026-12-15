@@ -8,7 +8,10 @@
 -- ─────────────────────────────────────────────────────────────────────────────
 
 -- 11. 정책
-DROP POLICY IF EXISTS "Trainers can view shared exercises" ON public.exercise_catalog;
+DROP POLICY IF EXISTS "Authenticated trainers can view published exercises" ON public.exercise_catalog;
+CREATE POLICY "Authenticated trainers can view published exercises"
+  ON public.exercise_catalog FOR SELECT TO authenticated
+  USING (status = 'published');
 DROP POLICY IF EXISTS "Trainers can view visible exercise body parts" ON public.exercise_body_parts;
 CREATE POLICY "Trainers can view visible exercise body parts" ON public.exercise_body_parts
   FOR SELECT TO authenticated
@@ -31,6 +34,8 @@ DELETE FROM public.exercise_catalog WHERE id IN (SELECT id FROM data_v7_copies);
 DROP TRIGGER IF EXISTS data_v7_guard_exercise_share ON public.exercise_catalog;
 DROP FUNCTION IF EXISTS public.data_v7_guard_exercise_share();
 DROP INDEX IF EXISTS public.exercise_catalog_shared_idx;
+DROP INDEX IF EXISTS public.exercise_catalog_author_idx;
+DROP INDEX IF EXISTS public.exercise_catalog_source_idx;
 ALTER TABLE public.exercise_catalog
   DROP CONSTRAINT IF EXISTS exercise_catalog_not_own_source_chk,
   DROP CONSTRAINT IF EXISTS exercise_catalog_share_center_chk,
@@ -48,6 +53,8 @@ DROP TABLE IF EXISTS public.workout_reviews;
 
 -- 6. 운동 회원 #
 DROP INDEX IF EXISTS public.workouts_member_day_idx;
+DROP INDEX IF EXISTS public.workouts_plan_member_idx;
+DROP INDEX IF EXISTS public.workouts_lesson_member_idx;
 ALTER TABLE public.workouts
   DROP CONSTRAINT IF EXISTS workouts_lesson_member_fk,
   DROP CONSTRAINT IF EXISTS workouts_plan_member_fk;

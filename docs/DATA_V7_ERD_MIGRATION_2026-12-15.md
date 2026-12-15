@@ -90,6 +90,25 @@
 
 `npm run verify`: `node --test` 443개 중 실패 1개 — `data-v2-metrics` 의 주 시작일 기대값(`2026-11-23` 고정)이 오늘 날짜에 따라 어긋나는 **기존 실패**이며 이 변경 전 브랜치에서도 같다. `tsc --noEmit` 통과, `eslint` 오류 0(기존 경고 10).
 
+## 4-1. Supabase 기준 점검 (splinter 린터 · best-practices)
+
+Supabase 공식 데이터베이스 린터(splinter, Supabase Advisor 와 같은 규칙 32개)를 로컬에서 Supabase 기본 권한을 흉내 낸 상태로 돌려, v7 이전 대비 새로 생긴 항목만 봤다. 재실행: `scripts/db-lint/run-splinter.mjs`.
+
+| 점검 | 결과 |
+| --- | --- |
+| 외래키 인덱스(0001) | 1차 14건 → 인덱스 추가 · 중복 FK 제거 후 **0건** |
+| 같은 역할의 permissive 정책 중복(0006) | 공유 동작 정책을 기존 공개 동작 정책에 합쳐 **증가 0** |
+| RLS `auth.uid()` 행마다 평가(0003), search_path 고정(0011), RLS 꺼진 테이블(0013), anon 이 실행 가능한 SECURITY DEFINER(0028) | **새 항목 0** |
+| 로그인한 강사가 실행 가능한 SECURITY DEFINER(0029, WARN) | 새 RPC 7개 — **의도한 것**. 기존 강사 RPC 34개와 같은 방식이고, 함수 안에서 `auth.uid()` 소유권을 확인한다 |
+| 쓰이지 않은 인덱스(0005, INFO) | 새 인덱스 18개 — 빈 DB 라 조회 기록이 없어서 나오는 정상 항목 |
+
+권한 재확인: 새 테이블 7개는 anon 읽기 · 강사 직접 쓰기 불가, v7 RPC 는 anon 실행 불가, 내부 함수(`data_v7_*`)는 강사도 실행 불가.
+
+점검 뒤 바꾼 것:
+- **중복 관계 제거:** 신체 측정 · 몸 상태 경과 · 플랜 대상의 `trainer_id → auth.users` FK 를 뺐다. 소유는 이미 `(member_id, trainer_id) → members`, `(homework_id, trainer_id) → homework` 복합 FK 가 묶고 있고, 강사 계정 삭제도 그 경로로 함께 지워진다.
+- **인덱스:** 복합 FK 순서와 같은 인덱스(운동 · 몸 상태 경과 · 플랜 대상 · 신체 측정), 동작 작성자 · 원본, 운동 확인자, RLS 가 거르는 `trainer_id`.
+- **정책:** 동작_부위 정책의 센터 함수를 `(SELECT …)` 로 감싸 쿼리당 한 번만 평가.
+
 ## 5. 운영 적용 전 점검 (2026-12-15, 집계만 조회)
 
 운영(`qqlztmckqvyhbbnqwoft`, PostgreSQL 17.11)에서 읽기 전용 집계로 확인: 플랜 없는 운동 0, 플랜·예약 회원 불일치 0, 예약당 수업 2줄 이상 0, 몸 상태 0, 센터 동작 0, 공통 라이브러리 이름 중복 0, 알 수 없는 예약 상태 0. → 백필과 키 교체가 막힐 데이터 없음.
