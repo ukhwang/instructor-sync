@@ -1,5 +1,6 @@
 import type { NextConfig } from "next";
 import path from "path";
+import { GLOBAL_SECURITY_HEADERS, TOKEN_ROUTE_SECURITY_HEADERS } from "./lib/security-headers";
 
 const nextConfig: NextConfig = {
   turbopack: {
@@ -15,6 +16,19 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   async headers() {
     return [
+      {
+        source: "/(.*)",
+        headers: GLOBAL_SECURITY_HEADERS,
+      },
+      {
+        // 회원/리포트 비밀 링크: 토큰이 Referer로 외부에 나가지 않도록 차단한다.
+        source: "/h/:path*",
+        headers: TOKEN_ROUTE_SECURITY_HEADERS,
+      },
+      {
+        source: "/report/:path*",
+        headers: TOKEN_ROUTE_SECURITY_HEADERS,
+      },
       {
         // public/ 정적 이미지: 내용이 바뀌면 파일명을 바꾸는 자산만 둔다.
         source: "/exercise-media/:path*",
