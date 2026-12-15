@@ -41,7 +41,7 @@ beforeEach(async () => {
     public.workout_requests, public.lesson_completion_requests, public.homework_submissions,
     public.homework_item_results, public.homework_logs, public.homework_items, public.homework CASCADE;
     TRUNCATE public.lessons CASCADE;
-    TRUNCATE public.member_conditions;`);
+    TRUNCATE public.member_conditions CASCADE;`);
   plan = await seedHomework(db, { trainer: trainerA, member: memberA, exercises: [ex1, ex2], createdDaysAgo: 5 });
 });
 

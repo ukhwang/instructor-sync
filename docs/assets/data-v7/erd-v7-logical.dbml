@@ -1,0 +1,289 @@
+Project 운동숙제 {
+  database_type: 'PostgreSQL'
+  Note: 'ERD v7 — 5W1H (v6 17개 + 공유 2개)'
+}
+
+Table "센터" {
+  "센터번호" integer [pk]
+  "이름" text [not null]
+  "주소" text
+  "구분" text [not null]
+}
+
+Table "회원" {
+  "회원번호" integer [pk]
+  "센터번호" integer [not null]
+  "이름" text [not null]
+  "연락처" text
+  "성별" text
+  "생년월일" date
+}
+
+Table "트레이너" {
+  "트레이너번호" integer [pk]
+  "센터번호" integer [not null]
+  "이름" text [not null]
+  "역할" text
+}
+
+Table "신체_측정" {
+  "회원번호" integer [not null]
+  "순번" integer [not null]
+  "측정일" date [not null]
+  "키_cm" numeric
+  "체중_kg" numeric
+
+  indexes {
+    ("회원번호", "순번") [pk]
+  }
+}
+
+Table "신체_부위" {
+  "부위번호" text [pk]
+  "상위부위번호" text
+  "이름" text [not null]
+}
+
+Table "동작_부위" {
+  "동작번호" integer [not null]
+  "부위번호" text [not null]
+  "역할" text [not null]
+
+  indexes {
+    ("동작번호", "부위번호") [pk]
+  }
+}
+
+Table "회원_몸_상태" {
+  "회원번호" integer [not null]
+  "부위번호" text [not null]
+  "순번" integer [not null]
+  "좌우" text
+  "상태" text [not null]
+  "관리상태" text [not null]
+  "시작일" date [not null]
+  "관리종료일" date
+
+  indexes {
+    ("회원번호", "부위번호", "순번") [pk]
+  }
+}
+
+Table "몸_상태_경과" {
+  "회원번호" integer [not null]
+  "부위번호" text [not null]
+  "순번" integer [not null]
+  "평가일" date [not null]
+  "심한정도" text [not null]
+  "통증점수" integer
+  "가동범위" text
+  "메모" text
+
+  indexes {
+    ("회원번호", "부위번호", "순번", "평가일") [pk]
+  }
+}
+
+Table "수업_예약" {
+  "예약번호" integer [pk]
+  "회원번호" integer [not null]
+  "트레이너번호" integer [not null]
+  "예정시각" timestamptz [not null]
+  "출석상태" text [not null]
+  "사전컨디션" text
+  "사전통증점수" integer
+  "사전체크시각" timestamptz
+
+  indexes {
+    ("예약번호", "회원번호") [unique]
+  }
+}
+
+Table "운동_플랜" {
+  "플랜번호" integer [pk]
+  "트레이너번호" integer [not null]
+  "회원번호" integer [not null]
+  "작성일" date [not null]
+  "종료일" date
+  "상태" text [not null]
+  "메모" text
+
+  indexes {
+    ("플랜번호", "회원번호") [unique]
+  }
+
+  Note: 'How ①'
+}
+
+Table "플랜_대상_상태" {
+  "플랜번호" integer [not null]
+  "회원번호" integer [not null]
+  "부위번호" text [not null]
+  "순번" integer [not null]
+  "목표" text
+
+  indexes {
+    ("플랜번호", "회원번호", "부위번호", "순번") [pk]
+  }
+}
+
+Table "플랜_상세" {
+  "플랜번호" integer [not null]
+  "동작번호" integer [not null]
+  "세트" integer
+  "횟수" integer
+  "시간_초" integer
+  "강도" text
+  "주기" text [not null]
+  "주당횟수" integer
+  "시작일" date [not null]
+  "중단일" date
+
+  indexes {
+    ("플랜번호", "동작번호") [pk]
+  }
+}
+
+Table "운동" {
+  "플랜번호" integer [not null]
+  "회차" integer [not null]
+  "수행일" date [not null]
+  "구분" text [not null]
+  "예약번호" integer [unique]
+  "회원메모" text
+  "컨디션" text
+  "회원번호" integer [not null]
+
+  indexes {
+    ("플랜번호", "회차") [pk]
+    ("플랜번호", "수행일") [unique, note: '부분 유일: ("구분" = \'숙제\'::text)']
+  }
+
+  Note: 'How ②'
+}
+
+Table "운동_상세" {
+  "플랜번호" integer [not null]
+  "회차" integer [not null]
+  "동작번호" integer [not null]
+  "완료여부" boolean [not null]
+  "실제세트" integer
+  "실제횟수" integer
+  "실제시간_초" integer
+  "강도" text
+  "측정값" numeric
+  "통증부위번호" text
+  "통증좌우" text
+  "통증점수" integer
+  "저림" boolean [not null]
+
+  indexes {
+    ("플랜번호", "회차", "동작번호") [pk]
+  }
+}
+
+Table "운동_확인" {
+  "플랜번호" integer [not null]
+  "회차" integer [not null]
+  "확인트레이너번호" integer [not null]
+  "원장한마디" text
+  "확인시각" timestamptz [not null]
+
+  indexes {
+    ("플랜번호", "회차") [pk]
+  }
+}
+
+Table "위험_알림" {
+  "알림번호" integer [pk]
+  "플랜번호" integer [not null]
+  "회차" integer [not null]
+  "동작번호" integer [not null]
+  "사유" text [not null]
+  "발생시각" timestamptz [not null]
+  "담당트레이너번호" integer [not null]
+  "확인시각" timestamptz
+
+  indexes {
+    ("플랜번호", "회차", "동작번호", "사유") [unique]
+  }
+}
+
+Table "동작" {
+  "동작번호" integer [pk]
+  "센터번호" integer [not null]
+  "이름" text [not null]
+  "동작유형" text [not null]
+  "측정단위" text
+  "작성트레이너번호" integer
+  "공개여부" text [not null]
+  "공유일" date
+  "원본동작번호" integer
+}
+
+Table "동작_가져오기" {
+  "가져오기번호" integer [pk]
+  "원본동작번호" integer [not null]
+  "가져간트레이너번호" integer [not null]
+  "복사본동작번호" integer [not null, unique]
+  "가져온일" date [not null]
+
+  indexes {
+    ("원본동작번호", "가져간트레이너번호") [unique]
+  }
+
+  Note: '공유의 How (v7)'
+}
+
+Table "포인트_내역" {
+  "트레이너번호" integer [not null]
+  "순번" integer [not null]
+  "발생일" date [not null]
+  "사유" text [not null]
+  "점수" integer [not null]
+  "가져오기번호" integer [not null]
+
+  indexes {
+    ("트레이너번호", "순번") [pk]
+    ("가져오기번호", "사유") [unique]
+  }
+
+  Note: '트레이너의 위크 엔터티 (v7)'
+}
+
+Ref: "회원"."센터번호" > "센터"."센터번호"
+Ref: "트레이너"."센터번호" > "센터"."센터번호"
+Ref: "신체_측정"."회원번호" > "회원"."회원번호"
+Ref: "신체_부위"."상위부위번호" > "신체_부위"."부위번호"
+Ref: "동작_부위"."동작번호" > "동작"."동작번호"
+Ref: "동작_부위"."부위번호" > "신체_부위"."부위번호"
+Ref: "회원_몸_상태"."회원번호" > "회원"."회원번호"
+Ref: "회원_몸_상태"."부위번호" > "신체_부위"."부위번호"
+Ref: "몸_상태_경과".("회원번호", "부위번호", "순번") > "회원_몸_상태".("회원번호", "부위번호", "순번")
+Ref: "수업_예약"."회원번호" > "회원"."회원번호"
+Ref: "수업_예약"."트레이너번호" > "트레이너"."트레이너번호"
+Ref: "운동_플랜"."트레이너번호" > "트레이너"."트레이너번호"
+Ref: "운동_플랜"."회원번호" > "회원"."회원번호"
+Ref: "플랜_대상_상태".("플랜번호", "회원번호") > "운동_플랜".("플랜번호", "회원번호")
+Ref: "플랜_대상_상태".("회원번호", "부위번호", "순번") > "회원_몸_상태".("회원번호", "부위번호", "순번")
+Ref: "플랜_상세"."플랜번호" > "운동_플랜"."플랜번호"
+Ref: "플랜_상세"."동작번호" > "동작"."동작번호"
+Ref: "운동"."플랜번호" > "운동_플랜"."플랜번호"
+Ref: "운동"."예약번호" > "수업_예약"."예약번호"
+Ref: "운동".("플랜번호", "회원번호") > "운동_플랜".("플랜번호", "회원번호")
+Ref: "운동".("예약번호", "회원번호") > "수업_예약".("예약번호", "회원번호")
+Ref: "운동_상세"."동작번호" > "동작"."동작번호"
+Ref: "운동_상세"."통증부위번호" > "신체_부위"."부위번호"
+Ref: "운동_상세".("플랜번호", "회차") > "운동".("플랜번호", "회차")
+Ref: "운동_확인"."확인트레이너번호" > "트레이너"."트레이너번호"
+Ref: "운동_확인".("플랜번호", "회차") > "운동".("플랜번호", "회차")
+Ref: "위험_알림"."담당트레이너번호" > "트레이너"."트레이너번호"
+Ref: "위험_알림".("플랜번호", "회차", "동작번호") > "운동_상세".("플랜번호", "회차", "동작번호")
+Ref: "동작"."센터번호" > "센터"."센터번호"
+Ref: "동작"."작성트레이너번호" > "트레이너"."트레이너번호"
+Ref: "동작"."원본동작번호" > "동작"."동작번호"
+Ref: "동작_가져오기"."원본동작번호" > "동작"."동작번호"
+Ref: "동작_가져오기"."가져간트레이너번호" > "트레이너"."트레이너번호"
+Ref: "동작_가져오기"."복사본동작번호" > "동작"."동작번호"
+Ref: "포인트_내역"."트레이너번호" > "트레이너"."트레이너번호"
+Ref: "포인트_내역"."가져오기번호" > "동작_가져오기"."가져오기번호"

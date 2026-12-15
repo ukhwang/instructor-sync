@@ -1,8 +1,19 @@
 # 운동숙제 최신 핸드오프
 
 > 문서 상태: **현재 진행 상태 전용**  
-> 갱신일: 2026-12-09  
+> 갱신일: 2026-12-15  
 > 제품 정책은 `PRODUCT_BASELINE.md`, 데이터 기준은 `DATA_INTEGRITY_AND_POSTGRES_MIGRATION.md`가 우선한다.
+
+## 2026-12-15: 데이터 v7 — ERD v7(19개 논리 테이블) DB 구축 1단계 — **구현됨 · 로컬 검증됨 · 운영 미적용 · 앱 미전환**
+
+- 상세: `docs/DATA_V7_ERD_MIGRATION_2026-12-15.md`. ERD 그림 `docs/assets/data-v7/erd-v7.png`.
+- `20261215000000_data_v7_expand.sql`(덧붙이기만) + `20261215010000_data_v7_rules.sql`(키 교체 + 그 키를 쓰는 RPC 4개 수정 + 새 RPC 7개). 롤백 2개.
+- 새 테이블 6개: `member_body_measurements`, `member_condition_progress`, `plan_target_conditions`, `workout_reviews`, `exercise_imports`, `trainer_point_ledger`(+뷰 `trainer_points`). 기존 테이블은 칸 · 제약 · 트리거만 추가.
+- 규칙: 운동은 플랜 · 예약과 같은 회원(복합 FK), 숙제 하루 1줄 · 수업 예약당 1줄(같은 날 2번 가능), 이전 플랜 종료일은 마지막 기록일보다 앞당기지 않음, 통증 +3 알림은 5점 이상, 출석에 결석 · 연기, 몸 상태는 관리 상태 + 경과, 플랜에는 우리 센터 + 공통 라이브러리 동작만, 동작 공유 · 가져오기 · 포인트.
+- 지금 앱이 부르는 RPC 이름 · 인자 · 응답은 그대로. 새 칸은 트리거로 채움(`workouts.member_id`, `workout_reviews`, `care_state`, 경과).
+- 검증: `tests/data-v7.test.mjs` 11개 통과(백필, 같은 회원 FK, 같은 날 수업 2번, 플랜 종료일, 통증 알림, 출석 상태 · 노쇼, 신체 측정, 몸 상태 경과 · 관리 · 플랜 대상, 공유 · 가져오기 · 포인트 멱등, anon 차단, 롤백 후 스키마 동일 · v7 전용 데이터 있으면 롤백 중단). 기존 data v2 테스트는 `TRUNCATE member_conditions` 에 CASCADE 만 추가. `npm run verify` 중 `node --test` 실패 1개는 날짜 고정 기대값 때문인 기존 `data-v2-metrics` 실패(변경 전에도 같음), `tsc` 통과, `eslint` 오류 0.
+- 운영 점검(읽기 전용 집계): 막힐 데이터 0건. **운영 DB에는 적용하지 않았다** — 사용자 요청 시 문서의 적용 순서대로.
+- 남은 일: 앱 화면 전환, `workouts.reviewed_*` · `resolved_on` 정리(contract), 노쇼 자동 처리 예약 작업, 포인트 보상 결정.
 
 ## 2026-12-09: 기본 운동 카탈로그 시드 + 백필 연결 + 원장 RPC anon 권한 회수 — **구현됨 · 로컬 검증됨 · 운영 적용됨 (DB)**
 

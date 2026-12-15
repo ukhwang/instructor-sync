@@ -34,6 +34,7 @@
 
 | 문서 | 상태 | 사용 방법 |
 | --- | --- | --- |
+| [DATA_V7_ERD_MIGRATION_2026-12-15.md](DATA_V7_ERD_MIGRATION_2026-12-15.md) | 실행 기록/2026-12-15 · 운영 미적용 | ERD v7 논리 테이블 ↔ 물리 테이블 대응, v7 규칙·RPC, 운영 적용 순서를 확인할 때 |
 | [STAGE_1_LOCAL_DEMO_BASELINE.md](STAGE_1_LOCAL_DEMO_BASELINE.md) | 로컬 검증 증거/2026-09-12 | 1단계 데모 결과, 알려진 실패, 안전한 재실행·복구 방법 확인 시 |
 | `EXERCISE_HOMEWORK_GO_TO_MARKET_PLAN.md` | 참고/일부 오래됨 | 2026-09-05 당시 구현 감사와 GTM 가설. 날짜·가격·파일럿 수치는 현재 확정값이 아님 |
 | `REVIEW_FRONTEND_FIELD_2026-09-10.md` | 참고/검증 자료 | 프론트·현장 리스크와 제안의 근거를 찾을 때만 읽음 |

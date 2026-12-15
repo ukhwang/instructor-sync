@@ -1,0 +1,109 @@
+# 데이터 v7 — ERD v7(19개 논리 테이블) DB 구축 1단계
+
+> 문서 상태: **실행 기록 · 2026-12-15**
+> 상태: **구현됨 · 로컬 검증됨 · 운영 미적용 · 앱 미전환**
+> 상위 기준: `AGENTS.md` > `DATA_INTEGRITY_AND_POSTGRES_MIGRATION.md` > 이 문서
+
+## 1. 결정
+
+빅데이터설계 수업에서 5W1H로 다시 그린 **ERD v7**을 운동숙제 DB 구조로 확정했다.
+그림: `docs/assets/data-v7/erd-v7.png`. 논리 모델 DBML(한글 이름, dbdiagram.io에 붙여 넣기용): `docs/assets/data-v7/erd-v7-logical.dbml`.
+
+- How ① **운동 플랜**(`homework`) → How ② **운동**(`workouts`). 앞의 How가 다음 How의 Why다.
+- 회원의 몸은 **회원 몸 상태 → 플랜_대상 상태 → 운동 플랜**으로 이어진다 (교수님 피드백 "팔다리 잘린 회원" 해소).
+- 몸 상태는 '해결'되지 않는다. **관리 상태**(관리 중 · 유지 관리 · 관리 종료)를 두고, 평가는 **몸 상태 경과**에 덮어쓰지 않고 쌓는다.
+- 확장: 원장이 등록한 동작을 다른 센터와 **공유**하고, 가져가면 원작자에게 **포인트**를 준다.
+
+이번 단계는 **DB만 덧붙인다.** 지금 앱이 부르는 RPC의 이름·인자·응답 모양은 바뀌지 않는다. 앱 화면을 v7 구조로 바꾸는 일은 다음 단계다.
+
+## 2. ERD v7 → 물리 테이블
+
+| ERD v7 (논리) | 물리 테이블 | 이번 변경 |
+| --- | --- | --- |
+| 센터 | `centers` | 없음 |
+| 트레이너 | `profiles` | 없음 |
+| 회원 | `members` | `sex`, `birth_date` 추가 |
+| 신체 측정 | `member_body_measurements` | **신규** (회원 # + 순번, 하루 1줄) |
+| 신체 부위 | `body_parts` | 없음 (트리 · 자기 참조) |
+| 동작_부위 | `exercise_body_parts` | 공유 동작도 읽기 허용 |
+| 회원 몸 상태 | `member_conditions` | `care_state`, `care_ended_on` 추가. `resolved_on` 은 트리거로 동기화 |
+| 몸 상태 경과 | `member_condition_progress` | **신규** (상태 + 평가일). 기존 심한 정도 변경도 그날 경과로 남김 |
+| 수업 예약 | `lessons` | 상태에 `absent`(결석) · `postponed`(연기) 추가, 연기는 시간 칸을 비움 |
+| 운동 플랜 | `homework` | `(id, member_id)` UNIQUE |
+| 플랜 상세 | `homework_items` | 우리 센터 + 공통 라이브러리 동작만 (트리거) |
+| 플랜_대상 상태 | `plan_target_conditions` | **신규** |
+| 운동 | `workouts` | `member_id` 추가 + 플랜·예약과 같은 회원 복합 FK. 하루 키 변경 |
+| 운동 상세 | `workout_items` | 없음 |
+| 운동 확인 | `workout_reviews` | **신규**. 지금 앱이 쓰는 `workouts.reviewed_*` 를 트리거로 옮겨 적음 |
+| 위험 알림 | `risk_alerts` | +3 상승 알림은 5점 이상일 때만 |
+| 동작 | `exercise_catalog` | `author_trainer_id`, `share_state`, `shared_at`, `source_exercise_id`(자기 참조) |
+| 동작 가져오기 | `exercise_imports` | **신규** (공유의 How) |
+| 포인트 내역 | `trainer_point_ledger` + 뷰 `trainer_points` | **신규**. 잔액은 저장하지 않고 합계로 계산 |
+
+## 3. 마이그레이션
+
+| 파일 | 내용 |
+| --- | --- |
+| `20261215000000_data_v7_expand.sql` | 칸·테이블·복합 FK·RLS·동기화 트리거 추가, 기존 행 백필. 지우거나 이름 바꾸는 것 없음 |
+| `20261215010000_data_v7_rules.sql` | 키 교체와 그 키를 쓰는 RPC 수정을 **한 거래**에서, 새 RPC 추가 |
+| `rollback/20261215010000_data_v7_rules.down.sql` | 원래 함수 본문 · 제약으로 되돌림. v7에서만 가능한 데이터가 있으면 멈춤 |
+| `rollback/20261215000000_data_v7_expand.down.sql` | v7 테이블 · 칸 · 트리거 제거 (rules.down 다음에 실행) |
+
+`20261215010000` 은 생성기로 만들었다. 기존 함수 본문을 원본 마이그레이션에서 그대로 가져오고, 바꿀 줄만 정확히 한 번씩 치환한다. 바뀐 줄에는 `-- v7` 주석이 붙어 있다.
+
+### 바뀐 기존 함수 (응답 모양 그대로)
+
+| 함수 | 바뀐 점 |
+| --- | --- |
+| `set_lesson_status` | `absent`, `postponed` 도 받음 |
+| `submit_workout`, `data_v2_mirror_submission` | 숙제 하루 키: `(homework_id, performed_on) WHERE kind='home'` |
+| `complete_lesson_with_plan` | 수업 키: `(lesson_id) WHERE kind='class'` → 같은 날 수업 2번 가능. 이전 플랜 종료일 = max(기존 규칙, 작성일, 마지막 기록일) |
+| `data_v2_raise_risk_alerts` | `pain_jump` 은 이번 통증 5점 이상일 때만 |
+| `guard_exercise_catalog_version` | 공개된 동작도 공유 칸(`share_state`, `shared_at`)은 바꿀 수 있음. 내용 칸은 여전히 새 버전으로만 |
+
+### 새 RPC (모두 `authenticated` 만 실행, anon 불가)
+
+| RPC | 규칙 |
+| --- | --- |
+| `add_member_body_measurement(member, day, height, weight)` | 내 회원만, 미래 날짜 불가, 같은 날 다시 보내면 그 줄 수정(멱등) |
+| `assess_member_condition(condition, severity, day, pain, rom, note)` | 관리 종료 상태 거절, 시작일 이전·미래 거절. 경과를 쌓고 가장 최근 평가를 현재 심한 정도로 |
+| `set_member_condition_care(condition, state, day)` | 관리 중 ↔ 유지 관리, 관리 종료는 되돌리지 않음 |
+| `set_plan_targets(plan, [{condition_id, goal}])` | 같은 회원의 몸 상태만. 관리 종료 상태는 새로 넣을 수 없음(이미 연결된 것은 유지). 통째로 바꿈 |
+| `share_exercise` / `unshare_exercise` | 내가 등록한 원본만, 부위 1개 이상 필요. 복사본은 공유 불가. 공유 취소해도 이미 가져간 복사본은 남음 |
+| `import_exercise(source)` | 다른 센터의 공유 동작만. 내 센터 소유 복사본(+부위) 생성, 원작자 +1점. 재시도는 같은 복사본을 돌려주고 점수 없음 |
+| `data_v7_auto_no_show(day)` | 지난 '예정' 예약을 노쇼로. **관리자 전용**(anon·authenticated 실행 불가). 예약 작업 연결은 다음 단계 |
+
+플랜에 가져온 복사본이 처음 쓰이면 원작자 +2점(트리거). `(가져오기 #, 사유)` 가 UNIQUE라 같은 근거로 두 번 지급되지 않는다.
+
+## 4. 불변조건과 검증
+
+`tests/data-v7.test.mjs` 11개 — 합성 데이터.
+
+- **소유권:** 운동은 플랜·예약과 같은 회원(복합 FK). 플랜 대상은 같은 회원의 몸 상태만. 신체 측정·평가·관리·플랜 대상·공유는 본인 것만. 포인트 원장은 본인 것만 보임.
+- **원자성:** 가져오기(복사본 + 부위 + 가져오기 기록 + 포인트)는 한 함수 = 한 거래. 키 교체와 RPC 수정도 한 마이그레이션.
+- **멱등성:** 같은 날 측정 재전송 · 같은 공유 · 같은 가져오기 · 같은 대상 목록 → 추가 기록이나 추가 포인트 없음. 노쇼 자동 처리 재실행 0건.
+- **권한 실패:** anon 은 새 테이블 7개 · 강사 RPC 접근 불가. 공유 칸 직접 UPDATE 는 거절(`exercise_share_rpc_only`). 다른 센터 원본으로 플랜을 만들면 거절(`exercise_not_in_center`).
+- **백필:** v7 이전 상태에 데이터를 넣고 적용 → `workouts.member_id` 채움, 해결된 몸 상태는 관리 종료, 경과 첫 줄, 운동 확인 사본.
+- **롤백:** rules.down → expand.down 후 스키마(칸 · 제약 · 인덱스 · 함수 본문 · 트리거 · 정책)가 v7 이전과 정확히 같음. v7 전용 데이터(연기 예약 등)가 있으면 rules.down 이 멈추고 아무것도 지우지 않음.
+
+설계 단계 시뮬레이션(연습용 DB, 한글 이름 스키마): 기존 시나리오 100개 21,522회 호출 · 공유 시나리오 100개 14,421회 호출, 예상과 다른 결과 0건.
+
+`npm run verify`: `node --test` 443개 중 실패 1개 — `data-v2-metrics` 의 주 시작일 기대값(`2026-11-23` 고정)이 오늘 날짜에 따라 어긋나는 **기존 실패**이며 이 변경 전 브랜치에서도 같다. `tsc --noEmit` 통과, `eslint` 오류 0(기존 경고 10).
+
+## 5. 운영 적용 전 점검 (2026-12-15, 집계만 조회)
+
+운영(`qqlztmckqvyhbbnqwoft`, PostgreSQL 17.11)에서 읽기 전용 집계로 확인: 플랜 없는 운동 0, 플랜·예약 회원 불일치 0, 예약당 수업 2줄 이상 0, 몸 상태 0, 센터 동작 0, 공통 라이브러리 이름 중복 0, 알 수 없는 예약 상태 0. → 백필과 키 교체가 막힐 데이터 없음.
+
+**운영 적용은 하지 않았다.** 사용자가 PR 확인 후 별도로 요청하면 적용한다. 순서:
+
+1. 적용 전 백업 스키마(`backup_20261215`)에 바뀌는 테이블 사본.
+2. `execute_sql` 로 `20261215000000` → `20261215010000` 순서 실행, `schema_migrations` 에 파일명 그대로 기록(이력 = 저장소 파일 1:1).
+3. 오류·중복이 나오면 즉시 멈추고 rules.down → expand.down.
+4. 확인: 함수 본문 md5 = 저장소, 행 수 불변, 새 테이블 RLS · anon 권한, Advisor.
+
+## 6. 남은 일 (다음 단계)
+
+- **앱 전환:** 몸 상태 화면(관리 상태 · 경과 그래프), 플랜 만들 때 대상 몸 상태 고르기, 신체 측정 입력, 출석 상태 결석 · 연기 버튼, 동작 공유 · 가져오기 · 포인트 화면.
+- 앱 전환 뒤 정리(contract): `workouts.reviewed_*` → `workout_reviews` 로 일원화, `member_conditions.resolved_on` · `severity` 의 역할 정리.
+- `data_v7_auto_no_show` 를 매일 돌릴 예약 작업(pg_cron 또는 Edge Function) — 운영 적용 결정 필요.
+- 포인트로 무엇을 줄지(메리트)는 제품 결정 사항. 지금은 기록만 한다.
