@@ -216,10 +216,14 @@ export function ReviewQueueSection({
                               type="button"
                               disabled={busy !== null}
                               onClick={() => void ack(alert.id)}
-                              className="flex min-h-9 items-center gap-1 rounded-full bg-rose-600 px-3 text-[12px] font-bold text-white transition-transform active:scale-[0.97] disabled:opacity-60"
+                              className={cn(
+                                "flex min-h-9 items-center gap-1 rounded-full px-3 text-[12px] font-bold transition-transform active:scale-[0.97] disabled:opacity-60",
+                                alert.correctedAt ? "bg-rose-100 text-rose-800" : "bg-rose-600 text-white",
+                              )}
                             >
                               <AlertTriangle className="size-3.5" aria-hidden />
-                              {RISK_REASON_LABEL[alert.reason] ?? alert.reason} · 확인
+                              {RISK_REASON_LABEL[alert.reason] ?? alert.reason}
+                              {alert.correctedAt ? " · 회원이 정정함" : ""} · 확인
                             </button>
                           </li>
                         ))}

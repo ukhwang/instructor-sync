@@ -292,8 +292,10 @@ async function runScenario(sn, baseDump, startDay) {
           const last = [...p.records].sort().pop() ?? null;
           const cands = [p.ends && p.ends < addDays(day, -1) ? p.ends : addDays(day, -1), p.created, last].filter(Boolean).sort();
           p.state = 'ended'; p.ends = cands[cands.length - 1];
+          p.expires = Math.min(p.expires, D(addDays(p.ends, 8))); // v7: 끝난 플랜 링크는 종료일 + 7일까지
         }
-        plans.set(pid, { member: m.id, trainer: t.id, created: day, expires: Date.parse(payload.token_expires_at), state: 'active', ends: null,
+        // v7: 진행 중 플랜 링크는 만든 시각 + 180일 이상
+        plans.set(pid, { member: m.id, trainer: t.id, created: day, expires: Math.max(Date.parse(payload.token_expires_at), Date.now() + 180 * 86400e3), state: 'active', ends: null,
           items: new Set(planIds), token: payload.token, records: new Set() });
         m.plans.push(pid);
         for (const id of planIds) {
@@ -485,6 +487,11 @@ async function runScenario(sn, baseDump, startDay) {
     ['같은 원장 예약 시간 겹침 없음', `SELECT count(*) FROM public.lessons a JOIN public.lessons b ON a.trainer_id = b.trainer_id AND a.id < b.id AND a.status NOT IN ('cancelled','postponed') AND b.status NOT IN ('cancelled','postponed') AND tstzrange(a.starts_at, a.ends_at) && tstzrange(b.starts_at, b.ends_at)`],
     ['통증 7↑ 인데 pain_high 알림 없음', `SELECT count(*) FROM public.workout_items wi WHERE wi.pain_score >= 7 AND NOT EXISTS (SELECT 1 FROM public.risk_alerts r WHERE r.workout_item_id = wi.id AND r.reason = 'pain_high')`],
     ['저림인데 numbness 알림 없음', `SELECT count(*) FROM public.workout_items wi WHERE wi.numbness AND NOT EXISTS (SELECT 1 FROM public.risk_alerts r WHERE r.workout_item_id = wi.id AND r.reason = 'numbness')`],
+    ['정정 표시 = 지금 값이 알림 조건에 안 맞음', `SELECT count(*) FROM public.risk_alerts r JOIN public.workout_items wi ON wi.id = r.workout_item_id
+      WHERE (r.corrected_at IS NOT NULL) <> NOT ((r.reason = 'pain_high' AND COALESCE(wi.pain_score, 0) >= 7)
+        OR (r.reason = 'pain_jump' AND COALESCE(wi.pain_score, 0) >= 5) OR (r.reason = 'numbness' AND wi.numbness))`],
+    ['진행 중 플랜 링크 180일 이상', `SELECT count(*) FROM public.homework WHERE plan_state = 'active' AND revoked_at IS NULL AND token_expires_at < created_at + interval '180 days'`],
+    ['끝난 플랜 링크는 종료일 + 7일 이내', `SELECT count(*) FROM public.homework WHERE plan_state = 'ended' AND ends_on IS NOT NULL AND token_expires_at > ((ends_on + 8)::timestamp AT TIME ZONE 'Asia/Seoul')`],
     ['알림 원장 = 운동 원장', `SELECT count(*) FROM public.risk_alerts r JOIN public.workout_items wi ON wi.id = r.workout_item_id JOIN public.workouts w ON w.id = wi.workout_id WHERE r.trainer_id <> w.trainer_id`],
     ['운동 확인 = 확인된 운동 (1:1)', `SELECT (SELECT count(*) FROM public.workouts WHERE reviewed_at IS NOT NULL) - (SELECT count(*) FROM public.workout_reviews wr JOIN public.workouts w ON w.id = wr.workout_id WHERE wr.reviewed_at = w.reviewed_at AND wr.comment IS NOT DISTINCT FROM w.trainer_comment)`],
     ['관리 종료 ⇔ resolved_on', `SELECT count(*) FROM public.member_conditions WHERE (care_state = 'ended') <> (resolved_on IS NOT NULL)`],
@@ -530,10 +537,7 @@ async function runScenario(sn, baseDump, startDay) {
   inv['RLS: 회원(anon)은 테이블 직접 조회 불가'] = anonOpen;
 
   const rows = {};
-  rows['정정 후에도 남은 알림(통증·저림 고쳐 다시 보냄)'] = await one(`SELECT count(*) FROM public.risk_alerts r JOIN public.workout_items wi ON wi.id = r.workout_item_id
-    WHERE (r.reason = 'pain_high' AND COALESCE(wi.pain_score, 0) < 7) OR (r.reason = 'numbness' AND NOT wi.numbness)
-       OR (r.reason = 'pain_jump' AND COALESCE(wi.pain_score, 0) < 5)`);
-  // 알림이 생긴 순간의 규칙(7점↑ · 저림 · 5점↑ 이면서 +3)은 tests/data-v7.test.mjs 가 확인한다. 여기서는 정정으로 값이 바뀐 뒤 남은 알림을 센다.
+  rows['회원이 정정한 알림'] = await one(`SELECT count(*) FROM public.risk_alerts WHERE corrected_at IS NOT NULL`);
   for (const t of ['lessons', 'homework', 'homework_items', 'workouts', 'workout_items', 'workout_reviews', 'risk_alerts', 'member_conditions',
     'member_condition_progress', 'plan_target_conditions', 'member_body_measurements', 'exercise_imports', 'trainer_point_ledger']) rows[t] = await one(`SELECT count(*) FROM public.${t}`);
   rows['같은 날 수업 2줄'] = await one(`SELECT count(*) FROM (SELECT 1 FROM public.workouts WHERE kind = 'class' GROUP BY homework_id, performed_on HAVING count(*) > 1) x`);

@@ -166,6 +166,35 @@ test('an old plan link cannot record days after that plan ended', async () => {
   assert.equal((await one(`SELECT count(*)::int n FROM public.workouts WHERE homework_id=$1`, [old.hw])).n, 1);
 });
 
+// ── 3-2. 링크는 플랜을 따라간다 · 정정된 기록의 알림 ───────────────────────────
+test('an active plan link stays open; once the plan ends it closes seven days after the end date', async () => {
+  const p = await seedHomework(db, { trainer: trainerB, member: memberB });
+  await db.query(`UPDATE public.homework SET token_expires_at = now() + interval '3 days' WHERE id = $1`, [p.hw]);
+  const exp = async () => (await one(`SELECT token_expires_at >= created_at + interval '180 days' AS long,
+    (token_expires_at AT TIME ZONE 'Asia/Seoul')::text AS seoul FROM public.homework WHERE id = $1`, [p.hw]));
+  assert.equal((await exp()).long, true, '진행 중이면 짧게 줄여도 180일 유지');
+  await db.query(`UPDATE public.homework SET plan_state = 'ended', ends_on = DATE '2026-12-01' WHERE id = $1`, [p.hw]);
+  assert.equal((await exp()).seoul, '2026-12-09 00:00:00', '종료일 + 7일 끝');
+  await db.query(`UPDATE public.homework SET revoked_at = now(), token_expires_at = now() + interval '1 year' WHERE id = $1`, [p.hw]);
+  assert.equal((await exp()).long, true, '회수된 링크는 트리거가 건드리지 않음');
+});
+
+test('correcting a pain or numbness entry marks its alert as corrected instead of deleting it', async () => {
+  const ex = await seedExercise(db, { name: `Synthetic correction move ${uuid()}` });
+  const p = await seedHomework(db, { trainer: trainerB, member: memberB, exercises: [ex] });
+  const submit = (item) => db.query('SELECT public.submit_workout($1,$2::date,$3::jsonb,$4,$5,$6::uuid) AS result',
+    [p.token, today, JSON.stringify([{ exercise_id: ex, completed: true, ...item }]), 'hurt', null, uuid()]).then((r) => r.rows[0].result);
+  assert.equal((await submit({ pain_score: 8, pain_body_part_id: 'knee', numbness: true })).success, true);
+  const alerts = async () => (await rows(`SELECT r.reason, r.corrected_at IS NOT NULL AS corrected FROM public.risk_alerts r
+    JOIN public.workout_items wi ON wi.id = r.workout_item_id JOIN public.workouts w ON w.id = wi.workout_id
+    WHERE w.homework_id = $1 ORDER BY r.reason`, [p.hw]));
+  assert.deepEqual(await alerts(), [{ reason: 'numbness', corrected: false }, { reason: 'pain_high', corrected: false }]);
+  assert.equal((await submit({ pain_score: 3, pain_body_part_id: 'knee', numbness: false })).success, true);
+  assert.deepEqual(await alerts(), [{ reason: 'numbness', corrected: true }, { reason: 'pain_high', corrected: true }], '지우지 않고 정정 표시');
+  assert.equal((await submit({ pain_score: 9, pain_body_part_id: 'knee', numbness: false })).success, true);
+  assert.deepEqual(await alerts(), [{ reason: 'numbness', corrected: true }, { reason: 'pain_high', corrected: false }], '다시 맞으면 표시 해제');
+});
+
 // ── 4. 통증 +3 알림은 5점 이상일 때만 ────────────────────────────────────────
 test('a +3 pain rise raises pain_jump only when the new score is 5 or more', async () => {
   const ex = await seedExercise(db, { name: `Synthetic pain move ${uuid()}` });
@@ -377,11 +406,12 @@ async function schemaSnapshot(target) {
   };
 }
 
-test('rolling back rules then expand restores the pre-v7 schema exactly', async () => {
+test('rolling back link/alert rules, rules, then expand restores the pre-v7 schema exactly', async () => {
   const base = await createDb({ upTo: BEFORE_V7 });
   const full = await createDb();
   try {
     const expected = await schemaSnapshot(base);
+    await full.exec(rollback('20261215020000_data_v7_link_and_alert_rules.down.sql'));
     await full.exec(rollback('20261215010000_data_v7_rules.down.sql'));
     await full.exec(rollback('20261215000000_data_v7_expand.down.sql'));
     const actual = await schemaSnapshot(full);

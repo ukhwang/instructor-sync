@@ -425,9 +425,14 @@ export async function getReviewQueue(): Promise<ReviewQueueResult> {
 
     const items = (itemResult.data ?? []) as ItemRow[];
     const itemIds = items.map((row) => row.id);
-    const alertResult = itemIds.length
-      ? await supabase.from("risk_alerts").select("id,workout_item_id,reason,acked_at").in("workout_item_id", itemIds)
+    // corrected_at 은 데이터 v7(20261215020000) 이후 칸이다. 아직 적용 전인 DB 에서는 없이 다시 읽는다.
+    const readAlerts = (columns: string) => supabase.from("risk_alerts").select(columns).in("workout_item_id", itemIds);
+    let alertResult: { data: unknown[] | null; error: { code?: string | null; message?: string | null } | null } = itemIds.length
+      ? await readAlerts("id,workout_item_id,reason,acked_at,corrected_at")
       : { data: [], error: null };
+    if (alertResult.error?.code === "42703" || /corrected_at/.test(alertResult.error?.message ?? "")) {
+      alertResult = await readAlerts("id,workout_item_id,reason,acked_at");
+    }
     if (isMissing(alertResult.error)) return empty;
     if (alertResult.error) throw asDataAccessError("loop.reviewQueue.alerts", alertResult.error);
 
@@ -436,11 +441,12 @@ export async function getReviewQueue(): Promise<ReviewQueueResult> {
       workout_item_id: string;
       reason: string;
       acked_at: string | null;
+      corrected_at?: string | null;
     }>;
     const alertsByItem = new Map<string, ReviewWorkout["alerts"]>();
     for (const alert of alerts) {
       const list = alertsByItem.get(alert.workout_item_id) ?? [];
-      list.push({ id: alert.id, reason: alert.reason, ackedAt: alert.acked_at });
+      list.push({ id: alert.id, reason: alert.reason, ackedAt: alert.acked_at, correctedAt: alert.corrected_at ?? null });
       alertsByItem.set(alert.workout_item_id, list);
     }
 
