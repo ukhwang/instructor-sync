@@ -30,7 +30,8 @@ export interface DemoLoopWorkout {
   note: string | null;
   reviewed: boolean;
   comment: string | null;
-  alerts: Array<{ id: string; reason: string; ackedAt: string | null }>;
+  /** correctedAt: 회원이 통증·저림을 고쳐 다시 보내 알림 조건이 더는 맞지 않음 (데이터 v7). 알림은 남긴다. */
+  alerts: Array<{ id: string; reason: string; ackedAt: string | null; correctedAt?: string | null }>;
 }
 
 export interface DemoLoopPlan {

@@ -59,7 +59,8 @@ const LOOP_REASON_MESSAGE: Record<string, string> = {
   invalid_class_items: "동작 기록 형식이 맞지 않아요.",
   invalid_plan: "숙제 내용을 다시 확인해주세요.",
   lesson_not_found: "수업을 찾을 수 없어요.",
-  invalid_status: "이미 취소·노쇼 처리된 수업이에요.",
+  invalid_status: "이미 취소·노쇼·결석·연기 처리된 수업이에요.",
+  plan_ended: "새 숙제가 나왔어요. 원장님이 보낸 최신 링크로 기록해주세요.",
   plan_required: "숙제를 먼저 만들어 주세요.",
   request_payload_conflict: "같은 요청이 다른 내용으로 저장됐어요. 화면을 새로고침 해주세요.",
   invalid_request_id: "요청 정보가 올바르지 않아요.",
@@ -424,9 +425,14 @@ export async function getReviewQueue(): Promise<ReviewQueueResult> {
 
     const items = (itemResult.data ?? []) as ItemRow[];
     const itemIds = items.map((row) => row.id);
-    const alertResult = itemIds.length
-      ? await supabase.from("risk_alerts").select("id,workout_item_id,reason,acked_at").in("workout_item_id", itemIds)
+    // corrected_at 은 데이터 v7(20261215020000) 이후 칸이다. 아직 적용 전인 DB 에서는 없이 다시 읽는다.
+    const readAlerts = (columns: string) => supabase.from("risk_alerts").select(columns).in("workout_item_id", itemIds);
+    let alertResult: { data: unknown[] | null; error: { code?: string | null; message?: string | null } | null } = itemIds.length
+      ? await readAlerts("id,workout_item_id,reason,acked_at,corrected_at")
       : { data: [], error: null };
+    if (alertResult.error?.code === "42703" || /corrected_at/.test(alertResult.error?.message ?? "")) {
+      alertResult = await readAlerts("id,workout_item_id,reason,acked_at");
+    }
     if (isMissing(alertResult.error)) return empty;
     if (alertResult.error) throw asDataAccessError("loop.reviewQueue.alerts", alertResult.error);
 
@@ -435,11 +441,12 @@ export async function getReviewQueue(): Promise<ReviewQueueResult> {
       workout_item_id: string;
       reason: string;
       acked_at: string | null;
+      corrected_at?: string | null;
     }>;
     const alertsByItem = new Map<string, ReviewWorkout["alerts"]>();
     for (const alert of alerts) {
       const list = alertsByItem.get(alert.workout_item_id) ?? [];
-      list.push({ id: alert.id, reason: alert.reason, ackedAt: alert.acked_at });
+      list.push({ id: alert.id, reason: alert.reason, ackedAt: alert.acked_at, correctedAt: alert.corrected_at ?? null });
       alertsByItem.set(alert.workout_item_id, list);
     }
 

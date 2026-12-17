@@ -41,7 +41,7 @@ beforeEach(async () => {
     public.workout_requests, public.lesson_completion_requests, public.homework_submissions,
     public.homework_item_results, public.homework_logs, public.homework_items, public.homework CASCADE;
     TRUNCATE public.lessons CASCADE;
-    TRUNCATE public.member_conditions;`);
+    TRUNCATE public.member_conditions CASCADE;`);
   plan = await seedHomework(db, { trainer: trainerA, member: memberA, exercises: [ex1, ex2], createdDaysAgo: 5 });
 });
 
@@ -95,7 +95,8 @@ test('same day resubmission replaces the day record instead of adding a row', as
 
 for (const [label, setup, token, reason] of [
   ['unknown', null, 'no-such-token', 'not_found'],
-  ['expired', "UPDATE public.homework SET token_expires_at = now() - interval '1 second'", 'plan', 'expired'],
+  // v7: 진행 중 플랜의 링크는 만료되지 않는다. 플랜이 끝나고 7일이 지나면 만료된다.
+  ['expired', "UPDATE public.homework SET plan_state = 'ended', ends_on = CURRENT_DATE - 10, token_expires_at = now() - interval '1 second'", 'plan', 'expired'],
   ['revoked', 'UPDATE public.homework SET revoked_at = now()', 'plan', 'revoked'],
 ]) test(`${label} token is rejected before any write`, async () => {
   if (setup) await db.exec(setup);

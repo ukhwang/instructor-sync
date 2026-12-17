@@ -95,7 +95,9 @@ test('중단된 동작·회수·만료 토큰은 응답에서 빠지거나 거�
   await db.query(`UPDATE public.homework SET revoked_at = now(), status = 'revoked' WHERE id = $1`, [plan.hw]);
   assert.equal((await openLoop(plan.token)).reason, 'revoked');
 
-  await db.query(`UPDATE public.homework SET revoked_at = NULL, status = 'sent', token_expires_at = now() - interval '1 day' WHERE id = $1`, [plan.hw]);
+  // v7: 진행 중 플랜의 링크는 만료되지 않는다. 끝난 지 7일 지난 플랜으로 만료를 만든다.
+  await db.query(`UPDATE public.homework SET revoked_at = NULL, status = 'sent', plan_state = 'ended', ends_on = CURRENT_DATE - 10,
+    token_expires_at = now() - interval '1 day' WHERE id = $1`, [plan.hw]);
   assert.equal((await openLoop(plan.token)).reason, 'expired');
 
   assert.equal((await openLoop('없는-토큰')).reason, 'not_found');
