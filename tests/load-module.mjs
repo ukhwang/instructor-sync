@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -26,7 +26,9 @@ export function loadModule(relativePath, mocks = {}, cache = new Map()) {
       const resolved = specifier.startsWith('@/')
         ? path.resolve(root, specifier.slice(2))
         : path.resolve(path.dirname(filename), specifier);
-      return loadModule(`${resolved}.ts`, mocks, cache);
+      // .ts 가 없으면 .tsx (클라이언트 컴포넌트) 를 찾는다.
+      const file = existsSync(`${resolved}.ts`) || !existsSync(`${resolved}.tsx`) ? `${resolved}.ts` : `${resolved}.tsx`;
+      return loadModule(file, mocks, cache);
     }
     return require(specifier);
   };

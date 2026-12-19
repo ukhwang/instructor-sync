@@ -21,11 +21,54 @@ export interface MediaClipChannel {
   unlocked: boolean;
   /** 재생을 시도한 클립 URL */
   clip: string | null;
+  /** 실험 로그: 지금 붙어 있는 `playing` 리스너를 떼는 함수 */
+  detachPlaying?: (() => void) | null;
 }
 
 export interface PlayOptions {
   /** 재생이 거부됐을 때(오디오 잠금 등) 호출 — AudioBuffer/말하기 폴백용 */
   onRejected?: () => void;
+  /**
+   * 실험 로그용: 이 클립이 실제로 소리를 내기 시작했을 때(`playing` 이벤트).
+   * 재생 동작은 바꾸지 않고 듣기만 한다. 다음 클립을 틀거나 채널을 멈추면 떨어진다.
+   * 같은 요청에서 두 번 불리면 소리가 두 번 난 것(중복 재생)이다.
+   */
+  onPlaying?: () => void;
+}
+
+function detachPlaying(channel: MediaClipChannel): void {
+  const detach = channel.detachPlaying;
+  channel.detachPlaying = null;
+  if (detach) {
+    try {
+      detach();
+    } catch {
+      // ignore
+    }
+  }
+}
+
+function attachPlaying(channel: MediaClipChannel, onPlaying: (() => void) | undefined): void {
+  detachPlaying(channel);
+  if (!onPlaying) return;
+  const el = channel.element as HTMLAudioElement & {
+    addEventListener?: HTMLAudioElement["addEventListener"];
+    removeEventListener?: HTMLAudioElement["removeEventListener"];
+  };
+  if (typeof el.addEventListener !== "function") return;
+  const handler = () => {
+    try {
+      onPlaying();
+    } catch {
+      // 로그 실패가 재생을 막으면 안 된다.
+    }
+  };
+  try {
+    el.addEventListener("playing", handler);
+    channel.detachPlaying = () => el.removeEventListener?.("playing", handler);
+  } catch {
+    channel.detachPlaying = null;
+  }
 }
 
 let cueChannel: MediaClipChannel | null = null;
@@ -94,6 +137,8 @@ export function primeMediaChannels(): boolean {
 function primeChannel(channel: MediaClipChannel): boolean {
   if (channel.unlocked) return true;
   const el = channel.element;
+  // 무음 잠금 해제 재생이 지난 카운트의 '소리 남'으로 잡히지 않게 한다.
+  detachPlaying(channel);
   try {
     // unlock 중이라는 표시가 남아 있는 동안에만 스스로 멈춘다.
     // (그 사이 실제 재생이 시작되면 playClip 이 표시를 지워 멈추지 않는다)
@@ -151,6 +196,7 @@ function setClip(channel: MediaClipChannel, url: string): void {
 function playUrl(channel: MediaClipChannel, url: string, options?: PlayOptions): void {
   const el = channel.element;
   setClip(channel, url);
+  attachPlaying(channel, options?.onPlaying);
   try {
     const played = el.play();
     if (played && typeof played.then === "function") {
@@ -170,6 +216,7 @@ export function stopChannel(channel: MediaClipChannel | null): void {
   if (!channel) return;
   const el = channel.element;
   el.onended = null;
+  detachPlaying(channel);
   try {
     el.pause();
     el.currentTime = 0;
@@ -214,7 +261,9 @@ export function playCountClips(count: number, options?: PlayOptions): boolean {
       channel.element.onended = null;
       return;
     }
-    playUrl(channel, urls[index++], options);
+    // 소리 시작 시각은 첫 클립(십 단위)만 잰다. 이어 붙는 클립은 같은 카운트다.
+    const clipOptions = index === 0 ? options : options ? { ...options, onPlaying: undefined } : options;
+    playUrl(channel, urls[index++], clipOptions);
   };
   if (urls.length > 1) {
     channel.element.onended = () => {

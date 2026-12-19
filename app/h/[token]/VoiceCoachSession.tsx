@@ -18,8 +18,17 @@ import {
   stopCountMedia,
   stopCueMedia,
 } from "@/lib/voice-coach/media-audio";
+import {
+  createVoiceLogger,
+  readVoiceExperimentConfig,
+  type OutputKind,
+  type VoiceExperimentConfig,
+  type VoiceLogger,
+  type VoiceRequestHandle,
+} from "@/lib/voice-coach/voice-log";
 import type { HomeworkItem, VoiceCoachSummary } from "@/lib/types";
 import { useChekiStore } from "@/stores/cheki-store";
+import { VoiceExperimentPanel } from "./VoiceExperimentPanel";
 
 type BeepKind = "start" | "tick" | "rest" | "done";
 type CoachPhase = "ready" | "work" | "rest" | "prepare";
@@ -81,25 +90,73 @@ function playBeep(ctx: AudioContext, kind: BeepKind) {
   }
 }
 
-function speakCue(text: string, cancelPending = true) {
-  if (typeof window === "undefined" || !window.speechSynthesis || !text.trim()) return;
+/** 실험 로그용 말하기 합성 훅 (재생 동작은 그대로, 시작·실패만 듣는다) */
+interface SpeechHooks {
+  onStart?: () => void;
+  onError?: (error: string) => void;
+}
+
+/** 말하기를 요청했으면 true. 합성을 못 쓰는 환경이면 false. */
+function speakCue(text: string, cancelPending = true, hooks?: SpeechHooks): boolean {
+  if (typeof window === "undefined" || !window.speechSynthesis || !text.trim()) return false;
   try {
     if (cancelPending) window.speechSynthesis.cancel();
     const u = new SpeechSynthesisUtterance(text.trim());
     u.lang = "ko-KR";
     u.rate = 0.95;
+    if (hooks?.onStart) u.onstart = () => hooks.onStart?.();
+    if (hooks?.onError) {
+      u.onerror = (event) => hooks.onError?.(String((event as SpeechSynthesisErrorEvent).error ?? "error"));
+    }
     window.speechSynthesis.speak(u);
+    return true;
   } catch {
     // TTS is optional
+    return false;
   }
+}
+
+function speechHooks(handle: VoiceRequestHandle | null): SpeechHooks | undefined {
+  if (!handle) return undefined;
+  return {
+    onStart: () => handle.played("tts"),
+    onError: (error) => handle.failed(error === "canceled" || error === "interrupted" ? "canceled" : "error"),
+  };
 }
 
 const KOREAN_REP_COUNTS = ["", "하나", "둘", "셋", "넷", "다섯", "여섯", "일곱", "여덟", "아홉", "열"];
 
 /** 카운트 오디오를 못 쓸 때만 쓰는 폴백. */
-function speakRepCount(count: number, cancelPending = false) {
-  speakCue(KOREAN_REP_COUNTS[count] ?? String(count), cancelPending);
+function speakRepCount(count: number, cancelPending = false, hooks?: SpeechHooks): boolean {
+  return speakCue(KOREAN_REP_COUNTS[count] ?? String(count), cancelPending, hooks);
 }
+
+const DISABLED_EXPERIMENT: VoiceExperimentConfig = {
+  enabled: false,
+  voice: "on",
+  forceTts: false,
+  beep: "on",
+  output: "unknown",
+  tag: null,
+  browser: "other",
+  os: "other",
+};
+
+function readExperimentFromLocation(): VoiceExperimentConfig {
+  try {
+    if (typeof window === "undefined") return DISABLED_EXPERIMENT;
+    return readVoiceExperimentConfig(window.location.search, window.navigator?.userAgent ?? "");
+  } catch {
+    return DISABLED_EXPERIMENT;
+  }
+}
+
+const OUTPUT_CHOICES: { value: OutputKind; label: string }[] = [
+  { value: "speaker", label: "폰 스피커" },
+  { value: "bluetooth", label: "블루투스" },
+  { value: "wired", label: "유선" },
+  { value: "unknown", label: "모름" },
+];
 
 /**
  * 제스처 안에서 동기적으로 호출해야 하는 무음 펄스.
@@ -222,6 +279,21 @@ export function VoiceCoachSession({
   const [soundLocked, setSoundLocked] = useState(!audioCtx || audioCtx.state !== "running");
   const [coachCue, setCoachCue] = useState<string | null>(null);
   const [countAudio, setCountAudio] = useState<CountAudioStatus>("idle");
+  // 실험 모드(URL 에 ?exp=1, ?voice=off, ?forceTts=1 등이 있을 때만). 일반 회원 화면은 그대로.
+  const [experiment] = useState<VoiceExperimentConfig>(readExperimentFromLocation);
+  const [output, setOutput] = useState<OutputKind>(experiment.output);
+  const [experimentEnd, setExperimentEnd] = useState<
+    { reason: "finished" | "closed"; summary?: VoiceCoachSummary } | null
+  >(null);
+  const loggerRef = useRef<VoiceLogger | null>(null);
+  if (experiment.enabled && loggerRef.current === null) {
+    loggerRef.current = createVoiceLogger(experiment);
+  }
+  const voiceOff = experiment.enabled && experiment.voice === "off";
+  const forceTts = experiment.enabled && experiment.forceTts;
+  const beepOff = experiment.enabled && experiment.beep === "off";
+  /** 지금 블록(세트, 양쪽 동작은 한쪽)의 로그 번호 */
+  const blockIndexRef = useRef<number | null>(null);
 
   const pausedRef = useRef(false);
   const resumeAttemptRef = useRef(0);
@@ -285,56 +357,127 @@ export function VoiceCoachSession({
    *
    * 재생 순서: HTML5 <audio>(미디어 채널) → AudioBuffer → 말하기 합성.
    */
-  const fallbackCue = useCallback((cue: string, cancelPending: boolean) => {
+  const fallbackCue = useCallback((cue: string, cancelPending: boolean, handle: VoiceRequestHandle | null = null) => {
     const ctx = ctxRef.current;
     if (ctx && ctx.state === "running") {
       const sources = playCueAudio(ctx, cueBankRef.current, cue);
       if (sources) {
         if (cancelPending) stopCountAudio(cueSourcesRef.current);
         cueSourcesRef.current.push(...sources);
+        handle?.played("buffer", ctx);
         return;
       }
     }
-    speakCue(cue, cancelPending);
+    handle?.fallback("tts");
+    if (!speakCue(cue, cancelPending, speechHooks(handle))) {
+      handle?.fallback("none");
+      handle?.failed("error");
+    }
   }, []);
+
+  /** 실험 로그: 지금 위치로 음성 요청 1건을 연다(실험 모드가 아니면 null). */
+  const openVoiceRequest = useCallback(
+    (type: "count" | "cue", extra: { countIndex?: number; isLast?: boolean; text?: string }) => {
+      const logger = loggerRef.current;
+      if (!logger) return null;
+      try {
+        return logger.request({
+          type,
+          itemIndex: itemIndexRef.current,
+          setIndex: blockIndexRef.current,
+          itemSet: setIndexRef.current,
+          side: sideRef.current,
+          countIndex: extra.countIndex ?? null,
+          isLast: extra.isLast,
+          text: extra.text ?? null,
+          source: forceTts ? "tts" : "media",
+          ctx: ctxRef.current,
+        });
+      } catch {
+        return null;
+      }
+    },
+    [forceTts],
+  );
 
   const say = useCallback((text: string, cancelPending = true) => {
     const cue = text.trim();
     if (!cue) return;
+    // 실험: 음성 끄기 모드는 안내 음성을 내지 않는다(화면 문구는 그대로).
+    if (voiceOff) return;
+    const handle = openVoiceRequest("cue", { text: cue });
+    // 실험: 강제 TTS — 사전 녹음 대신 말하기 합성으로만 낸다.
+    if (forceTts) {
+      if (!speakCue(cue, cancelPending, speechHooks(handle))) {
+        handle?.fallback("none");
+        handle?.failed("error");
+      }
+      return;
+    }
     // 1순위: HTML5 <audio> — 아이폰 무음 스위치에서도 들린다.
     // 재생이 거부되면 AudioBuffer → 말하기 순으로 폴백한다.
     if (
       playCueClip(cue, {
         cancel: cancelPending,
-        onRejected: () => fallbackCue(cue, cancelPending),
+        onRejected: () => {
+          handle?.fallback("buffer");
+          fallbackCue(cue, cancelPending, handle);
+        },
+        onPlaying: handle ? () => handle.played("media", ctxRef.current) : undefined,
       })
     ) {
       return;
     }
-    fallbackCue(cue, cancelPending);
-  }, [fallbackCue]);
+    handle?.fallback("buffer");
+    fallbackCue(cue, cancelPending, handle);
+  }, [fallbackCue, forceTts, openVoiceRequest, voiceOff]);
 
   /** AudioBuffer → 말하기 폴백 (미디어 채널 재생이 거부됐을 때) */
-  const fallbackCount = useCallback((rep: number) => {
+  const fallbackCount = useCallback((rep: number, handle: VoiceRequestHandle | null = null) => {
     const ctx = ctxRef.current;
     if (ctx && ctx.state === "running") {
       const sources = playCountAudio(ctx, bankRef.current, rep);
       if (sources) {
         countSourcesRef.current.push(...sources);
+        handle?.played("buffer", ctx);
         return;
       }
     }
-    speakRepCount(rep);
+    handle?.fallback("tts");
+    if (!speakRepCount(rep, false, speechHooks(handle))) {
+      handle?.fallback("none");
+      handle?.failed("error");
+    }
   }, []);
 
   /** 카운트: 미디어 채널 → 준비된 버퍼 → 말하기 합성 순서로 재생. */
-  const countRep = useCallback((rep: number) => {
-    // 1순위: HTML5 <audio> (미디어 채널)
-    if (playCountClips(rep, { onRejected: () => fallbackCount(rep) })) {
+  const countRep = useCallback((rep: number, isLast = false) => {
+    // 실험: 음성 끄기 모드는 구령을 내지 않는다(숫자·타이머 화면은 그대로).
+    if (voiceOff) return;
+    const handle = openVoiceRequest("count", { countIndex: rep, isLast });
+    // 실험: 강제 TTS
+    if (forceTts) {
+      if (!speakRepCount(rep, false, speechHooks(handle))) {
+        handle?.fallback("none");
+        handle?.failed("error");
+      }
       return;
     }
-    fallbackCount(rep);
-  }, [fallbackCount]);
+    // 1순위: HTML5 <audio> (미디어 채널)
+    if (
+      playCountClips(rep, {
+        onRejected: () => {
+          handle?.fallback("buffer");
+          fallbackCount(rep, handle);
+        },
+        onPlaying: handle ? () => handle.played("media", ctxRef.current) : undefined,
+      })
+    ) {
+      return;
+    }
+    handle?.fallback("buffer");
+    fallbackCount(rep, handle);
+  }, [fallbackCount, forceTts, openVoiceRequest, voiceOff]);
 
   /** 화면 중앙 코칭 배지 + (카운트와 겹치지 않게) 음성 큐. */
   const showCoachingCue = useCallback((text: string | undefined, voiceDelayMs = COACHING_VOICE_DELAY_MS) => {
@@ -363,6 +506,8 @@ export function VoiceCoachSession({
   }, []);
 
   const pauseSession = useCallback(() => {
+    if (!pausedRef.current) loggerRef.current?.pause();
+    loggerRef.current?.cancelPending();
     pausedRef.current = true;
     resumeAttemptRef.current += 1;
     resumingRef.current = false;
@@ -392,6 +537,7 @@ export function VoiceCoachSession({
     }
     resumingRef.current = false;
     pausedRef.current = false;
+    loggerRef.current?.resume();
     // 미디어 채널이 열렸으면 Web Audio 가 잠겨 있어도 카운트·멘트는 들린다.
     setAudioUnavailable(!audioReady && !mediaReady);
     setSoundLocked(!audioReady && !mediaReady);
@@ -437,6 +583,7 @@ export function VoiceCoachSession({
   }, []);
 
   const beep = useCallback((kind: BeepKind) => {
+    if (beepOff) return;
     const ctx = ctxRef.current;
     if (!ctx || ctx.state !== "running") return;
     try {
@@ -444,7 +591,7 @@ export function VoiceCoachSession({
     } catch {
       // visual fallback only
     }
-  }, []);
+  }, [beepOff]);
 
   const stageWork = useCallback(
     (idx: number, setNo: number, nextSide: "none" | "left" | "right") => {
@@ -461,6 +608,7 @@ export function VoiceCoachSession({
       setPhase("ready");
       setDisplay(0);
       setCoachCue(null);
+      loggerRef.current?.readyShown();
     },
     [coachItems]
   );
@@ -473,6 +621,15 @@ export function VoiceCoachSession({
       setIndexRef.current = setNo;
       sideRef.current = nextSide;
       phaseRef.current = "work";
+      if (loggerRef.current) {
+        blockIndexRef.current = loggerRef.current.setStarted({
+          itemIndex: idx,
+          itemSet: setNo,
+          side: nextSide,
+          effortKind: current.effort_kind === "hold" ? "hold" : "reps",
+          plannedReps: current.effort_kind === "hold" ? current.hold_seconds ?? 30 : current.reps ?? 10,
+        });
+      }
       setItemIndex(idx);
       setSetIndex(setNo);
       setSide(nextSide);
@@ -506,26 +663,54 @@ export function VoiceCoachSession({
         displayRef.current = 1;
         setDisplay(1);
         // 첫 세트는 동작 소개가 끝날 때까지 카운트를 겹치지 않게 쉰다.
-        if (!pausedRef.current && !isNewItem) countRep(1);
+        if (!pausedRef.current && !isNewItem) countRep(1, (current.reps ?? 10) <= 1);
       }
     },
     [beep, coachItems, countRep, say, showCoachingCue]
   );
 
-  const finishAll = useCallback(() => {
+  const plannedSets = useMemo(
+    () => coachItems.reduce((sum, entry) => sum + (entry.target_sets || 3), 0),
+    [coachItems],
+  );
+
+  /** 실험 로그: 지금 블록이 타이머 끝 전에 끝났을 때(버튼·닫기) */
+  const endOpenBlock = useCallback((endMode: string) => {
+    const logger = loggerRef.current;
+    if (!logger || phaseRef.current !== "work") return;
+    const current = coachItems[itemIndexRef.current];
+    const atRep =
+      current?.effort_kind === "hold"
+        ? Math.max(0, (current.hold_seconds ?? 30) - displayRef.current)
+        : displayRef.current;
+    logger.setEnded(endMode, false, atRep);
+  }, [coachItems]);
+
+  const finishAll = useCallback((reason: string = "finish_button") => {
+    endOpenBlock(reason);
     pauseSession();
     beep("done");
-    onFinished({
+    const summary = {
       itemIds: [...completedItemsRef.current],
       sets: completedSetsRef.current,
-    });
-  }, [beep, onFinished, pauseSession]);
+    };
+    const logger = loggerRef.current;
+    if (logger) {
+      logger.sessionEnded("finished", completedSetsRef.current, plannedSets);
+      // 실험 모드: 기록에 넘기기 전에 3문항 설문과 CSV 화면을 먼저 보여준다.
+      setExperimentEnd({ reason: "finished", summary });
+      return;
+    }
+    onFinished(summary);
+  }, [beep, endOpenBlock, onFinished, pauseSession, plannedSets]);
 
   const advanceAfterWork = useCallback(() => {
     const idx = itemIndexRef.current;
     const current = coachItems[idx];
+    // 실험 로그: 세트(블록) 끝은 회원이 누르지 않고 앱 타이머가 정한다.
+    loggerRef.current?.setEnded("auto_timer", true, null);
     if (!current) {
-      finishAll();
+      finishAll("auto_timer");
       return;
     }
     const setNo = setIndexRef.current;
@@ -571,7 +756,7 @@ export function VoiceCoachSession({
       stageWork(idx + 1, 0, coachItems[idx + 1].per_side ? "left" : "none");
       return;
     }
-    finishAll();
+    finishAll("auto_timer");
   }, [beep, coachItems, finishAll, onSetComplete, say, stageWork]);
 
   const tick = useCallback(() => {
@@ -628,7 +813,7 @@ export function VoiceCoachSession({
     }
     displayRef.current = nextRep;
     setDisplay(nextRep);
-    countRep(nextRep);
+    countRep(nextRep, nextRep === reps);
     if (isCoachingBeat(nextRep, reps)) {
       const cue = nextCoachingCue();
       if (cue) showCoachingCue(cue);
@@ -733,6 +918,23 @@ export function VoiceCoachSession({
     };
   }, [clearCueTimers, clearTimer, pauseSession, silenceCounts]);
 
+  if (experimentEnd) {
+    return (
+      <VoiceExperimentPanel
+        sessionId={loggerRef.current?.sessionId ?? null}
+        condition={loggerRef.current?.config ?? experiment}
+        reason={experimentEnd.reason}
+        onSurvey={(answers) => loggerRef.current?.survey(answers)}
+        onContinue={() => {
+          const ended = experimentEnd;
+          setExperimentEnd(null);
+          if (ended.reason === "finished") onFinished(ended.summary);
+          else onClose();
+        }}
+      />
+    );
+  }
+
   if (!item) return null;
 
   const workLabel =
@@ -744,6 +946,7 @@ export function VoiceCoachSession({
 
   const goPrev = () => {
     if (itemIndex <= 0 && setIndex <= 0) return;
+    endOpenBlock("prev_button");
     if (setIndex > 0) {
       stageWork(itemIndex, setIndex - 1, item.per_side ? "left" : "none");
       return;
@@ -754,9 +957,10 @@ export function VoiceCoachSession({
 
   const goNext = () => {
     if (itemIndex >= coachItems.length - 1 && setIndex >= totalSets - 1) {
-      finishAll();
+      finishAll("next_button");
       return;
     }
+    endOpenBlock("next_button");
     if (setIndex < totalSets - 1) {
       stageWork(itemIndex, setIndex + 1, item.per_side ? "left" : "none");
       return;
@@ -787,13 +991,14 @@ export function VoiceCoachSession({
       const nextIdx = itemIndexRef.current + 1;
       const next = coachItems[nextIdx];
       if (!next) {
-        finishAll();
+        finishAll("skip_item");
         return;
       }
+      endOpenBlock("skip_item");
       stageWork(nextIdx, 0, next.per_side ? "left" : "none");
       if (pausedRef.current) void resumeSession();
     },
-    finish: finishAll,
+    finish: () => finishAll("finish_sheet"),
   };
 
   const nextItem = coachItems[itemIndex + 1];
@@ -840,7 +1045,14 @@ export function VoiceCoachSession({
             <button
               type="button"
               onClick={() => {
+                endOpenBlock("close");
                 pauseSession();
+                if (loggerRef.current) {
+                  // 실험 모드: 닫아도 CSV 를 뽑을 수 있게 종료 화면을 보여준다.
+                  loggerRef.current.sessionEnded("closed", completedSetsRef.current, plannedSets);
+                  setExperimentEnd({ reason: "closed" });
+                  return;
+                }
                 onClose();
               }}
               className="min-h-11 rounded-full px-3 text-sm font-semibold text-[#4B5563] transition-transform active:scale-[0.98]"
@@ -882,6 +1094,37 @@ export function VoiceCoachSession({
             >
               소리 켜기
             </button>
+          </div>
+        ) : null}
+        {experiment.enabled ? (
+          <div className="mt-2 rounded-xl border border-dashed border-[#C9CDD2] px-3 py-2" data-testid="voice-experiment-bar">
+            <div className="text-[12px] font-semibold text-[#374151]">
+              시험 모드 · 음성 {voiceOff ? "끔" : "켬"}
+              {voiceOff ? "" : forceTts ? " · 합성 음성" : " · 녹음 음성"}
+              {beepOff ? " · 삑 소리 끔" : ""}
+            </div>
+            {phase === "ready" ? (
+              <div className="mt-1.5 flex flex-wrap gap-1.5" role="group" aria-label="소리 나오는 곳">
+                {OUTPUT_CHOICES.map((choice) => (
+                  <button
+                    key={choice.value}
+                    type="button"
+                    aria-pressed={output === choice.value}
+                    onClick={() => {
+                      setOutput(choice.value);
+                      loggerRef.current?.setOutput(choice.value);
+                    }}
+                    className={
+                      output === choice.value
+                        ? "min-h-8 rounded-full bg-[#111111] px-3 text-[12px] font-semibold text-white"
+                        : "min-h-8 rounded-full bg-[#F5F6F8] px-3 text-[12px] font-semibold text-[#374151]"
+                    }
+                  >
+                    {choice.label}
+                  </button>
+                ))}
+              </div>
+            ) : null}
           </div>
         ) : null}
       </header>
@@ -1065,6 +1308,7 @@ export function VoiceCoachSession({
               <button
                 type="button"
                 onClick={() => {
+                  endOpenBlock("later");
                   pauseSession();
                   // 체키 '알람시계' — 좀 있다 할게요
                   useChekiStore.getState().emit({ type: "postpone" });
@@ -1088,7 +1332,7 @@ export function VoiceCoachSession({
           </button>
           <button
             type="button"
-            onClick={finishAll}
+            onClick={() => finishAll("finish_button")}
             className="min-h-11 px-1 text-sm font-semibold text-[#111111] underline underline-offset-4 transition-transform active:scale-[0.98]"
           >
             끝내고 기록
