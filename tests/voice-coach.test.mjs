@@ -14,7 +14,7 @@ function find(node, predicate) {
 
 // Exercise the actual component handlers/effects with deterministic hook commits,
 // browser events, and time. Speech and audio remain explicit browser mocks.
-function session(t, overrides = {}, audioCtx = null, autoStart = true) {
+function session(t, overrides = {}, audioCtx = null, autoStart = true, extraWindow = {}) {
   let now = 0, nextTimer = 0, cursor = 0, dirty = true, tree, finished = 0, closed = 0;
   const timers = new Map(), slots = [], effects = [], speech = [], listeners = new Map();
   let cancels = 0;
@@ -25,6 +25,7 @@ function session(t, overrides = {}, audioCtx = null, autoStart = true) {
     addEventListener: (name, fn) => listeners.set(name, fn),
     removeEventListener: (name) => listeners.delete(name),
   };
+  Object.assign(browser, typeof extraWindow === 'function' ? extraWindow(speech) : extraWindow);
   const doc = {
     visibilityState: 'visible',
     addEventListener: browser.addEventListener,
@@ -291,4 +292,101 @@ test('코칭 멘트는 일시정지하면 예약이 취소되어 말하지 않�
   s.click('일시정지');
   s.advance(3000);
   assert.equal(s.speech.filter((line) => line === '허리 바닥에 붙이기').length, 0);
+});
+
+
+// ───────── 실험 모드 (산종설): 음성 로그 · 음성 끔 · 수행 기록 · 설문 ─────────
+
+function memoryStorage() {
+  const data = new Map();
+  return {
+    getItem: (key) => (data.has(key) ? data.get(key) : null),
+    setItem: (key, value) => data.set(key, String(value)),
+    removeItem: (key) => data.delete(key),
+  };
+}
+
+function experimentWindow(search, storage) {
+  return (speech) => ({
+    location: { search },
+    navigator: { userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0) KAKAOTALK 10.0' },
+    localStorage: storage,
+    // 말하기 합성이 바로 소리를 낸다고 가정(onstart 즉시)
+    speechSynthesis: { cancel() {}, speak: (u) => { speech.push(u.text); u.onstart?.(); } },
+  });
+}
+
+function readRows(storage) {
+  return JSON.parse(storage.getItem('voice-log-v1') ?? '[]');
+}
+
+test('실험 모드가 아니면 기록도 종료 화면도 없다', (t) => {
+  const storage = memoryStorage();
+  const s = session(t, {}, null, true, experimentWindow('', storage));
+  s.advance(10000);
+  s.click('2세트 시작');
+  s.advance(10000);
+  assert.equal(s.finished, 1);
+  assert.deepEqual(readRows(storage), []);
+  assert.ok(!s.text.includes('시험 모드'));
+});
+
+test('실험 모드(음성 켬): 카운트 지연 기록, 세트 끝은 타이머(auto_timer), 끝나면 설문 화면', (t) => {
+  const storage = memoryStorage();
+  const s = session(t, {}, null, true, experimentWindow('?exp=1&out=speaker&cond=e2e', storage));
+  assert.ok(s.text.includes('시험 모드 · 음성 켬'));
+  s.advance(10000);
+  s.click('2세트 시작');
+  s.advance(10000);
+  assert.equal(s.finished, 0, '설문 화면이 먼저 뜬다');
+  const rows = readRows(storage);
+  const counts = rows.filter((r) => r.type === 'count');
+  // 1세트는 동작 소개 때문에 '하나'를 건너뛰고 '둘'만, 2세트는 '하나', '둘'
+  assert.deepEqual(counts.map((r) => r.count_index), [2, 1, 2]);
+  assert.ok(counts.every((r) => r.success === true && r.source === 'tts' && r.played_count === 1), JSON.stringify(counts));
+  // 지연은 실제 performance.now() 기준 — 합성이 즉시 시작하므로 거의 0
+  assert.ok(counts.every((r) => r.latency_ms >= 0 && r.latency_ms < 100));
+  assert.deepEqual(counts.map((r) => r.is_last), [true, false, true]);
+  assert.ok(counts.every((r) => r.condition.includes('voice=on') && r.condition.includes('tag=e2e')));
+  const sets = rows.filter((r) => r.perf_kind === 'set');
+  assert.equal(sets.length, 2);
+  assert.ok(sets.every((r) => r.completed === true && r.end_mode === 'auto_timer' && r.planned_reps === 2));
+  const sessionRow = rows.find((r) => r.perf_kind === 'session');
+  assert.equal(sessionRow.sets_completed, 2);
+  assert.equal(sessionRow.sets_planned, 2);
+  assert.ok(rows.some((r) => r.type === 'cue'));
+});
+
+test('실험 모드(음성 끔): 구령·안내 음성은 안 나고 화면 숫자와 수행 기록은 그대로', async (t) => {
+  const storage = memoryStorage();
+  const s = session(t, {}, null, true, experimentWindow('?voice=off', storage));
+  assert.ok(s.text.includes('시험 모드 · 음성 끔'));
+  s.advance(1000);
+  assert.equal(s.count, '2 / 2');
+  s.advance(10000);
+  s.click('2세트 시작');
+  s.click('일시정지');
+  s.click('이어서'); await s.settle();
+  s.advance(10000);
+  assert.deepEqual(s.speech, [], '말하기 합성 호출 없음');
+  const rows = readRows(storage);
+  assert.equal(rows.filter((r) => r.type === 'count' || r.type === 'cue').length, 0);
+  const sets = rows.filter((r) => r.perf_kind === 'set');
+  assert.equal(sets.length, 2);
+  assert.ok(sets.every((r) => r.voice === 'off'));
+  assert.equal(sets[1].pause_count, 1);
+});
+
+test('실험 모드: 중간에 끝내면 abandoned_at_rep 를 남기고, 닫아도 CSV 화면이 뜬다', (t) => {
+  const storage = memoryStorage();
+  const s = session(t, {}, null, true, experimentWindow('?exp=1', storage));
+  s.advance(1000);
+  s.click('닫기');
+  assert.equal(s.closed, 0, '닫기 전에 기록 화면');
+  const rows = readRows(storage);
+  const set = rows.find((r) => r.perf_kind === 'set');
+  assert.equal(set.completed, false);
+  assert.equal(set.end_mode, 'close');
+  assert.equal(set.abandoned_at_rep, 2);
+  assert.equal(rows.find((r) => r.perf_kind === 'session').end_mode, 'closed');
 });
