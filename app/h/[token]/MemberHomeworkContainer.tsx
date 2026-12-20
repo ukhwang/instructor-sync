@@ -17,6 +17,7 @@ import { submitSurveyAction } from "@/app/actions/loop";
 import type { MemberLinkProgress } from "@/lib/member-link-schemas";
 import type { MemberLoop } from "@/lib/loop-types";
 import { PAGE_TRANSITION } from "@/lib/motion";
+import { readVoiceExperimentConfig } from "@/lib/voice-coach/voice-log";
 
 /* ────────────────────────────────────────────────────────────
  * 회원 링크 진입 흐름 (Figma 0 → 1-1 → 1-2 → 1-5 → 2~8)
@@ -50,7 +51,43 @@ function useIsKakaoInApp(): boolean {
   return useSyncExternalStore(noopSubscribe, () => isKakaoInAppBrowser(navigator.userAgent), () => false);
 }
 
+function useLocationSearch(): string {
+  return useSyncExternalStore(noopSubscribe, () => window.location.search, () => "");
+}
+
+/**
+ * 음성 코칭 시험 모드(?exp=1&voice=on|off)일 때만 맨 위에 보이는 안내 줄.
+ * 지금 음성이 켜졌는지 꺼졌는지 보여 주고, 반대 모드로 바로 바꿀 수 있게 한다.
+ * 일반 회원 링크(시험 파라미터 없음)에는 그리지 않는다.
+ */
+function VoiceExperimentBanner({ search }: { search: string }) {
+  const config = readVoiceExperimentConfig(search, "");
+  if (!config.enabled) return null;
+  const params = new URLSearchParams(search);
+  const other = config.voice === "off" ? "on" : "off";
+  params.set("voice", other);
+  if (!params.has("exp")) params.set("exp", "1");
+  return (
+    <div
+      className="mx-auto flex w-full max-w-md items-center gap-2 border-b border-[#E8EAED] bg-[#FEF3C7] px-4 py-2 text-[13px] font-semibold text-[#92400E]"
+      role="status"
+    >
+      <span className="min-w-0 flex-1">
+        시험 모드 · 음성 {config.voice === "off" ? "끔" : "켬"}
+        <span className="block text-[12px] font-medium">&lsquo;시작하기&rsquo;를 누르면 운동이 시작돼요</span>
+      </span>
+      <a
+        href={`?${params.toString()}`}
+        className="flex min-h-10 shrink-0 items-center rounded-xl bg-white px-3 text-[13px] font-bold text-[#111111]"
+      >
+        음성 {other === "off" ? "끄기" : "켜기"}로 바꾸기
+      </a>
+    </div>
+  );
+}
+
 export function MemberHomeworkContainer(props: MemberHomeworkContainerProps) {
+  const search = useLocationSearch();
   const memberName = props.kind === "open" ? props.member.name : props.memberName;
 
   const inKakao = useIsKakaoInApp();
@@ -142,17 +179,20 @@ export function MemberHomeworkContainer(props: MemberHomeworkContainerProps) {
   }
 
   return (
-    <AnimatePresence mode="wait" initial={false}>
-      <motion.div
-        key={screen.key}
-        // 투명도만 바꾼다: transform 이 남으면 안쪽 fixed 화면(음성 코치·시트)의 기준이 바뀐다.
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        exit={{ opacity: 0 }}
-        transition={PAGE_TRANSITION}
-      >
-        {screen.node}
-      </motion.div>
-    </AnimatePresence>
+    <>
+      <VoiceExperimentBanner search={search} />
+      <AnimatePresence mode="wait" initial={false}>
+        <motion.div
+          key={screen.key}
+          // 투명도만 바꾼다: transform 이 남으면 안쪽 fixed 화면(음성 코치·시트)의 기준이 바뀐다.
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={PAGE_TRANSITION}
+        >
+          {screen.node}
+        </motion.div>
+      </AnimatePresence>
+    </>
   );
 }
