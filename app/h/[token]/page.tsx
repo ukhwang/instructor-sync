@@ -15,6 +15,8 @@ import {
 } from "@/lib/exercise-media";
 import { resolveCoachingCues } from "@/lib/voice-coach/coaching-cues";
 import { parseRepsAmount } from "@/lib/homework-amount";
+import { demoPickHomeworkId, parseDemoPick } from "@/lib/demo-pick";
+import { resolveDemoPicks, type ResolvedDemoPick } from "@/lib/exercises/demo-pick-catalog";
 
 export const metadata: Metadata = {
   title: "운동숙제 — 회원 기록",
@@ -47,7 +49,7 @@ export default async function MemberHomeworkPage({
   searchParams,
 }: {
   params: Promise<{ token: string }>;
-  searchParams: Promise<{ name?: string | string[] }>;
+  searchParams: Promise<{ name?: string | string[]; pick?: string | string[] }>;
 }) {
   const resolvedParams = await params;
   const token = resolvedParams.token;
@@ -107,12 +109,35 @@ export default async function MemberHomeworkPage({
       ? loopResult.data
       : null;
 
-  const items: HomeworkItem[] = (result.items || []).map((it, idx) => {
+  // 체험 모드: 원장이 고른 운동(?pick=…)이 카탈로그에 있으면 그 운동·세트·횟수로 숙제를 바꾼다.
+  // pick 이 없거나 하나도 못 찾으면 기본 데모 숙제를 그대로 쓴다(음성 켬·끔 실험 링크 불변).
+  const pickRaw = typeof query.pick === "string" ? query.pick : null;
+  const pickItems = isPublicDemoToken(token) ? parseDemoPick(pickRaw) : [];
+  const picked: ResolvedDemoPick[] = pickItems.length > 0 ? resolveDemoPicks(pickItems) : [];
+  const pickHomeworkId = picked.length > 0 ? demoPickHomeworkId(picked) : null;
+  const sourceItems: NonNullable<typeof result.items> = pickHomeworkId
+    ? picked.map((pick, idx) => ({
+        id: `${pickHomeworkId}-item-${idx + 1}`,
+        homework_id: pickHomeworkId,
+        order_index: idx + 1,
+        name: pick.name,
+        cue: pick.cue,
+        target_sets: pick.sets,
+        target_reps: pick.reps,
+        rest_seconds: pick.restSec,
+        seconds_per_rep: pick.secondsPerRep,
+        created_at: new Date().toISOString(),
+      }))
+    : result.items || [];
+
+  const items: HomeworkItem[] = sourceItems.map((it, idx) => {
     const name = it.name ?? "운동";
     const source = { name, cue: it.cue ?? null, exercise_snapshot: it.exercise_snapshot ?? null };
     const media = getHomeworkExerciseMedia(source) || getExerciseMedia(name);
+    // 고른 운동은 카탈로그 GIF 를 우선 쓴다.
+    const pickedMedia = pickHomeworkId ? picked[idx] : null;
     // GIF 는 <img> 로 재생되므로 "image" 로 분류한다.
-    const mediaUrl = media?.video || media?.animatedFallback || media?.poster || null;
+    const mediaUrl = media?.video || media?.animatedFallback || pickedMedia?.gifUrl || media?.poster || pickedMedia?.posterUrl || null;
     const mediaType: HomeworkItem["mediaType"] = media?.video ? "video" : mediaUrl ? "image" : null;
     // 원장이 저장한 한 문장(target_reps)과 DB 코치 필드를 같은 해석으로 맞춘다.
     // (예전에는 hold 운동도 parseInt 로 '30회'가 될 수 있었다)
@@ -121,7 +146,7 @@ export default async function MemberHomeworkPage({
 
     return {
       id: it.id || `item-${idx + 1}`,
-      homeworkId: result.homework!.id,
+      homeworkId: pickHomeworkId ?? result.homework!.id,
       order: it.order_index ?? idx + 1,
       exerciseName: name,
       sets: it.target_sets ?? 3,
@@ -139,12 +164,12 @@ export default async function MemberHomeworkPage({
       per_side: it.per_side ?? false,
       mediaUrl,
       mediaType,
-      posterUrl: media?.poster || null,
+      posterUrl: media?.poster || pickedMedia?.posterUrl || null,
     };
   });
 
   const homeworkData: Homework = {
-    id: result.homework!.id,
+    id: pickHomeworkId ?? result.homework!.id,
     memberId: result.member?.id || "demo-member",
     title: `${displayName} 님의 맞춤 운동숙제`,
     why: result.homework!.why || "오늘 수업의 효과를 극대화하기 위한 숙제입니다.",

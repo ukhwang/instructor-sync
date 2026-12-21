@@ -63,7 +63,7 @@ export function VoiceExperimentPanel({ sessionId, condition, reason, onSurvey, o
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = `${condition.quick ? "voice-log-quick" : "voice-log"}-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-")}.csv`;
+      a.download = `${condition.pick ? "voice-log-pick" : "voice-log"}${condition.quick ? "-quick" : ""}-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-")}.csv`;
       document.body.appendChild(a);
       a.click();
       a.remove();
@@ -107,14 +107,24 @@ export function VoiceExperimentPanel({ sessionId, condition, reason, onSurvey, o
     clearVoiceLog(voiceLogStorageFor(condition));
     setConfirmClear(false);
     setVersion((v) => v + 1);
-    setStatus(condition.quick ? "이 기기의 빠른 시연 기록을 지웠어요. 실험 기록은 그대로예요." : "이 기기의 시험 기록을 지웠어요.");
+    setStatus(
+      condition.pick
+        ? "이 기기의 고른 운동 체험 기록을 지웠어요. 실험 기록은 그대로예요."
+        : condition.quick
+          ? "이 기기의 빠른 시연 기록을 지웠어요. 실험 기록은 그대로예요."
+          : "이 기기의 시험 기록을 지웠어요.",
+    );
   };
 
   return (
     <div className="fixed inset-0 z-50 flex flex-col overflow-y-auto bg-white px-5 pb-[max(env(safe-area-inset-bottom),16px)] pt-[max(env(safe-area-inset-top),14px)] text-[#111111]" data-testid="voice-experiment-panel">
       <h1 className="text-[22px] font-bold tracking-tight">{reason === "finished" ? "오늘 운동 끝!" : "시험 기록"}</h1>
       <p className="mt-1 break-all text-[12px] text-[#6B7280]">{conditionLabel(condition)}</p>
-      {condition.quick ? (
+      {condition.pick ? (
+        <p className="mt-1 rounded-lg bg-[#E0F2FE] px-2.5 py-1.5 text-[12px] font-semibold text-[#075985]" data-testid="pick-demo-note">
+          원장이 고른 운동으로 한 기록이에요. 기본 숙제 실험 기록과 따로 저장돼요.
+        </p>
+      ) : condition.quick ? (
         <p className="mt-1 rounded-lg bg-[#FEF3C7] px-2.5 py-1.5 text-[12px] font-semibold text-[#92400E]" data-testid="quick-demo-note">
           빠른 시연 기록이에요. 실험 기록과 따로 저장돼요.
         </p>

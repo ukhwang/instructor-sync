@@ -13,6 +13,7 @@ import {
 } from "@/app/actions/loop";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { saveDemoPlan } from "@/lib/demo-loop";
+import { demoVoicePath, sanitizeDemoPick, type DemoPickItem } from "@/lib/demo-pick";
 import { createRequestId } from "@/lib/homework-assignment";
 import { vibrate } from "@/lib/kakao-share";
 import { copyToClipboard } from "@/lib/kakao-share";
@@ -69,6 +70,7 @@ export function LessonLoopSheet({
   onFallback,
   onFinished,
   renderExerciseMeta,
+  demoAmounts,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -80,6 +82,8 @@ export function LessonLoopSheet({
   onFinished?: () => void;
   /** 데모: 동작 이름 아래에 주동근·협동근·템포 태그를 그린다. 실제 앱은 넘기지 않는다. */
   renderExerciseMeta?: (exerciseName: string) => ReactNode;
+  /** 데모: 동작별 세트·횟수(지난 숙제 값). 없으면 3세트 10회. 실제 앱은 넘기지 않는다. */
+  demoAmounts?: Record<string, { sets: number; reps: string }>;
 }) {
   const [loading, setLoading] = useState(mode === "live");
   const [contextSupported, setContextSupported] = useState(true);
@@ -99,6 +103,10 @@ export function LessonLoopSheet({
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<LoopExerciseOption[]>([]);
   const [searching, setSearching] = useState(false);
+  // 데모: 카탈로그 검색으로 추가한 동작의 기본 세트·횟수
+  const [searchAmounts, setSearchAmounts] = useState<Record<string, { sets: number; reps: string }>>({});
+  // 데모: 저장한 숙제(음성 코치 체험 링크용)
+  const [donePick, setDonePick] = useState<DemoPickItem[]>([]);
 
   // 열릴 때마다 초기화
   useEffect(() => {
@@ -113,6 +121,7 @@ export function LessonLoopSheet({
     setWhy("오늘 수업에서 한 동작을 집에서 이어서 하는 숙제입니다. 통증 없는 범위에서 천천히 해주세요.");
     setQuery("");
     setResults([]);
+    setDonePick([]);
     if (mode === "demo") {
       const demoList = demoOptions ?? [];
       setOptions(demoList);
@@ -165,6 +174,27 @@ export function LessonLoopSheet({
     }
     setSearching(true);
     try {
+      if (mode === "demo") {
+        // 데모: 서버를 거치지 않고 운동 카탈로그(master-db: 재활 + 헬스 DB)에서 바로 찾는다.
+        const db = await import("@/lib/exercises/master-db");
+        const found = db.searchExercises(value.slice(0, 40), { limit: 8 });
+        setSearchAmounts((prev) => {
+          const next = { ...prev };
+          for (const item of found) next[`cat-${item.id}`] = { sets: item.defaults.sets, reps: item.defaults.reps };
+          return next;
+        });
+        setResults(
+          found.map((item) => ({
+            exerciseId: `cat-${item.id}`,
+            name: item.rehab?.name ?? item.nameKo,
+            measureUnit: null,
+            isAssessment: false,
+            lastDone: false,
+            lastPainScore: null,
+          })),
+        );
+        return;
+      }
       const found = await searchExercisesAction(value);
       setResults(found);
     } finally {
@@ -193,6 +223,14 @@ export function LessonLoopSheet({
     });
   };
 
+  /** 데모: 동작별 세트·횟수. 음성 코치가 셀 수 있는 형식(10회·30초)으로 맞춘다. */
+  const demoAmountOf = (exerciseId: string): { sets: number; reps: string } => {
+    const raw = demoAmounts?.[exerciseId] ?? searchAmounts[exerciseId] ?? null;
+    const name = optionById.get(exerciseId)?.name ?? "운동";
+    const [clean] = raw ? sanitizeDemoPick([{ name, sets: raw.sets, reps: raw.reps }]) : [];
+    return clean ? { sets: clean.sets, reps: clean.reps } : { sets: 3, reps: "10회" };
+  };
+
   const submit = async () => {
     if (!lesson || submitting) return;
     setSubmitting(true);
@@ -213,8 +251,8 @@ export function LessonLoopSheet({
         orderIndex: index + 1,
         name: option.name,
         cue: "통증 없는 범위에서 천천히, 호흡을 멈추지 마세요",
-        targetSets: 3,
-        targetReps: "10회",
+        targetSets: mode === "demo" ? demoAmountOf(option.exerciseId).sets : 3,
+        targetReps: mode === "demo" ? demoAmountOf(option.exerciseId).reps : "10회",
         exerciseId: option.exerciseId,
         frequencyKind: frequency,
         perWeek: frequency === "weekly_n" ? 3 : null,
@@ -237,6 +275,9 @@ export function LessonLoopSheet({
             frequencyKind: item.frequencyKind,
           })),
         });
+        setDonePick(
+          sanitizeDemoPick(planItems.map((item) => ({ name: item.name, sets: item.targetSets, reps: item.targetReps }))),
+        );
         setDone({
           message: `${lesson.memberName}님, 오늘 수업 고생하셨습니다.\n\n이번 주 숙제 전달드립니다:\n"${why}"\n\n아래 링크에서 동작 확인하시고, 수업 전까지 편하게 기록 한 줄 남겨주세요.\n(로그인 없이 제출됩니다)\n\n링크: /h/demo-token`,
           urlPath: "/h/demo-token",
@@ -316,6 +357,40 @@ export function LessonLoopSheet({
               <Copy className="size-4" aria-hidden />
               카톡 문장 복사
             </button>
+            {mode === "demo" && donePick.length > 0 ? (
+              <div className="rounded-2xl border border-line px-4 py-3" data-testid="demo-pick-voice-links">
+                <p className="text-[14px] font-bold text-ink">고른 운동으로 음성 코치 바로 체험</p>
+                <p className="mt-0.5 text-[12px] text-ink-tertiary">
+                  {donePick.map((item) => `${item.name} ${item.sets}세트 × ${item.reps}`).join(" · ")}
+                </p>
+                <div className="mt-2 grid grid-cols-3 gap-2">
+                  <a
+                    href={demoVoicePath(donePick, { voice: "on" })}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex min-h-11 items-center justify-center rounded-xl bg-ink text-[13px] font-bold text-white"
+                  >
+                    음성 켬
+                  </a>
+                  <a
+                    href={demoVoicePath(donePick, { voice: "off" })}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex min-h-11 items-center justify-center rounded-xl bg-subtle text-[13px] font-bold text-ink-secondary"
+                  >
+                    음성 끔
+                  </a>
+                  <a
+                    href={demoVoicePath(donePick, { voice: "on", quick: true })}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex min-h-11 items-center justify-center rounded-xl bg-subtle text-[13px] font-bold text-ink-secondary"
+                  >
+                    빠른 시연
+                  </a>
+                </div>
+              </div>
+            ) : null}
             <button
               type="button"
               onClick={() => onOpenChange(false)}
@@ -370,6 +445,11 @@ export function LessonLoopSheet({
                               <span className="block text-[11px] font-bold text-[#2563EB]">4주 평가 동작</span>
                             )}
                             {renderExerciseMeta?.(option.name)}
+                            {mode === "demo" && inPlan ? (
+                              <span className="mt-0.5 block text-[12px] font-bold text-[#2563EB]">
+                                숙제 {demoAmountOf(option.exerciseId).sets}세트 × {demoAmountOf(option.exerciseId).reps}
+                              </span>
+                            ) : null}
                           </span>
                         </button>
                         <button
@@ -388,12 +468,12 @@ export function LessonLoopSheet({
                   })}
                 </ul>
 
-                {mode === "live" && (
+                {(mode === "live" || mode === "demo") && (
                   <div className="mt-2">
                     <input
                       value={query}
                       onChange={(event) => void search(event.target.value)}
-                      placeholder="동작 이름으로 검색해서 추가"
+                      placeholder={mode === "demo" ? "운동 카탈로그에서 검색해서 추가 (예: 플랭크, 런지)" : "동작 이름으로 검색해서 추가"}
                       aria-label="동작 검색"
                       className="h-12 w-full rounded-xl border border-line px-3 text-[14px]"
                     />

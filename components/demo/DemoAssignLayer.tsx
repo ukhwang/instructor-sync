@@ -6,11 +6,14 @@ import { toast } from "sonner";
 
 import { QuickAssignDrawer } from "@/components/homework/QuickAssignDrawer";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
-import { DEMO_MEMBER_HOMEWORK_PATH, DEMO_REPORT_PATH, demoMemberHomeworkPath } from "@/lib/demo-seed";
+import { saveDemoPlan } from "@/lib/demo-loop";
+import { sanitizeDemoPick } from "@/lib/demo-pick";
+import { DEMO_HOMEWORK_TOKEN, DEMO_MEMBER_HOMEWORK_PATH, DEMO_REPORT_PATH, demoMemberHomeworkPath } from "@/lib/demo-seed";
 import { copyToClipboard, toAbsoluteUrl, vibrate } from "@/lib/kakao-share";
 import type { Homework } from "@/lib/types";
 
 import { useDemo } from "./DemoProvider";
+import { DemoPickVoiceLinks } from "./DemoPickVoiceLinks";
 import { ExerciseTempoTags } from "./ExerciseTempoTags";
 
 export interface DemoAssignTarget {
@@ -81,6 +84,21 @@ export function DemoAssignLayer({ target, onClose }: { target: DemoAssignTarget 
           renderExerciseMeta={(name) => <ExerciseTempoTags name={name} size="xs" />}
           onAssigned={(homework) => {
             const name = demo.members.find((item) => item.id === homework.member_id)?.name ?? member.name;
+            // 회원 체험 화면(/demo/flow)과 음성 코치 링크가 방금 고른 운동을 이어 쓰게 저장한다(이 브라우저에만).
+            saveDemoPlan({
+              homeworkId: homework.id,
+              token: DEMO_HOMEWORK_TOKEN,
+              why: homework.why ?? "",
+              createdAt: homework.created_at ?? new Date().toISOString(),
+              memberName: name,
+              items: (homework.items ?? []).map((item) => ({
+                exerciseId: item.id ?? "",
+                name: item.name ?? "운동",
+                targetSets: item.target_sets ?? 3,
+                targetReps: item.target_reps ?? "10회",
+                frequencyKind: "daily" as const,
+              })),
+            });
             setShared({ homework, memberName: name });
           }}
         />
@@ -107,6 +125,17 @@ export function DemoAssignLayer({ target, onClose }: { target: DemoAssignTarget 
           <pre className="mt-4 max-h-48 overflow-y-auto whitespace-pre-wrap break-words rounded-2xl border border-[var(--ui-border)] bg-subtle p-4 font-sans text-sm leading-relaxed text-ink-secondary">
             {kakaoText}
           </pre>
+
+          <DemoPickVoiceLinks
+            className="mt-4"
+            items={sanitizeDemoPick(
+              (shared?.homework.items ?? []).map((item) => ({
+                name: item.name ?? "운동",
+                sets: item.target_sets ?? 3,
+                reps: item.target_reps ?? "10회",
+              })),
+            )}
+          />
 
           <div className="mt-4 space-y-2.5">
             <button

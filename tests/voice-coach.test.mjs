@@ -459,3 +459,18 @@ test('quick 없이 같은 링크(exp=1)는 휴식·반복이 그대로이고 조
   assert.ok(rows.length > 0 && rows.every((r) => !r.condition.includes('quick')));
   assert.equal(storage.getItem('voice-log-v1-quick'), null);
 });
+
+test('원장이 고른 운동(pick=…): 기록은 실험 기록과 따로, 조건에 고른 운동 목록이 남는다', (t) => {
+  const storage = memoryStorage();
+  storage.setItem('voice-log-v1', JSON.stringify([{ event_id: 'keep', session_id: 'old' }]));
+  const search = `?${new URLSearchParams({ exp: '1', voice: 'on', pick: '플랭크~1~3회' })}`;
+  const s = session(t, { target_reps: '3회', seconds_per_rep: 1, rest_seconds: 0 }, null, true,
+    experimentWindow(search, storage));
+  assert.ok(s.text.includes('원장이 고른 운동'));
+  s.advance(4000);
+  assert.deepEqual(readRows(storage).map((r) => r.event_id), ['keep'], '실험 기록은 그대로');
+  const rows = JSON.parse(storage.getItem('voice-log-v1-pick') ?? '[]');
+  assert.ok(rows.length > 0);
+  assert.ok(rows.every((r) => r.condition.endsWith(';pick=플랭크1x3회')));
+  assert.equal(storage.getItem('voice-log-v1-quick'), null);
+});

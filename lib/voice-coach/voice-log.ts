@@ -22,9 +22,14 @@
  * 운영 DB 에는 쓰지 않는다.
  */
 
+import { DEMO_PICK_PARAM, demoPickSignature, parseDemoPick } from "@/lib/demo-pick";
+
 export const VOICE_LOG_STORAGE_KEY = "voice-log-v1";
 /** 빠른 시연(quick=1) 기록만 따로 두는 키. 실험 기록(VOICE_LOG_STORAGE_KEY)과 섞이지 않는다. */
 export const VOICE_LOG_QUICK_STORAGE_KEY = "voice-log-v1-quick";
+/** 원장이 고른 운동(pick=…)으로 돈 기록. 기본 데모 숙제로 한 실험 기록과 섞이지 않는다. */
+export const VOICE_LOG_PICK_STORAGE_KEY = "voice-log-v1-pick";
+export const VOICE_LOG_PICK_QUICK_STORAGE_KEY = "voice-log-v1-pick-quick";
 export const VOICE_LOG_MAX_ROWS = 2000;
 export const VOICE_LOG_TIMEOUT_MS = 3000;
 
@@ -129,6 +134,11 @@ export interface VoiceExperimentConfig {
    * 다른 저장소(`voice-log-v1-quick`)에 남는다. 실험 파라미터가 아니라서 이것만으로 시험 모드를 켜지 않는다.
    */
   quick?: boolean;
+  /**
+   * 체험 모드에서 원장이 고른 운동(URL `pick=…`)의 짧은 표시. 없으면 null/undefined(기본 데모 숙제).
+   * 조건 문자열에 `pick=…` 로 남고, 기록은 `voice-log-v1-pick` 저장소에 따로 쌓인다.
+   */
+  pick?: string | null;
 }
 
 const EXPERIMENT_PARAMS = ["exp", "voice", "forceTts", "forcetts", "beep", "out", "cond"];
@@ -196,10 +206,11 @@ export function readVoiceExperimentConfig(search: string, userAgent: string): Vo
     browser: detectBrowser(userAgent),
     os: detectOs(userAgent),
     quick: truthy(params.get("quick")),
+    pick: demoPickSignature(parseDemoPick(params.get(DEMO_PICK_PARAM))),
   };
 }
 
-export function conditionLabel(config: Pick<VoiceExperimentConfig, "browser" | "os" | "output" | "forceTts" | "voice" | "beep" | "tag" | "quick">): string {
+export function conditionLabel(config: Pick<VoiceExperimentConfig, "browser" | "os" | "output" | "forceTts" | "voice" | "beep" | "tag" | "quick" | "pick">): string {
   const parts = [
     `browser=${config.browser}`,
     `os=${config.os}`,
@@ -211,6 +222,8 @@ export function conditionLabel(config: Pick<VoiceExperimentConfig, "browser" | "
   if (config.tag) parts.push(`tag=${config.tag}`);
   // 빠른 시연 기록은 조건 문자열로도 실험 기록과 구분된다(정식 실험 행은 그대로).
   if (config.quick) parts.push("quick=1");
+  // 원장이 고른 운동으로 돈 기록은 고른 운동 목록이 조건에 남는다.
+  if (config.pick) parts.push(`pick=${config.pick}`);
   return parts.join(";");
 }
 
@@ -235,9 +248,9 @@ export function defaultStorage(): StorageLike | null {
  * 빠른 시연 기록용 저장소. 같은 localStorage 를 쓰되 실험 기록 키를 시연 전용 키로 바꿔 읽고 쓴다.
  * 그래서 시연 중 '초기화'를 눌러도 실험 기록은 지워지지 않는다.
  */
-export function quickDemoStorage(base: StorageLike | null = defaultStorage()): StorageLike | null {
+function remappedStorage(base: StorageLike | null, targetKey: string): StorageLike | null {
   if (!base) return null;
-  const mapKey = (key: string) => (key === VOICE_LOG_STORAGE_KEY ? VOICE_LOG_QUICK_STORAGE_KEY : key);
+  const mapKey = (key: string) => (key === VOICE_LOG_STORAGE_KEY ? targetKey : key);
   return {
     getItem: (key) => base.getItem(mapKey(key)),
     setItem: (key, value) => base.setItem(mapKey(key), value),
@@ -245,8 +258,18 @@ export function quickDemoStorage(base: StorageLike | null = defaultStorage()): S
   };
 }
 
-/** 설정에 맞는 기록 저장소: 빠른 시연이면 시연 전용, 아니면 기본(실험) 저장소. */
-export function voiceLogStorageFor(config: Pick<VoiceExperimentConfig, "quick">): StorageLike | null {
+export function quickDemoStorage(base: StorageLike | null = defaultStorage()): StorageLike | null {
+  return remappedStorage(base, VOICE_LOG_QUICK_STORAGE_KEY);
+}
+
+/** 원장이 고른 운동 체험 기록용 저장소(빠른 시연이면 그 안에서도 따로). */
+export function pickDemoStorage(base: StorageLike | null = defaultStorage(), quick = false): StorageLike | null {
+  return remappedStorage(base, quick ? VOICE_LOG_PICK_QUICK_STORAGE_KEY : VOICE_LOG_PICK_STORAGE_KEY);
+}
+
+/** 설정에 맞는 기록 저장소: 고른 운동·빠른 시연이면 각각 전용, 아니면 기본(실험) 저장소. */
+export function voiceLogStorageFor(config: Pick<VoiceExperimentConfig, "quick" | "pick">): StorageLike | null {
+  if (config.pick) return pickDemoStorage(defaultStorage(), Boolean(config.quick));
   return config.quick ? quickDemoStorage() : defaultStorage();
 }
 

@@ -147,6 +147,7 @@ const DISABLED_EXPERIMENT: VoiceExperimentConfig = {
   browser: "other",
   os: "other",
   quick: false,
+  pick: null,
 };
 
 function readExperimentFromLocation(): VoiceExperimentConfig {
@@ -307,7 +308,7 @@ export function VoiceCoachSession({
   >(null);
   const loggerRef = useRef<VoiceLogger | null>(null);
   if (experiment.enabled && loggerRef.current === null) {
-    // 빠른 시연(quick=1) 기록은 실험 기록과 다른 저장소에 남긴다.
+    // 빠른 시연(quick=1)·원장이 고른 운동(pick=…) 기록은 실험 기록과 다른 저장소에 남긴다.
     loggerRef.current = createVoiceLogger(experiment, { storage: voiceLogStorageFor(experiment) });
   }
   const voiceOff = experiment.enabled && experiment.voice === "off";
@@ -1122,6 +1123,7 @@ export function VoiceCoachSession({
               {voiceOff ? "" : forceTts ? " · 합성 음성" : " · 녹음 음성"}
               {beepOff ? " · 삑 소리 끔" : ""}
               {quick ? " · 빠른 시연" : ""}
+              {experiment.pick ? " · 원장이 고른 운동" : ""}
             </div>
             {phase === "ready" ? (
               <div className="mt-1.5 flex flex-wrap gap-1.5" role="group" aria-label="소리 나오는 곳">

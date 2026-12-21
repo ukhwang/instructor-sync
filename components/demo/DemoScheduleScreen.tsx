@@ -166,6 +166,14 @@ export function DemoScheduleScreen() {
     return options;
   };
 
+  /** 지난 숙제의 세트·횟수를 그대로 숙제 기본값으로 쓴다(음성 코치 체험 링크에 그대로 실린다). */
+  const demoLoopAmounts = (memberName: string): Record<string, { sets: number; reps: string }> => {
+    const seed = DEMO_MEMBER_SEEDS.find((member) => member.name === memberName);
+    return Object.fromEntries(
+      (seed?.lastHomework.items ?? []).map((item, index) => [demoUuid("b", index + 1), { sets: item.sets, reps: item.reps }]),
+    );
+  };
+
   const setStatus = async (lessonId: string, status: "scheduled" | "no_show" | "cancelled") => {
     if (status === "cancelled") closeSheet();
     const result = await demo.setLessonStatus({ lessonId, status });
@@ -366,6 +374,7 @@ export function DemoScheduleScreen() {
         }}
         mode="demo"
         demoOptions={loopTarget ? demoLoopOptions(loopTarget.memberName) : []}
+        demoAmounts={loopTarget ? demoLoopAmounts(loopTarget.memberName) : undefined}
         renderExerciseMeta={(name) => <ExerciseTempoTags name={name} size="xs" className="mt-1" />}
         lesson={
           loopTarget

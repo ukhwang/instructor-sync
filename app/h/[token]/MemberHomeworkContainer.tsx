@@ -18,6 +18,7 @@ import type { MemberLinkProgress } from "@/lib/member-link-schemas";
 import type { MemberLoop } from "@/lib/loop-types";
 import { PAGE_TRANSITION } from "@/lib/motion";
 import { readVoiceExperimentConfig } from "@/lib/voice-coach/voice-log";
+import { withoutDemoPick } from "@/lib/demo-pick";
 
 /* ────────────────────────────────────────────────────────────
  * 회원 링크 진입 흐름 (Figma 0 → 1-1 → 1-2 → 1-5 → 2~8)
@@ -81,6 +82,33 @@ function VoiceExperimentBanner({ search }: { search: string }) {
         className="flex min-h-10 shrink-0 items-center rounded-xl bg-white px-3 text-[13px] font-bold text-[#111111]"
       >
         음성 {other === "off" ? "끄기" : "켜기"}로 바꾸기
+      </a>
+    </div>
+  );
+}
+
+/**
+ * 체험 모드에서 원장이 고른 운동(?pick=…)으로 열렸을 때만 보이는 안내 줄.
+ * 기본 데모 숙제(실험 링크와 같은 운동)로 돌아가는 링크를 함께 둔다.
+ */
+function DemoPickBanner({ search, homework }: { search: string; homework: MemberHomeworkClientProps["homework"] }) {
+  if (!homework.id.startsWith("demo-hw-pick-")) return null;
+  const names = (homework.items ?? []).map((item) => (item.exerciseName ?? item.name ?? "운동").replace(/\s*\([^)]*\)\s*$/, "")).join(" · ");
+  return (
+    <div
+      className="mx-auto flex w-full max-w-md items-center gap-2 border-b border-[#E8EAED] bg-[#E0F2FE] px-4 py-2 text-[13px] font-semibold text-[#075985]"
+      role="status"
+      data-testid="demo-pick-banner"
+    >
+      <span className="min-w-0 flex-1">
+        원장이 고른 운동으로 체험 중
+        <span className="block truncate text-[12px] font-medium">{names}</span>
+      </span>
+      <a
+        href={withoutDemoPick(search)}
+        className="flex min-h-10 shrink-0 items-center rounded-xl bg-white px-3 text-[13px] font-bold text-[#111111]"
+      >
+        기본 숙제로 돌아가기
       </a>
     </div>
   );
@@ -181,6 +209,7 @@ export function MemberHomeworkContainer(props: MemberHomeworkContainerProps) {
   return (
     <>
       <VoiceExperimentBanner search={search} />
+      {props.kind === "open" && props.demo ? <DemoPickBanner search={search} homework={props.homework} /> : null}
       <AnimatePresence mode="wait" initial={false}>
         <motion.div
           key={screen.key}

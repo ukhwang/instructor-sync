@@ -12,9 +12,11 @@ import {
 import Link from "next/link";
 import type { ReactNode } from "react";
 
-import { useDemoLoop } from "@/lib/demo-loop";
+import { resetDemoLoopPlan, useDemoLoop } from "@/lib/demo-loop";
+import { sanitizeDemoPick } from "@/lib/demo-pick";
 import { DEMO_MEMBER_HOMEWORK_PATH, DEMO_MEMBER_SEEDS, DEMO_TRAINER } from "@/lib/demo-seed";
 
+import { DemoPickVoiceLinks } from "./DemoPickVoiceLinks";
 import { ExerciseMetaCard, TempoTierLegend } from "./ExerciseTempoTags";
 
 /* ────────────────────────────────────────────────────────────
@@ -108,6 +110,9 @@ export function DemoFlowScreen() {
   const loop = useDemoLoop();
   const memberName = loop.plan?.memberName ?? DEMO_MEMBER_SEEDS[0]?.name ?? "회원";
   const why = loop.plan?.why?.trim() ? loop.plan.why : SAMPLE_WHY;
+  const pickedItems = sanitizeDemoPick(
+    (loop.plan?.items ?? []).map((item) => ({ name: item.name, sets: item.targetSets, reps: item.targetReps })),
+  );
 
   return (
     <div className="space-y-5">
@@ -144,8 +149,25 @@ export function DemoFlowScreen() {
           </ActionLink>
         </div>
         <p className="mt-2 text-xs text-[var(--ui-text-secondary)]">
-          휴대폰 소리를 켜 두세요. 화면을 처음 누를 때 소리가 준비돼요.
+          휴대폰 소리를 켜 두세요. 화면을 처음 누를 때 소리가 준비돼요. 이 두 버튼은 늘 기본 숙제(버드독·글루트 브릿지·데드버그)로 돌아가요.
         </p>
+
+        {pickedItems.length > 0 ? (
+          <div className="mt-4" data-testid="demo-picked-plan">
+            <DemoPickVoiceLinks items={pickedItems} title={`원장이 고른 운동으로 체험 (${loop.plan?.memberName ?? "회원"}님 숙제)`} />
+            <button
+              type="button"
+              onClick={() => resetDemoLoopPlan()}
+              className="mt-2 min-h-11 w-full rounded-xl bg-subtle text-[13px] font-bold text-ink-secondary"
+            >
+              고른 운동 지우고 기본 숙제로 되돌리기
+            </button>
+          </div>
+        ) : (
+          <p className="mt-3 rounded-xl bg-subtle px-3 py-2 text-xs text-[var(--ui-text-secondary)]">
+            원장 화면에서 숙제를 고르면, 여기에 그 운동으로 음성 코치를 여는 버튼이 생겨요.
+          </p>
+        )}
       </section>
 
       {/* 운동 데이터 설계: 근육 태그 + 템포 3티어 */}
