@@ -153,17 +153,49 @@ test('a completed zero-rest set waits for the member to start the next set', (t)
   assert.ok(!s.speech.some((cue) => cue.includes('휴식')));
 });
 for (const [rest, expected] of [[2, 2], [undefined, 20]]) {
-  test(`rest ${rest} retains its configured/default duration before the next set is manually started`, (t) => {
+  test(`rest ${rest} keeps its configured/default duration, then the next set starts by itself (hands-free)`, (t) => {
     const s = session(t, { rest_seconds: rest });
     s.advance(2000);
     assert.equal(s.count, String(expected));
-    s.advance(expected * 1000);
+    s.advance(expected * 1000 - 1);
+    assert.ok(s.text.includes('쉬는 시간'), 'rest keeps its full duration');
+    s.advance(1);
     assert.ok(s.text.includes('세트 2 / 2'));
-    assert.equal(s.count, '준비');
-    s.click('2세트 시작');
-    assert.equal(s.count, '1 / 2');
+    assert.equal(s.count, '1 / 2', 'no tap on the ready screen');
+    assert.ok(!s.text.includes('2세트 시작'));
   });
 }
+
+test('the last seconds of rest count 3, 2, 1 before the next set starts by itself', (t) => {
+  const s = session(t, { rest_seconds: 5 });
+  s.advance(2000);
+  s.advance(5000);
+  assert.deepEqual(s.speech.filter((line) => ['3', '2', '1'].includes(line)), ['3', '2', '1']);
+  assert.equal(s.count, '1 / 2');
+});
+
+test('"바로 할게요" during rest still goes to the ready screen', (t) => {
+  const s = session(t, { rest_seconds: 20 });
+  s.advance(2000);
+  s.click('바로 할게요');
+  assert.equal(s.count, '준비');
+  s.click('2세트 시작');
+  assert.equal(s.count, '1 / 2');
+});
+
+test('tempo tier: a known slow corrective move without seconds_per_rep counts every 5 seconds', (t) => {
+  const s = session(t, { name: '버드독 (Bird Dog)', target_reps: '3회', seconds_per_rep: undefined, rest_seconds: 0 });
+  s.advance(4999);
+  assert.equal(s.count, '1 / 3');
+  s.advance(1);
+  assert.equal(s.count, '2 / 3');
+});
+
+test('tempo tier: a saved seconds_per_rep wins over the name tier', (t) => {
+  const s = session(t, { name: '버드독 (Bird Dog)', target_reps: '3회', seconds_per_rep: 2, rest_seconds: 0 });
+  s.advance(2000);
+  assert.equal(s.count, '2 / 3');
+});
 
 for (const label of ['1회', '1초']) {
   test(`${label} per-side work waits three seconds before the same set on the right`, (t) => {
@@ -389,4 +421,41 @@ test('실험 모드: 중간에 끝내면 abandoned_at_rep 를 남기고, 닫아�
   assert.equal(set.end_mode, 'close');
   assert.equal(set.abandoned_at_rep, 2);
   assert.equal(rows.find((r) => r.perf_kind === 'session').end_mode, 'closed');
+});
+
+test('빠른 시연(quick=1): 휴식 5초 · 반복 3회, 템포는 그대로, 기록은 실험 기록과 따로', (t) => {
+  const storage = memoryStorage();
+  storage.setItem('voice-log-v1', JSON.stringify([{ event_id: 'keep', session_id: 'old' }]));
+  const s = session(t, { target_reps: '10회', seconds_per_rep: 1, rest_seconds: 30 }, null, true,
+    experimentWindow('?exp=1&voice=on&quick=1', storage));
+  assert.ok(s.text.includes('빠른 시연'));
+  assert.ok(s.text.includes('1 / 3'), '반복 3회로 줄어든다');
+  s.advance(2000);
+  assert.equal(s.count, '3 / 3');
+  s.advance(1000);
+  assert.equal(s.count, '5', '휴식 5초');
+  s.advance(5000);
+  assert.equal(s.count, '1 / 3', '휴식 뒤 자동으로 다음 세트');
+  s.advance(3000);
+  assert.equal(s.finished, 0, '설문·CSV 화면이 먼저 뜬다');
+  const experimentRows = readRows(storage);
+  assert.deepEqual(experimentRows.map((r) => r.event_id), ['keep'], '실험 기록은 그대로');
+  const quickRows = JSON.parse(storage.getItem('voice-log-v1-quick') ?? '[]');
+  const sets = quickRows.filter((r) => r.perf_kind === 'set');
+  assert.equal(sets.length, 2);
+  assert.ok(sets.every((r) => r.planned_reps === 3 && r.completed === true));
+  assert.ok(quickRows.every((r) => r.condition.endsWith(';quick=1')));
+});
+
+test('quick 없이 같은 링크(exp=1)는 휴식·반복이 그대로이고 조건 문자열에 quick 이 없다', (t) => {
+  const storage = memoryStorage();
+  const s = session(t, { target_reps: '10회', seconds_per_rep: 1, rest_seconds: 30 }, null, true,
+    experimentWindow('?exp=1&voice=on', storage));
+  assert.ok(!s.text.includes('빠른 시연'));
+  assert.ok(s.text.includes('1 / 10'));
+  s.advance(10000);
+  assert.equal(s.count, '30');
+  const rows = readRows(storage);
+  assert.ok(rows.length > 0 && rows.every((r) => !r.condition.includes('quick')));
+  assert.equal(storage.getItem('voice-log-v1-quick'), null);
 });

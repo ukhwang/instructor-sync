@@ -278,3 +278,24 @@ test('summarizeVoiceLog: count 만 집계, 조건별, 음성 켬/끔별 수행·
   assert.match(text, /카운트 4건/);
   assert.match(text, /음성 끔/);
 });
+
+test('빠른 시연 quick=1: 실험을 켜지 않고, 조건 문자열에 표시하고, 저장 키를 따로 쓴다', () => {
+  const ua = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0) KAKAOTALK 10.0';
+  assert.equal(log.readVoiceExperimentConfig('?quick=1', ua).enabled, false, 'quick 만으로는 실험 모드가 아니다');
+  const quick = log.readVoiceExperimentConfig('?exp=1&voice=on&quick=1', ua);
+  const plain = log.readVoiceExperimentConfig('?exp=1&voice=on', ua);
+  assert.equal(quick.quick, true);
+  assert.equal(plain.quick, false);
+  assert.ok(log.conditionLabel(quick).endsWith(';quick=1'));
+  assert.ok(!log.conditionLabel(plain).includes('quick'));
+
+  const base = memoryStorage();
+  base.setItem('voice-log-v1', '[{"event_id":"real"}]');
+  const quickStorage = log.quickDemoStorage(base);
+  assert.equal(quickStorage.getItem('voice-log-v1'), null, '빠른 시연은 실험 기록을 읽지 않는다');
+  quickStorage.setItem('voice-log-v1', '[{"event_id":"demo"}]');
+  assert.equal(base.getItem('voice-log-v1'), '[{"event_id":"real"}]', '실험 기록은 그대로');
+  assert.equal(base.getItem(log.VOICE_LOG_QUICK_STORAGE_KEY), '[{"event_id":"demo"}]');
+  quickStorage.removeItem('voice-log-v1');
+  assert.equal(base.getItem('voice-log-v1'), '[{"event_id":"real"}]', '빠른 시연 초기화는 실험 기록을 지우지 않는다');
+});

@@ -12,6 +12,7 @@ import {
   type LessonStatus,
   type WeekBoard,
 } from "./schedule-schemas";
+import { tempoSecondsForExercise } from "./exercises/demo-exercise-meta";
 import type { Homework, HomeworkItem, Member } from "./types";
 
 /* ────────────────────────────────────────────────────────────
@@ -424,6 +425,8 @@ function seedHomework(seed: DemoMemberSeed, now: Date): Homework {
     name: item.name,
     target_sets: item.sets,
     target_reps: item.reps,
+    // 템포 3티어(교정·코어 5초 / 일반 근력 3초 / 빠른 반복 1.5초). 모르는 동작은 앱 기본값(3초).
+    seconds_per_rep: tempoSecondsForExercise(item.name) ?? undefined,
   }));
   return {
     id: homeworkId,

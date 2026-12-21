@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { normalizeCoachItem } from "@/lib/coach";
+import { tempoSecondsForExercise } from "@/lib/exercises/demo-exercise-meta";
 import { resolveCoachingCues, isCoachingBeat, DEFAULT_COACHING_CUES } from "@/lib/voice-coach/coaching-cues";
 import {
   loadCountAudio,
@@ -25,6 +26,7 @@ import {
   type VoiceExperimentConfig,
   type VoiceLogger,
   type VoiceRequestHandle,
+  voiceLogStorageFor,
 } from "@/lib/voice-coach/voice-log";
 import type { HomeworkItem, VoiceCoachSummary } from "@/lib/types";
 import { useChekiStore } from "@/stores/cheki-store";
@@ -37,6 +39,10 @@ const SIDE_PREPARATION_SECONDS = 3;
 /** 코칭 멘트는 카운트 클립이 끝난 뒤에 말한다(두 소리가 겹치지 않게). */
 const COACHING_VOICE_DELAY_MS = 620;
 const COACHING_BADGE_MS = 2600;
+/** 발표 영상 녹화용 빠른 시연(URL `quick=1`): 휴식·반복·버티기를 줄인다. 템포(1회당 초)는 그대로. */
+const QUICK_REST_SECONDS = 5;
+const QUICK_REPS = 3;
+const QUICK_HOLD_SECONDS = 5;
 
 function cancelSpeech() {
   try {
@@ -140,6 +146,7 @@ const DISABLED_EXPERIMENT: VoiceExperimentConfig = {
   tag: null,
   browser: "other",
   os: "other",
+  quick: false,
 };
 
 function readExperimentFromLocation(): VoiceExperimentConfig {
@@ -257,14 +264,29 @@ export function VoiceCoachSession({
   mascot,
   overlay,
 }: VoiceCoachSessionProps) {
+  // 실험 모드(URL 에 ?exp=1, ?voice=off, ?forceTts=1 등이 있을 때만). 일반 회원 화면은 그대로.
+  const [experiment] = useState<VoiceExperimentConfig>(readExperimentFromLocation);
+  const quick = Boolean(experiment.quick);
   const coachItems = useMemo(
     () =>
       items.map((item) => {
-        const normalized = normalizeCoachItem(item);
+        // 템포 3티어: 1회당 초가 비어 있으면 동작 이름으로 정한다(교정·코어 5초 / 일반 근력 3초 / 빠른 반복 1.5초).
+        // 음성 켬·끔은 같은 숙제를 쓰므로 템포가 같다. 저장된 값(seconds_per_rep)이 있으면 그 값이 우선이다.
+        const tiered =
+          item.seconds_per_rep == null ? tempoSecondsForExercise(item.name || item.exerciseName) : null;
+        const normalized = normalizeCoachItem(tiered != null ? { ...item, seconds_per_rep: tiered } : item);
         // 회원 화면은 exerciseName, 숙제 원본은 name 을 쓴다.
-        return { ...normalized, name: normalized.name || normalized.exerciseName || "운동" };
+        const named = { ...normalized, name: normalized.name || normalized.exerciseName || "운동" };
+        if (!quick) return named;
+        // 빠른 시연: 휴식 5초 · 반복 3회 · 버티기 5초. 세트 수와 템포는 그대로 둔다.
+        return {
+          ...named,
+          reps: named.reps == null ? named.reps : Math.min(named.reps, QUICK_REPS),
+          hold_seconds: named.hold_seconds == null ? named.hold_seconds : Math.min(named.hold_seconds, QUICK_HOLD_SECONDS),
+          rest_seconds: named.rest_seconds > 0 ? QUICK_REST_SECONDS : 0,
+        };
       }),
-    [items],
+    [items, quick],
   );
   const [itemIndex, setItemIndex] = useState(0);
   const [setIndex, setSetIndex] = useState(0);
@@ -279,15 +301,14 @@ export function VoiceCoachSession({
   const [soundLocked, setSoundLocked] = useState(!audioCtx || audioCtx.state !== "running");
   const [coachCue, setCoachCue] = useState<string | null>(null);
   const [countAudio, setCountAudio] = useState<CountAudioStatus>("idle");
-  // 실험 모드(URL 에 ?exp=1, ?voice=off, ?forceTts=1 등이 있을 때만). 일반 회원 화면은 그대로.
-  const [experiment] = useState<VoiceExperimentConfig>(readExperimentFromLocation);
   const [output, setOutput] = useState<OutputKind>(experiment.output);
   const [experimentEnd, setExperimentEnd] = useState<
     { reason: "finished" | "closed"; summary?: VoiceCoachSummary } | null
   >(null);
   const loggerRef = useRef<VoiceLogger | null>(null);
   if (experiment.enabled && loggerRef.current === null) {
-    loggerRef.current = createVoiceLogger(experiment);
+    // 빠른 시연(quick=1) 기록은 실험 기록과 다른 저장소에 남긴다.
+    loggerRef.current = createVoiceLogger(experiment, { storage: voiceLogStorageFor(experiment) });
   }
   const voiceOff = experiment.enabled && experiment.voice === "off";
   const forceTts = experiment.enabled && experiment.forceTts;
@@ -770,11 +791,9 @@ export function VoiceCoachSession({
       if (next <= 0) {
         const nextSet = setIndexRef.current + (preparingSide ? 0 : 1);
         const nextSide = preparingSide ? "right" : current.per_side ? "left" : "none";
-        if (preparingSide) {
-          startWork(itemIndexRef.current, nextSet, nextSide);
-        } else {
-          stageWork(itemIndexRef.current, nextSet, nextSide);
-        }
+        // 핸즈프리: 쉬는 시간 끝의 '3, 2, 1' 뒤에 다음 세트를 바로 시작한다(준비 화면에서 누르지 않아도 된다).
+        // 반대쪽 준비도 같은 방식이다. '바로 할게요'는 그대로 준비 화면으로 넘어간다.
+        startWork(itemIndexRef.current, nextSet, nextSide);
         return;
       }
       displayRef.current = next;
@@ -818,7 +837,7 @@ export function VoiceCoachSession({
       const cue = nextCoachingCue();
       if (cue) showCoachingCue(cue);
     }
-  }, [advanceAfterWork, beep, coachItems, countRep, nextCoachingCue, say, showCoachingCue, stageWork, startWork]);
+  }, [advanceAfterWork, beep, coachItems, countRep, nextCoachingCue, say, showCoachingCue, startWork]);
 
   useEffect(() => {
     ctxRef.current = audioCtx;
@@ -1102,6 +1121,7 @@ export function VoiceCoachSession({
               시험 모드 · 음성 {voiceOff ? "끔" : "켬"}
               {voiceOff ? "" : forceTts ? " · 합성 음성" : " · 녹음 음성"}
               {beepOff ? " · 삑 소리 끔" : ""}
+              {quick ? " · 빠른 시연" : ""}
             </div>
             {phase === "ready" ? (
               <div className="mt-1.5 flex flex-wrap gap-1.5" role="group" aria-label="소리 나오는 곳">
@@ -1227,7 +1247,7 @@ export function VoiceCoachSession({
               <div className="w-full rounded-[20px] bg-[#F5F6F8] px-5 py-4 text-center">
                 <p className="text-xs font-semibold text-[#4B5563]">원장님</p>
                 <p className="mt-1 text-[19px] font-bold leading-snug">“{coachCue ?? item.cue}”</p>
-                <p className="mt-1.5 text-sm text-[#4B5563]">숨 고르세요. 준비되면 바로 시작해도 돼요.</p>
+                <p className="mt-1.5 text-sm text-[#4B5563]">숨 고르세요. 3, 2, 1 뒤에 다음 세트가 저절로 시작돼요.</p>
               </div>
             ) : null}
           </div>

@@ -23,6 +23,8 @@
  */
 
 export const VOICE_LOG_STORAGE_KEY = "voice-log-v1";
+/** 빠른 시연(quick=1) 기록만 따로 두는 키. 실험 기록(VOICE_LOG_STORAGE_KEY)과 섞이지 않는다. */
+export const VOICE_LOG_QUICK_STORAGE_KEY = "voice-log-v1-quick";
 export const VOICE_LOG_MAX_ROWS = 2000;
 export const VOICE_LOG_TIMEOUT_MS = 3000;
 
@@ -122,6 +124,11 @@ export interface VoiceExperimentConfig {
   tag: string | null;
   browser: BrowserKind;
   os: OsKind;
+  /**
+   * 발표 영상 녹화용 빠른 시연(URL `quick=1`). 휴식·반복을 줄여 돌리고, 기록은 실험 기록과
+   * 다른 저장소(`voice-log-v1-quick`)에 남는다. 실험 파라미터가 아니라서 이것만으로 시험 모드를 켜지 않는다.
+   */
+  quick?: boolean;
 }
 
 const EXPERIMENT_PARAMS = ["exp", "voice", "forceTts", "forcetts", "beep", "out", "cond"];
@@ -179,10 +186,11 @@ export function readVoiceExperimentConfig(search: string, userAgent: string): Vo
     tag: cleanTag(params.get("cond")),
     browser: detectBrowser(userAgent),
     os: detectOs(userAgent),
+    quick: truthy(params.get("quick")),
   };
 }
 
-export function conditionLabel(config: Pick<VoiceExperimentConfig, "browser" | "os" | "output" | "forceTts" | "voice" | "beep" | "tag">): string {
+export function conditionLabel(config: Pick<VoiceExperimentConfig, "browser" | "os" | "output" | "forceTts" | "voice" | "beep" | "tag" | "quick">): string {
   const parts = [
     `browser=${config.browser}`,
     `os=${config.os}`,
@@ -192,6 +200,8 @@ export function conditionLabel(config: Pick<VoiceExperimentConfig, "browser" | "
     `beep=${config.beep}`,
   ];
   if (config.tag) parts.push(`tag=${config.tag}`);
+  // 빠른 시연 기록은 조건 문자열로도 실험 기록과 구분된다(정식 실험 행은 그대로).
+  if (config.quick) parts.push("quick=1");
   return parts.join(";");
 }
 
@@ -210,6 +220,25 @@ export function defaultStorage(): StorageLike | null {
   } catch {
     return null;
   }
+}
+
+/**
+ * 빠른 시연 기록용 저장소. 같은 localStorage 를 쓰되 실험 기록 키를 시연 전용 키로 바꿔 읽고 쓴다.
+ * 그래서 시연 중 '초기화'를 눌러도 실험 기록은 지워지지 않는다.
+ */
+export function quickDemoStorage(base: StorageLike | null = defaultStorage()): StorageLike | null {
+  if (!base) return null;
+  const mapKey = (key: string) => (key === VOICE_LOG_STORAGE_KEY ? VOICE_LOG_QUICK_STORAGE_KEY : key);
+  return {
+    getItem: (key) => base.getItem(mapKey(key)),
+    setItem: (key, value) => base.setItem(mapKey(key), value),
+    removeItem: (key) => base.removeItem(mapKey(key)),
+  };
+}
+
+/** 설정에 맞는 기록 저장소: 빠른 시연이면 시연 전용, 아니면 기본(실험) 저장소. */
+export function voiceLogStorageFor(config: Pick<VoiceExperimentConfig, "quick">): StorageLike | null {
+  return config.quick ? quickDemoStorage() : defaultStorage();
 }
 
 export function readVoiceLog(storage: StorageLike | null = defaultStorage()): VoiceLogRow[] {

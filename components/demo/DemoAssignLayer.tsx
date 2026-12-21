@@ -11,6 +11,7 @@ import { copyToClipboard, toAbsoluteUrl, vibrate } from "@/lib/kakao-share";
 import type { Homework } from "@/lib/types";
 
 import { useDemo } from "./DemoProvider";
+import { ExerciseTempoTags } from "./ExerciseTempoTags";
 
 export interface DemoAssignTarget {
   memberId: string;
@@ -77,6 +78,7 @@ export function DemoAssignLayer({ target, onClose }: { target: DemoAssignTarget 
           lesson={target.lessonId && target.label ? { lessonId: target.lessonId, label: target.label } : null}
           onGenerateWhy={demo.onGenerateWhy}
           onAssign={demo.onAssign}
+          renderExerciseMeta={(name) => <ExerciseTempoTags name={name} size="xs" />}
           onAssigned={(homework) => {
             const name = demo.members.find((item) => item.id === homework.member_id)?.name ?? member.name;
             setShared({ homework, memberName: name });

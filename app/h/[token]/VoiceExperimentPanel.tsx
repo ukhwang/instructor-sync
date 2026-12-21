@@ -7,6 +7,7 @@ import {
   formatVoiceLogSummary,
   readVoiceLog,
   summarizeVoiceLog,
+  voiceLogStorageFor,
   voiceLogToCsv,
   type VoiceExperimentConfig,
 } from "@/lib/voice-coach/voice-log";
@@ -44,8 +45,8 @@ export function VoiceExperimentPanel({ sessionId, condition, reason, onSurvey, o
   // version 이 바뀌면(설문 저장·초기화) 저장소를 다시 읽는다.
   const rows = useMemo(() => {
     void version;
-    return readVoiceLog();
-  }, [version]);
+    return readVoiceLog(voiceLogStorageFor(condition));
+  }, [version, condition]);
   const csv = useMemo(() => voiceLogToCsv(rows), [rows]);
   const summaryText = useMemo(() => formatVoiceLogSummary(summarizeVoiceLog(rows)), [rows]);
   const sessionRows = sessionId ? rows.filter((row) => row.session_id === sessionId).length : 0;
@@ -62,7 +63,7 @@ export function VoiceExperimentPanel({ sessionId, condition, reason, onSurvey, o
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = `voice-log-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-")}.csv`;
+      a.download = `${condition.quick ? "voice-log-quick" : "voice-log"}-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-")}.csv`;
       document.body.appendChild(a);
       a.click();
       a.remove();
@@ -103,16 +104,21 @@ export function VoiceExperimentPanel({ sessionId, condition, reason, onSurvey, o
       setConfirmClear(true);
       return;
     }
-    clearVoiceLog();
+    clearVoiceLog(voiceLogStorageFor(condition));
     setConfirmClear(false);
     setVersion((v) => v + 1);
-    setStatus("이 기기의 시험 기록을 지웠어요.");
+    setStatus(condition.quick ? "이 기기의 빠른 시연 기록을 지웠어요. 실험 기록은 그대로예요." : "이 기기의 시험 기록을 지웠어요.");
   };
 
   return (
     <div className="fixed inset-0 z-50 flex flex-col overflow-y-auto bg-white px-5 pb-[max(env(safe-area-inset-bottom),16px)] pt-[max(env(safe-area-inset-top),14px)] text-[#111111]" data-testid="voice-experiment-panel">
       <h1 className="text-[22px] font-bold tracking-tight">{reason === "finished" ? "오늘 운동 끝!" : "시험 기록"}</h1>
       <p className="mt-1 break-all text-[12px] text-[#6B7280]">{conditionLabel(condition)}</p>
+      {condition.quick ? (
+        <p className="mt-1 rounded-lg bg-[#FEF3C7] px-2.5 py-1.5 text-[12px] font-semibold text-[#92400E]" data-testid="quick-demo-note">
+          빠른 시연 기록이에요. 실험 기록과 따로 저장돼요.
+        </p>
+      ) : null}
 
       {!surveyDone ? (
         <section className="mt-4 space-y-4" aria-label="설문">

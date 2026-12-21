@@ -14,7 +14,7 @@ import {
   Search,
   X,
 } from "lucide-react";
-import { useCallback, useEffect, useMemo, useState, type PointerEvent as ReactPointerEvent } from "react";
+import { useCallback, useEffect, useMemo, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 
 import { vibrate, copyToClipboard, toAbsoluteUrl, type ShareResult } from "@/lib/kakao-share";
 import type { Homework, Member } from "@/lib/types";
@@ -108,6 +108,8 @@ export interface QuickAssignDrawerProps {
   onGenerateWhy?: (input: GenerateWhyInput) => Promise<string>;
   onAssign: (input: AssignHomeworkInput) => Promise<AssignHomeworkOutcome>;
   onAssigned?: (homework: Homework) => void;
+  /** 운동 이름 아래에 덧붙일 정보(선택). 체험 모드(/demo)에서 근육 태그·템포 티어를 보여줄 때 쓴다. */
+  renderExerciseMeta?: (exerciseName: string) => ReactNode;
 }
 
 export interface SelectedCardItem {
@@ -680,6 +682,7 @@ function QuickAssignBody({ open: _open, onOpenChange, ...params }: QuickAssignDr
                         <p className="text-[10px] text-[#9CA3AF] truncate">
                           {ex.region} · {ex.defaultReps}
                         </p>
+                        {params.renderExerciseMeta?.(ex.name)}
                       </div>
                     </div>
                     <span className="shrink-0 rounded-lg bg-[#F5F6F8] px-2 py-1 text-[11px] font-bold text-[#4B5563] group-hover:bg-[#2563EB] group-hover:text-white">
@@ -776,6 +779,7 @@ function QuickAssignBody({ open: _open, onOpenChange, ...params }: QuickAssignDr
                     <p className="text-[11px] text-[#6B7280] truncate mt-0.5">
                       {card.cue}
                     </p>
+                    {params.renderExerciseMeta?.(card.koreanOnlyName)}
                   </div>
 
                   {/* 횟수(시간) · 세트 조절 */}

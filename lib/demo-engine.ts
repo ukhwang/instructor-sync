@@ -17,6 +17,7 @@ import {
   type ScheduleMutationResult,
   type SetLessonStatusInput,
 } from "./schedule-schemas";
+import { tempoSecondsForExercise } from "./exercises/demo-exercise-meta";
 import type { Homework, HomeworkItem } from "./types";
 
 /* ────────────────────────────────────────────────────────────
@@ -192,6 +193,7 @@ export function assignDemoHomework(
     target_reps: item.reps,
     rest_seconds: item.restSec,
     cue: item.cue,
+    seconds_per_rep: tempoSecondsForExercise(item.name) ?? undefined,
   }));
   const homework: Homework = {
     id: homeworkId,

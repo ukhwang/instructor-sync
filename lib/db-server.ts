@@ -11,6 +11,7 @@ import {
   type MemberLinkProgress,
 } from "./member-link-schemas";
 import { normalizeCoachItem } from "./coach";
+import { TEMPO_TIER_SECONDS } from "./exercises/demo-exercise-meta";
 import type { AssignmentPurpose, AssignmentRequirement } from "./homework-assignment";
 
 async function withTimeout<T>(promise: PromiseLike<T> | Promise<T>, ms = 4000): Promise<T> {
@@ -456,6 +457,8 @@ function buildPublicDemoHomework(token: string): OpenHomeworkResult {
         target_sets: 3,
         target_reps: "10회",
         rest_seconds: 30,
+        // 템포 3티어: 교정·코어 동작은 느리게 5초(음성 켬·끔 비교 시험에서 같은 값)
+        seconds_per_rep: TEMPO_TIER_SECONDS.slow,
         created_at: new Date().toISOString(),
       }),
       withCoachFields({
@@ -467,6 +470,7 @@ function buildPublicDemoHomework(token: string): OpenHomeworkResult {
         target_sets: 3,
         target_reps: "15회",
         rest_seconds: 30,
+        seconds_per_rep: TEMPO_TIER_SECONDS.slow,
         created_at: new Date().toISOString(),
       }),
       withCoachFields({
@@ -478,6 +482,7 @@ function buildPublicDemoHomework(token: string): OpenHomeworkResult {
         target_sets: 2,
         target_reps: "12회",
         rest_seconds: 30,
+        seconds_per_rep: TEMPO_TIER_SECONDS.slow,
         created_at: new Date().toISOString(),
       }),
     ],

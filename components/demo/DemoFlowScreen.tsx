@@ -15,6 +15,8 @@ import type { ReactNode } from "react";
 import { useDemoLoop } from "@/lib/demo-loop";
 import { DEMO_MEMBER_HOMEWORK_PATH, DEMO_MEMBER_SEEDS, DEMO_TRAINER } from "@/lib/demo-seed";
 
+import { ExerciseMetaCard, TempoTierLegend } from "./ExerciseTempoTags";
+
 /* ────────────────────────────────────────────────────────────
  * 시연용 '회원 입장에서 체험해 보기' 화면 (/demo/flow).
  *
@@ -25,6 +27,9 @@ import { DEMO_MEMBER_HOMEWORK_PATH, DEMO_MEMBER_SEEDS, DEMO_TRAINER } from "@/li
 
 export const DEMO_VOICE_ON_PATH = `${DEMO_MEMBER_HOMEWORK_PATH}?exp=1&voice=on`;
 export const DEMO_VOICE_OFF_PATH = `${DEMO_MEMBER_HOMEWORK_PATH}?exp=1&voice=off`;
+
+/** /h/demo-token 숙제의 동작 (서버 데모 숙제 buildPublicDemoHomework 와 같은 순서) */
+const DEMO_TOKEN_EXERCISES = ["버드독", "글루트 브릿지", "데드버그"] as const;
 
 const SAMPLE_WHY = "허리를 받쳐 주는 깊은 복근을 깨워서, 오래 앉아 있어도 덜 뻐근하게 만드는 동작이에요.";
 
@@ -141,6 +146,30 @@ export function DemoFlowScreen() {
         <p className="mt-2 text-xs text-[var(--ui-text-secondary)]">
           휴대폰 소리를 켜 두세요. 화면을 처음 누를 때 소리가 준비돼요.
         </p>
+      </section>
+
+      {/* 운동 데이터 설계: 근육 태그 + 템포 3티어 */}
+      <section
+        aria-labelledby="exercise-meta-title"
+        className="rounded-[var(--ui-radius-md)] border border-[var(--ui-border)] bg-subtle p-4 md:p-5"
+        data-testid="demo-exercise-meta"
+      >
+        <h2 id="exercise-meta-title" className="text-base font-bold text-ink md:text-lg">
+          오픈소스 표준 운동 DB 기반 설계
+        </h2>
+        <p className="mt-2 text-sm text-[var(--ui-text-secondary)]">
+          동작마다 주동근·협동근 태그와 템포(1회당 초)를 붙여 두었어요. 공개 운동 DB(free-exercise-db)를 바탕으로 했고,
+          음성 코치는 이 템포대로 숫자를 세요.
+        </p>
+        <div className="mt-3 grid gap-2 sm:grid-cols-3">
+          {DEMO_TOKEN_EXERCISES.map((name) => (
+            <ExerciseMetaCard key={name} name={name} />
+          ))}
+        </div>
+        <p className="mt-4 text-xs font-bold text-ink">템포 3티어</p>
+        <div className="mt-2">
+          <TempoTierLegend />
+        </div>
       </section>
 
       <ol className="space-y-3" aria-label="숙제가 전달되는 흐름">
