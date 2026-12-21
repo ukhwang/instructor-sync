@@ -11,7 +11,8 @@ import {
   type CountAudioBank,
 } from "@/lib/voice-coach/count-audio";
 import {
-  REMAINING_CUE_SECONDS,
+  NEXT_GENERIC_CUE_TEXT,
+  cueClipKey,
   loadCueAudio,
   nextExerciseCueText,
   playCueAudio,
@@ -49,6 +50,16 @@ const COACHING_VOICE_DELAY_MS = 620;
 /** 휴식 안내("휴식 N초입니다") 뒤 "다음은 OO입니다" 까지의 간격 */
 const REST_NEXT_VOICE_DELAY_MS = 2200;
 const COACHING_BADGE_MS = 2600;
+/** 템포 3초 이상 반복 동작: 코칭 멘트는 카운트 클립(약 0.5초)이 끝난 뒤 1.1초에 말한다. 그보다 빠르면 화면에만. */
+const REP_COACHING_VOICE_DELAY_MS = 1100;
+const REP_COACHING_VOICE_MIN_TEMPO_SECONDS = 2.5;
+/** 세트 시작 전 준비: 동작 이름 → 코칭 멘트 → 셋·둘·하나 → 시작(하나). 누르자마자 운동이 시작되지 않게. */
+const GET_READY_SECONDS = 6;
+const QUICK_GET_READY_SECONDS = 5;
+/** 이름 클립이 없을 때 "다음 동작입니다" 뒤 이름까지 */
+const REST_NAME_AFTER_GENERIC_MS = 1500;
+/** 버티기가 끝난 직후 마지막 숫자와 휴식 안내가 겹치지 않게 */
+const REST_VOICE_LEAD_MS = 700;
 /** 발표 영상 녹화용 빠른 시연(URL `quick=1`): 휴식·반복·버티기를 줄인다. 템포(1회당 초)는 그대로. */
 const QUICK_REST_SECONDS = 5;
 const QUICK_REPS = 3;
@@ -356,6 +367,9 @@ export function VoiceCoachSession({
   const restTargetRef = useRef<{ idx: number; setNo: number; side: "none" | "left" | "right" } | null>(null);
   /** 이번 휴식 길이(+30초 연장 포함) — 10초 남음 안내를 할지 정한다 */
   const restLengthRef = useRef(0);
+  /** 시작 준비(이름·멘트·셋둘하나) 뒤에 시작할 세트. null 이면 '반대쪽 준비'다. */
+  const getReadyTargetRef = useRef<{ idx: number; setNo: number; side: "none" | "left" | "right" } | null>(null);
+  const [prepareKind, setPrepareKind] = useState<"side" | "start">("side");
   /** 이번 세션에 나올 동작 이름·다음 동작·코칭 태그 (Melo 클립을 미리 받아 둔다) */
   const sessionCueTexts = useMemo(
     () =>
@@ -457,6 +471,9 @@ export function VoiceCoachSession({
     if (!cue) return;
     // 실험: 음성 끄기 모드는 안내 음성을 내지 않는다(화면 문구는 그대로).
     if (voiceOff) return;
+    // 실험(녹음 파일 조건): 녹음이 없는 문장은 아이폰 기본 목소리로 바꿔 말하지 않고 화면에만 둔다.
+    // (다른 목소리가 섞이고, 아이폰 말하기가 시간 초과로 끊기던 문제)
+    if (experiment.enabled && !forceTts && !cueClipKey(cue)) return;
     const handle = openVoiceRequest("cue", { text: cue });
     // 실험: 강제 TTS — 사전 녹음 대신 말하기 합성으로만 낸다.
     if (forceTts) {
@@ -482,7 +499,7 @@ export function VoiceCoachSession({
     }
     handle?.fallback("buffer");
     fallbackCue(cue, cancelPending, handle);
-  }, [fallbackCue, forceTts, openVoiceRequest, voiceOff]);
+  }, [experiment.enabled, fallbackCue, forceTts, openVoiceRequest, voiceOff]);
 
   /** AudioBuffer → 말하기 폴백 (미디어 채널 재생이 거부됐을 때) */
   const fallbackCount = useCallback((rep: number, handle: VoiceRequestHandle | null = null) => {
@@ -532,7 +549,7 @@ export function VoiceCoachSession({
   }, [fallbackCount, forceTts, openVoiceRequest, voiceOff]);
 
   /** 화면 중앙 코칭 배지 + (카운트와 겹치지 않게) 음성 큐. */
-  const showCoachingCue = useCallback((text: string | undefined, voiceDelayMs = COACHING_VOICE_DELAY_MS) => {
+  const showCoachingCue = useCallback((text: string | undefined, voiceDelayMs: number | null = COACHING_VOICE_DELAY_MS) => {
     const cue = (text ?? "").trim();
     if (!cue) return;
     setCoachCue(cue);
@@ -542,6 +559,8 @@ export function VoiceCoachSession({
       setCoachCue(null);
     }, COACHING_BADGE_MS);
     if (cueVoiceTimerRef.current !== null) window.clearTimeout(cueVoiceTimerRef.current);
+    cueVoiceTimerRef.current = null;
+    if (voiceDelayMs === null) return;
     cueVoiceTimerRef.current = window.setTimeout(() => {
       cueVoiceTimerRef.current = null;
       if (pausedRef.current) return;
@@ -658,6 +677,7 @@ export function VoiceCoachSession({
       const current = coachItems[idx];
       if (!current) return;
       clearRestVoice();
+      getReadyTargetRef.current = null;
       itemIndexRef.current = idx;
       setIndexRef.current = setNo;
       sideRef.current = nextSide;
@@ -679,6 +699,7 @@ export function VoiceCoachSession({
       const current = coachItems[idx];
       if (!current) return;
       clearRestVoice();
+      getReadyTargetRef.current = null;
       itemIndexRef.current = idx;
       setIndexRef.current = setNo;
       sideRef.current = nextSide;
@@ -725,11 +746,51 @@ export function VoiceCoachSession({
       } else {
         displayRef.current = 1;
         setDisplay(1);
-        // 첫 세트는 동작 소개가 끝날 때까지 카운트를 겹치지 않게 쉰다.
+        // 동작 소개는 시작 준비에서 끝났으므로 첫 세트도 "하나"부터 센다.
+        // (소개 없이 바로 시작된 경우만 겹치지 않게 쉰다)
         if (!pausedRef.current && !isNewItem) countRep(1, (current.reps ?? 10) <= 1);
       }
     },
     [beep, clearRestVoice, coachItems, countRep, say, showCoachingCue]
+  );
+
+  /**
+   * 세트 시작 전 준비(6초, 빠른 시연 5초): 동작 이름 → 첫 코칭 멘트 → 셋·둘·하나 → 시작("하나").
+   * '세트 시작' 버튼과 동작이 바뀌는 휴식 끝에서 쓴다. 음성 끄기도 같은 시간 흐름이다(소리만 없다).
+   */
+  const beginGetReady = useCallback(
+    (idx: number, setNo: number, nextSide: "none" | "left" | "right") => {
+      const current = coachItems[idx];
+      if (!current) return;
+      clearRestVoice();
+      const secs = quick ? QUICK_GET_READY_SECONDS : GET_READY_SECONDS;
+      getReadyTargetRef.current = { idx, setNo, side: nextSide };
+      itemIndexRef.current = idx;
+      setIndexRef.current = setNo;
+      sideRef.current = nextSide;
+      phaseRef.current = "prepare";
+      displayRef.current = secs;
+      setItemIndex(idx);
+      setSetIndex(setNo);
+      setSide(nextSide);
+      setPrepareKind("start");
+      setPhase("prepare");
+      setDisplay(secs);
+      setCoachCue(null);
+      // 버튼을 누른 경우 그 탭 안에서 미디어 채널을 연다.
+      if (primeMediaChannels()) setSoundLocked(false);
+      if (spokenItemRef.current === idx || pausedRef.current) return;
+      spokenItemRef.current = idx;
+      cueListRef.current = resolveCoachingCues(current.cue, current.coachingCues);
+      cueCursorRef.current = 0;
+      say(spokenExerciseName(current.name));
+      const firstCue = cueListRef.current[0];
+      if (firstCue && !quick) {
+        cueCursorRef.current = 1;
+        showCoachingCue(firstCue, 1300);
+      }
+    },
+    [clearRestVoice, coachItems, quick, say, showCoachingCue]
   );
 
   const plannedSets = useMemo(
@@ -784,6 +845,7 @@ export function VoiceCoachSession({
       phaseRef.current = "prepare";
       sideRef.current = "right";
       displayRef.current = SIDE_PREPARATION_SECONDS;
+      setPrepareKind("side");
       setPhase("prepare");
       setSide("right");
       setDisplay(SIDE_PREPARATION_SECONDS);
@@ -813,21 +875,37 @@ export function VoiceCoachSession({
       restTargetRef.current = target;
       beep("rest");
       const nextName = coachItems[target.idx]?.name;
-      const nextText = nextName ? nextExerciseCueText(nextName) : null;
-      if (rest >= 8 || !nextText) {
-        say(`휴식 ${rest}초입니다.`);
-        if (nextText) {
-          if (restVoiceTimerRef.current !== null) window.clearTimeout(restVoiceTimerRef.current);
-          restVoiceTimerRef.current = window.setTimeout(() => {
-            restVoiceTimerRef.current = null;
-            if (pausedRef.current || phaseRef.current !== "rest") return;
-            say(nextText);
-          }, REST_NEXT_VOICE_DELAY_MS);
+      // "다음은 OO입니다" 녹음이 있으면 그대로, 없으면 "다음 동작입니다" → (녹음이 있으면) 이름.
+      const nextLines: string[] = [];
+      if (nextName) {
+        const full = nextExerciseCueText(nextName);
+        if (cueClipKey(full) || forceTts || !experiment.enabled) nextLines.push(full);
+        else {
+          nextLines.push(NEXT_GENERIC_CUE_TEXT);
+          if (cueClipKey(spokenExerciseName(nextName))) nextLines.push(spokenExerciseName(nextName));
         }
+      }
+      const lines: Array<[string, number]> = [];
+      if (rest >= 8 || nextLines.length === 0) {
+        lines.push([`휴식 ${rest}초입니다.`, REST_VOICE_LEAD_MS]);
+        nextLines.forEach((line, i) => lines.push([line, i === 0 ? REST_NEXT_VOICE_DELAY_MS : REST_NAME_AFTER_GENERIC_MS]));
       } else {
         // 짧은 휴식(빠른 시연 5초)은 3·2·1 과 겹치지 않게 다음 동작만 말한다.
-        say(nextText);
+        nextLines.forEach((line, i) => lines.push([line, i === 0 ? REST_VOICE_LEAD_MS : REST_NAME_AFTER_GENERIC_MS]));
       }
+      // 차례로 말한다(한 채널이라 겹치면 앞 문장이 끊긴다).
+      const speakNext = (at: number) => {
+        const entry = lines[at];
+        if (!entry) return;
+        if (restVoiceTimerRef.current !== null) window.clearTimeout(restVoiceTimerRef.current);
+        restVoiceTimerRef.current = window.setTimeout(() => {
+          restVoiceTimerRef.current = null;
+          if (pausedRef.current || phaseRef.current !== "rest") return;
+          say(entry[0]);
+          speakNext(at + 1);
+        }, entry[1]);
+      };
+      speakNext(0);
     };
 
     const lastSet = setNo >= setsForItem - 1;
@@ -853,7 +931,7 @@ export function VoiceCoachSession({
       return;
     }
     finishAll("auto_timer");
-  }, [beep, coachItems, finishAll, onSetComplete, say, stageWork]);
+  }, [beep, coachItems, experiment.enabled, finishAll, forceTts, onSetComplete, say, stageWork]);
 
   const tick = useCallback(() => {
     if (pausedRef.current) return;
@@ -866,9 +944,16 @@ export function VoiceCoachSession({
       if (next <= 0) {
         // 핸즈프리: 쉬는 시간 끝의 '3, 2, 1' 뒤에 다음 세트(또는 다음 동작)를 바로 시작한다.
         // 반대쪽 준비도 같은 방식이다. '바로 할게요'는 그대로 준비 화면으로 넘어간다.
+        const getReady = preparingSide ? getReadyTargetRef.current : null;
+        if (getReady) {
+          startWork(getReady.idx, getReady.setNo, getReady.side);
+          return;
+        }
         const target = !preparingSide ? restTargetRef.current : null;
         if (target) {
-          startWork(target.idx, target.setNo, target.side);
+          // 다른 동작으로 넘어가면 시작 준비(이름·멘트·셋둘하나)를 한 번 더 거친다.
+          if (target.idx !== itemIndexRef.current) beginGetReady(target.idx, target.setNo, target.side);
+          else startWork(target.idx, target.setNo, target.side);
           return;
         }
         const nextSet = setIndexRef.current + (preparingSide ? 0 : 1);
@@ -881,18 +966,25 @@ export function VoiceCoachSession({
       if (!preparingSide && next === 10 && restLengthRef.current >= 20) say(remainingCueText(10));
       if (next <= 3) {
         beep("tick");
-        // Let the side-change instruction finish during preparation.
-        if (!preparingSide) say(String(next));
+        // 반대쪽 준비는 안내 문장이 끝나게 둔다. 다음 동작으로 넘어가는 휴식은 시작 준비에서 셋·둘·하나를 센다.
+        const startPrep = preparingSide && getReadyTargetRef.current !== null;
+        const restToNewItem =
+          !preparingSide && restTargetRef.current !== null && restTargetRef.current.idx !== itemIndexRef.current;
+        if (startPrep || (!preparingSide && !restToNewItem)) say(String(next));
       }
       return;
     }
 
     if (current.effort_kind === "hold") {
+      // 버티기: 매초 지난 초를 센다(하나, 둘, … 스물). 코칭 멘트는 숫자와 겹치지 않게 화면에만.
+      const holdSecs = current.hold_seconds ?? 30;
       const next = displayRef.current - 1;
       beep("tick");
-      if (next === 2) {
+      const elapsed = holdSecs - next;
+      if (elapsed >= 1) countRep(elapsed, next <= 0);
+      if (next === Math.floor(holdSecs / 2)) {
         const cue = nextCoachingCue();
-        if (cue) showCoachingCue(cue, 220);
+        if (cue) showCoachingCue(cue, null);
       }
       if (next <= 0) {
         advanceAfterWork();
@@ -900,9 +992,6 @@ export function VoiceCoachSession({
       }
       displayRef.current = next;
       setDisplay(next);
-      if (next <= 3) say(String(next));
-      // 버티기: 10초마다 남은 시간을 알려 준다(시작 직후는 빼고).
-      else if (REMAINING_CUE_SECONDS.includes(next) && next < (current.hold_seconds ?? 30)) say(remainingCueText(next));
       return;
     }
 
@@ -918,9 +1007,10 @@ export function VoiceCoachSession({
     countRep(nextRep, nextRep === reps);
     if (isCoachingBeat(nextRep, reps)) {
       const cue = nextCoachingCue();
-      if (cue) showCoachingCue(cue);
+      const tempo = current.seconds_per_rep || 3;
+      if (cue) showCoachingCue(cue, tempo >= REP_COACHING_VOICE_MIN_TEMPO_SECONDS ? REP_COACHING_VOICE_DELAY_MS : null);
     }
-  }, [advanceAfterWork, beep, coachItems, countRep, nextCoachingCue, say, showCoachingCue, startWork]);
+  }, [advanceAfterWork, beep, beginGetReady, coachItems, countRep, nextCoachingCue, say, showCoachingCue, startWork]);
 
   useEffect(() => {
     ctxRef.current = audioCtx;
@@ -1268,7 +1358,7 @@ export function VoiceCoachSession({
         <div className={phase === "rest" ? "mt-2 text-center" : "mt-6 flex items-end justify-between gap-3"}>
           <div className={phase === "rest" ? "" : "min-w-0"}>
             <div className="mb-1 text-sm font-semibold text-[#4B5563]">
-              {phase === "prepare" ? "오른쪽 준비 · 초" : phase === "rest" ? "쉬는 시간" : phase === "ready" ? "준비되면 시작해요" : item.effort_kind === "hold" ? `남은 시간 · ${workUnit}` : "지금 횟수"}
+              {phase === "prepare" ? (prepareKind === "start" ? "시작 준비 · 초" : "오른쪽 준비 · 초") : phase === "rest" ? "쉬는 시간" : phase === "ready" ? "준비되면 시작해요" : item.effort_kind === "hold" ? `남은 시간 · ${workUnit}` : "지금 횟수"}
             </div>
             <div className="flex items-baseline justify-center gap-1">
               <div className="text-7xl font-bold leading-none tracking-tight tabular-nums sm:text-8xl">
@@ -1295,7 +1385,9 @@ export function VoiceCoachSession({
               <div className="mt-3 text-base font-semibold text-[#374151]">{restNextLabel}</div>
             ) : null}
             {phase === "prepare" ? (
-              <div className="mt-3 text-base font-semibold text-[#374151]">반대쪽(오른쪽) 준비하세요</div>
+              <div className="mt-3 text-base font-semibold text-[#374151]">
+                {prepareKind === "start" ? "자세를 잡고 준비하세요" : "반대쪽(오른쪽) 준비하세요"}
+              </div>
             ) : null}
           </div>
 
@@ -1349,7 +1441,7 @@ export function VoiceCoachSession({
         {phase === "ready" ? (
           <button
             type="button"
-            onClick={() => startWork(itemIndex, setIndex, side)}
+            onClick={() => beginGetReady(itemIndex, setIndex, side)}
             className="min-h-16 w-full rounded-2xl bg-[#2563EB] px-5 text-lg font-bold text-white transition-transform active:scale-[0.98]"
           >
             {itemIndex > 0 && setIndex === 0 ? "다음 동작 시작" : `${setIndex + 1}세트 시작`}

@@ -286,7 +286,8 @@ test('빠른 시연 quick=1: 실험을 켜지 않고, 조건 문자열에 표시
   const plain = log.readVoiceExperimentConfig('?exp=1&voice=on', ua);
   assert.equal(quick.quick, true);
   assert.equal(plain.quick, false);
-  assert.ok(log.conditionLabel(quick).endsWith(';quick=1'));
+  assert.ok(log.conditionLabel(quick).includes(';quick=1;'));
+  assert.ok(log.conditionLabel(plain).endsWith(';ver=' + log.VOICE_COACH_FLOW_VERSION));
   assert.ok(!log.conditionLabel(plain).includes('quick'));
 
   const base = memoryStorage();

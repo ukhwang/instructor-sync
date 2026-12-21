@@ -26,6 +26,10 @@ function session(t, overrides = {}, audioCtx = null, autoStart = true, extraWind
     removeEventListener: (name) => listeners.delete(name),
   };
   Object.assign(browser, typeof extraWindow === 'function' ? extraWindow(speech) : extraWindow);
+  // 시작 버튼 뒤 시작 준비(6초, 빠른 시연 5초). 기존 테스트는 준비를 건너뛰고 세트부터 본다.
+  const skipGetReady = !browser.keepGetReady;
+  const GET_READY_MS = String(browser.location?.search ?? '').includes('quick=1') ? 5000 : 6000;
+  const START_LABEL = /세트 시작$|다음 동작 시작$/;
   const doc = {
     visibilityState: 'visible',
     addEventListener: browser.addEventListener,
@@ -87,6 +91,18 @@ function session(t, overrides = {}, audioCtx = null, autoStart = true, extraWind
     assert.ok(start, 'initial set start button exists');
     start.props.onClick();
     flush();
+    // 시작 버튼 뒤에는 6초 시작 준비(이름·멘트·셋둘하나)가 있다.
+    if (skipGetReady) advanceBy(GET_READY_MS);
+  }
+  function advanceBy(ms) {
+    const end = now + ms;
+    while (true) {
+      const entry = [...timers].filter(([, timer]) => timer.at <= end).sort((a, b) => a[1].at - b[1].at)[0];
+      if (!entry) break;
+      const [id, timer] = entry;
+      now = timer.at; timers.delete(id); timer.fn(); flush();
+    }
+    now = end;
   }
   return {
     browser, doc, speech, timers, unlockAudioFromGesture,
@@ -98,22 +114,14 @@ function session(t, overrides = {}, audioCtx = null, autoStart = true, extraWind
       assert.ok(button, `button ${label} exists`);
       if (!button.props.disabled) button.props.onClick();
       flush();
+      if (skipGetReady && START_LABEL.test(label) && !button.props.disabled) advanceBy(GET_READY_MS);
     },
     event(name, visibility = doc.visibilityState) {
       doc.visibilityState = visibility;
       listeners.get(name)?.({ type: name });
       flush();
     },
-    advance(ms) {
-      const end = now + ms;
-      while (true) {
-        const entry = [...timers].filter(([, timer]) => timer.at <= end).sort((a, b) => a[1].at - b[1].at)[0];
-        if (!entry) break;
-        const [id, timer] = entry;
-        now = timer.at; timers.delete(id); timer.fn(); flush();
-      }
-      now = end;
-    },
+    advance(ms) { advanceBy(ms); },
     async settle() { for (let i = 0; i < 8; i++) { await Promise.resolve(); flush(); } },
     unmount,
   };
@@ -168,9 +176,10 @@ for (const [rest, expected] of [[2, 2], [undefined, 20]]) {
 
 test('the last seconds of rest count 3, 2, 1 before the next set starts by itself', (t) => {
   const s = session(t, { rest_seconds: 5 });
+  const before = s.speech.length; // 시작 준비의 셋·둘·하나는 빼고 본다
   s.advance(2000);
   s.advance(5000);
-  assert.deepEqual(s.speech.filter((line) => ['3', '2', '1'].includes(line)), ['3', '2', '1']);
+  assert.deepEqual(s.speech.slice(before).filter((line) => ['3', '2', '1'].includes(line)), ['3', '2', '1']);
   assert.equal(s.count, '1 / 2');
 });
 
@@ -300,27 +309,30 @@ test('카운트 클립을 받아 두면 말하기 합성 대신 오디오 버퍼
   globalThis.fetch = async () => ({ ok: true, arrayBuffer: async () => new ArrayBuffer(8) });
   t.after(() => { globalThis.fetch = previousFetch; });
 
-  const s = session(t, { target_reps: '4회', seconds_per_rep: 1, cue: '코어 잡기, 허리 바닥에 붙이기' }, ctx);
+  const s = session(t, { target_reps: '4회', seconds_per_rep: 3, cue: '코어 잡기, 허리 바닥에 붙이기' }, ctx);
   await s.settle(); await s.settle();
 
   assert.ok(s.text.includes('카운트 준비됨'), '카운트 클립 준비 상태가 화면에 보인다');
-  assert.deepEqual(s.speech.filter((line) => ['하나', '둘', '셋', '넷'].includes(line)), [],
-    '준비된 카운트는 말하기 합성으로 나가지 않는다');
+  // (시작 준비의 셋·둘·하나 안내는 카운트가 아니다)
+  const spokenBefore = s.speech.length;
 
-  s.advance(1000);
+  s.advance(3000);
+  assert.deepEqual(s.speech.slice(spokenBefore).filter((line) => ['하나', '둘', '셋', '넷'].includes(line)), [],
+    '준비된 카운트는 말하기 합성으로 나가지 않는다');
   assert.equal(s.count, '2 / 4');
   assert.ok(played.length >= 1, '카운트는 AudioBufferSource 로 재생된다');
   assert.equal(played.every((at) => typeof at === 'number'), true);
 
-  // 절반 지점(2회)에 원장님 코칭 멘트가 배지 + 음성으로 나간다.
-  assert.equal(s.speech.filter((line) => line === '코어 잡기').length, 0);
-  s.advance(700);
+  // 첫 멘트는 시작 준비에서, 절반 지점(2회)에는 다음 멘트가 숫자(약 0.5초) 뒤 1.1초에 배지 + 음성으로 나간다.
   assert.equal(s.speech.filter((line) => line === '코어 잡기').length, 1);
+  assert.equal(s.speech.filter((line) => line === '허리 바닥에 붙이기').length, 0);
+  s.advance(1100);
+  assert.equal(s.speech.filter((line) => line === '허리 바닥에 붙이기').length, 1);
 });
 
 test('코칭 멘트는 일시정지하면 예약이 취소되어 말하지 않는다', async (t) => {
-  const s = session(t, { target_reps: '4회', seconds_per_rep: 1, cue: '허리 바닥에 붙이기' }, null);
-  s.advance(1000); // 2회 = 절반 지점 코칭
+  const s = session(t, { target_reps: '4회', seconds_per_rep: 3, cue: '코어 잡기, 허리 바닥에 붙이기' }, null);
+  s.advance(3000); // 2회 = 절반 지점 코칭
   s.click('일시정지');
   s.advance(3000);
   assert.equal(s.speech.filter((line) => line === '허리 바닥에 붙이기').length, 0);
@@ -373,12 +385,12 @@ test('실험 모드(음성 켬): 카운트 지연 기록, 세트 끝은 타이�
   assert.equal(s.finished, 0, '설문 화면이 먼저 뜬다');
   const rows = readRows(storage);
   const counts = rows.filter((r) => r.type === 'count');
-  // 1세트는 동작 소개 때문에 '하나'를 건너뛰고 '둘'만, 2세트는 '하나', '둘'
-  assert.deepEqual(counts.map((r) => r.count_index), [2, 1, 2]);
+  // 동작 소개는 시작 준비에서 끝나므로 1세트도 '하나'부터 센다.
+  assert.deepEqual(counts.map((r) => r.count_index), [1, 2, 1, 2]);
   assert.ok(counts.every((r) => r.success === true && r.source === 'tts' && r.played_count === 1), JSON.stringify(counts));
   // 지연은 실제 performance.now() 기준 — 합성이 즉시 시작하므로 거의 0
   assert.ok(counts.every((r) => r.latency_ms >= 0 && r.latency_ms < 100));
-  assert.deepEqual(counts.map((r) => r.is_last), [true, false, true]);
+  assert.deepEqual(counts.map((r) => r.is_last), [false, true, false, true]);
   assert.ok(counts.every((r) => r.condition.includes('voice=on') && r.condition.includes('tag=e2e')));
   const sets = rows.filter((r) => r.perf_kind === 'set');
   assert.equal(sets.length, 2);
@@ -444,7 +456,7 @@ test('빠른 시연(quick=1): 휴식 5초 · 반복 3회, 템포는 그대로, �
   const sets = quickRows.filter((r) => r.perf_kind === 'set');
   assert.equal(sets.length, 2);
   assert.ok(sets.every((r) => r.planned_reps === 3 && r.completed === true));
-  assert.ok(quickRows.every((r) => r.condition.endsWith(';quick=1')));
+  assert.ok(quickRows.every((r) => r.condition.includes(';quick=1')));
 });
 
 test('quick 없이 같은 링크(exp=1)는 휴식·반복이 그대로이고 조건 문자열에 quick 이 없다', (t) => {
@@ -471,6 +483,28 @@ test('원장이 고른 운동(pick=…): 기록은 실험 기록과 따로, 조�
   assert.deepEqual(readRows(storage).map((r) => r.event_id), ['keep'], '실험 기록은 그대로');
   const rows = JSON.parse(storage.getItem('voice-log-v1-pick') ?? '[]');
   assert.ok(rows.length > 0);
-  assert.ok(rows.every((r) => r.condition.endsWith(';pick=플랭크1x3회')));
+  assert.ok(rows.every((r) => r.condition.includes(';pick=플랭크1x3회;')));
   assert.equal(storage.getItem('voice-log-v1-quick'), null);
+});
+
+test('시작 버튼 뒤 6초 시작 준비: 동작 이름 → 셋·둘·하나 → 그다음 "하나"부터 센다', (t) => {
+  const s = session(t, { name: '버드독 (Bird Dog)', cue: '복압 유지', target_reps: '3회', seconds_per_rep: 5, rest_seconds: 0 },
+    null, true, { keepGetReady: true });
+  assert.ok(s.text.includes('시작 준비'));
+  assert.equal(s.count, '6');
+  assert.equal(s.speech[0], '버드독', '괄호 영문은 빼고 이름부터 말한다');
+  s.advance(5999);
+  assert.ok(s.text.includes('시작 준비'), '6초가 지나기 전에는 운동이 시작되지 않는다');
+  assert.deepEqual(s.speech.filter((line) => ['3', '2', '1'].includes(line)), ['3', '2', '1']);
+  s.advance(1);
+  assert.equal(s.count, '1 / 3');
+});
+
+test('버티기: 매초 지난 초를 센다(남은 시간 안내 대신)', (t) => {
+  const s = session(t, { name: '햄스트링 스트레칭', target_reps: '5초', rest_seconds: 0 });
+  const before = s.speech.length;
+  s.advance(5000);
+  assert.deepEqual(s.speech.slice(before).filter((line) => ['하나', '둘', '셋', '넷', '다섯'].includes(line)),
+    ['하나', '둘', '셋', '넷', '다섯']);
+  assert.ok(!s.speech.some((line) => /남았습니다/.test(line)));
 });

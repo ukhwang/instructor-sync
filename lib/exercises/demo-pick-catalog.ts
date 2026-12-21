@@ -43,7 +43,7 @@ export interface ResolvedDemoPick {
   cue: string;
   gifUrl: string | null;
   posterUrl: string | null;
-  /** 템포 3티어에 있는 동작이면 그 값, 없으면 undefined(음성 코치 기본 3초) */
+  /** 템포 3티어에 있는 동작이면 그 값, 없으면 undefined(회원 링크에서 보통 4초로 돈다) */
   secondsPerRep: number | undefined;
   catalogId: string | null;
 }

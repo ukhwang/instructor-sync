@@ -210,6 +210,9 @@ export function readVoiceExperimentConfig(search: string, userAgent: string): Vo
   };
 }
 
+/** 음성 코칭 흐름 버전 — 기록을 버전별로 나눠 보기 위해 조건 문자열 끝에 남긴다. */
+export const VOICE_COACH_FLOW_VERSION = "3";
+
 export function conditionLabel(config: Pick<VoiceExperimentConfig, "browser" | "os" | "output" | "forceTts" | "voice" | "beep" | "tag" | "quick" | "pick">): string {
   const parts = [
     `browser=${config.browser}`,
@@ -224,6 +227,8 @@ export function conditionLabel(config: Pick<VoiceExperimentConfig, "browser" | "
   if (config.quick) parts.push("quick=1");
   // 원장이 고른 운동으로 돈 기록은 고른 운동 목록이 조건에 남는다.
   if (config.pick) parts.push(`pick=${config.pick}`);
+  // 음성 코칭 흐름 버전: 3 = Melo 목소리 + 시작 전 준비 6초 + 버티기 매초 세기 + 보통 템포 4초 (12/21 저녁)
+  parts.push(`ver=${VOICE_COACH_FLOW_VERSION}`);
   return parts.join(";");
 }
 

@@ -11,12 +11,12 @@
 
 export type TempoTier = "slow" | "normal" | "fast";
 
-/** 1회당 초 (PR #21 의 TEMPO_TIER_SECONDS 와 같은 값) */
-export const TEMPO_TIER_SECONDS: Record<TempoTier, number> = { slow: 5, normal: 3, fast: 1.5 };
+/** 1회당 초. 보통은 jw 시연 피드백(스쿼트가 너무 빠름)으로 3초 → 4초 (PR #21 은 아직 3초) */
+export const TEMPO_TIER_SECONDS: Record<TempoTier, number> = { slow: 5, normal: 4, fast: 1.5 };
 
 export const TEMPO_TIER_META: Record<TempoTier, { label: string; short: string; group: string; chip: string }> = {
   slow: { label: "느리게 5초", short: "느리게", group: "교정·코어", chip: "bg-sky-100 text-sky-800" },
-  normal: { label: "보통 3초", short: "보통", group: "일반 근력", chip: "bg-emerald-100 text-emerald-800" },
+  normal: { label: "보통 4초", short: "보통", group: "일반 근력", chip: "bg-emerald-100 text-emerald-800" },
   fast: { label: "빠르게 1.5초", short: "빠르게", group: "빠른 반복", chip: "bg-amber-100 text-amber-800" },
 };
 
@@ -94,7 +94,7 @@ export const DEMO_EXERCISE_META: readonly DemoExerciseMeta[] = [
     tempo: "slow",
     source: { kind: "app" },
   },
-  // ── 일반 근력 (보통 3초)
+  // ── 일반 근력 (보통 4초)
   {
     name: "덤벨 고블릿스쿼트",
     aliases: ["고블릿 스쿼트", "케틀벨 고블릿 스쿼트", "Goblet Squat"],

@@ -45,7 +45,11 @@ export const CUE_CLIPS: readonly CueClip[] = [
   { key: "left-30", text: "30초 남았습니다" },
   { key: "left-40", text: "40초 남았습니다" },
   { key: "left-50", text: "50초 남았습니다" },
+  { key: "next-generic", text: "다음 동작입니다" },
 ];
+
+/** 이름 클립이 없는 동작으로 넘어갈 때 쓰는 안내 */
+export const NEXT_GENERIC_CUE_TEXT = "다음 동작입니다";
 
 /** 버티기·휴식 중 "N초 남았습니다" 를 말할 수 있는 초 */
 export const REMAINING_CUE_SECONDS: readonly number[] = [10, 20, 30, 40, 50];

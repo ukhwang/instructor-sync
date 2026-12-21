@@ -113,7 +113,7 @@ test('음성 로그: 고른 운동 기록은 조건에 pick 이 남고 저장소
   const search = `?${new URLSearchParams({ exp: '1', voice: 'on', pick: '버드독 (Bird Dog)~3~10회,플랭크~2~30초' })}`;
   const config = log.readVoiceExperimentConfig(search, '');
   assert.equal(config.pick, '버드독3x10회+플랭크2x30초');
-  assert.ok(log.conditionLabel(config).endsWith(';pick=버드독3x10회+플랭크2x30초'));
+  assert.ok(log.conditionLabel(config).includes(';pick=버드독3x10회+플랭크2x30초;ver='));
 
   const base = memoryStorage();
   base.setItem('voice-log-v1', '[{"event_id":"real"}]');

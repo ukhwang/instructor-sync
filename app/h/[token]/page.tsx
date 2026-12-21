@@ -5,6 +5,7 @@ import { getMemberLoop } from "@/lib/loop-server";
 import type { MemberLoop } from "@/lib/loop-types";
 import { HOMEWORK_PASS_COOKIE } from "@/lib/member-link-schemas";
 import { MemberHomeworkContainer } from "./MemberHomeworkContainer";
+import { TEMPO_TIER_SECONDS } from "@/lib/exercises/demo-exercise-meta";
 import type { Homework, HomeworkItem } from "@/lib/types";
 import { COPY } from "@/lib/copy";
 import {
@@ -125,7 +126,8 @@ export default async function MemberHomeworkPage({
         target_sets: pick.sets,
         target_reps: pick.reps,
         rest_seconds: pick.restSec,
-        seconds_per_rep: pick.secondsPerRep,
+        // 템포 티어가 없는 카탈로그 동작은 보통 템포(4초)로 돈다.
+        seconds_per_rep: pick.secondsPerRep ?? TEMPO_TIER_SECONDS.normal,
         created_at: new Date().toISOString(),
       }))
     : result.items || [];
