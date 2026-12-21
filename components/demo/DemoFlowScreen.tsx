@@ -4,19 +4,20 @@ import {
   ArrowRight,
   ClipboardCheck,
   MessageCircle,
+  Pencil,
   Smartphone,
   Volume2,
   VolumeX,
   UserRound,
 } from "lucide-react";
 import Link from "next/link";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 
-import { resetDemoLoopPlan, useDemoLoop } from "@/lib/demo-loop";
-import { sanitizeDemoPick } from "@/lib/demo-pick";
-import { DEMO_MEMBER_HOMEWORK_PATH, DEMO_MEMBER_SEEDS, DEMO_TRAINER } from "@/lib/demo-seed";
+import { resetDemoLoopPlan, saveDemoPlan, useDemoLoop } from "@/lib/demo-loop";
+import { demoVoicePath, sanitizeDemoPick, type DemoPickItem } from "@/lib/demo-pick";
+import { DEMO_HOMEWORK_TOKEN, DEMO_MEMBER_HOMEWORK_PATH, DEMO_MEMBER_SEEDS, DEMO_TRAINER } from "@/lib/demo-seed";
 
-import { DemoPickVoiceLinks } from "./DemoPickVoiceLinks";
+import { DEMO_VOICE_QUICK_CHOICES, DemoVoiceExercisePicker } from "./DemoVoiceExercisePicker";
 import { ExerciseMetaCard, TempoTierLegend } from "./ExerciseTempoTags";
 
 /* ────────────────────────────────────────────────────────────
@@ -29,6 +30,7 @@ import { ExerciseMetaCard, TempoTierLegend } from "./ExerciseTempoTags";
 
 export const DEMO_VOICE_ON_PATH = `${DEMO_MEMBER_HOMEWORK_PATH}?exp=1&voice=on`;
 export const DEMO_VOICE_OFF_PATH = `${DEMO_MEMBER_HOMEWORK_PATH}?exp=1&voice=off`;
+export const DEMO_VOICE_QUICK_PATH = `${DEMO_MEMBER_HOMEWORK_PATH}?exp=1&voice=on&quick=1`;
 
 /** /h/demo-token 숙제의 동작 (서버 데모 숙제 buildPublicDemoHomework 와 같은 순서) */
 const DEMO_TOKEN_EXERCISES = ["버드독", "글루트 브릿지", "데드버그"] as const;
@@ -113,6 +115,34 @@ export function DemoFlowScreen() {
   const pickedItems = sanitizeDemoPick(
     (loop.plan?.items ?? []).map((item) => ({ name: item.name, sets: item.targetSets, reps: item.targetReps })),
   );
+  const [editing, setEditing] = useState(false);
+  const hasPick = pickedItems.length > 0;
+  const voiceOnPath = hasPick ? demoVoicePath(pickedItems, { voice: "on" }) : DEMO_VOICE_ON_PATH;
+  const voiceOffPath = hasPick ? demoVoicePath(pickedItems, { voice: "off" }) : DEMO_VOICE_OFF_PATH;
+  const voiceQuickPath = hasPick ? demoVoicePath(pickedItems, { voice: "on", quick: true }) : DEMO_VOICE_QUICK_PATH;
+
+  /** 바꾼 운동을 이 브라우저의 데모 숙제로 저장한다. 다 빼면 기본 숙제로 돌아간다. */
+  function savePickedItems(next: DemoPickItem[]) {
+    if (next.length === 0) {
+      resetDemoLoopPlan();
+      return;
+    }
+    const current = loop.plan;
+    saveDemoPlan({
+      homeworkId: current?.homeworkId ?? "demo-flow-pick",
+      token: current?.token ?? DEMO_HOMEWORK_TOKEN,
+      why: current?.why ?? "",
+      createdAt: current?.createdAt ?? new Date().toISOString(),
+      memberName: current?.memberName ?? memberName,
+      items: next.map((item) => ({
+        exerciseId: current?.items.find((prev) => prev.name === item.name)?.exerciseId ?? "",
+        name: item.name,
+        targetSets: item.sets,
+        targetReps: item.reps,
+        frequencyKind: current?.items.find((prev) => prev.name === item.name)?.frequencyKind ?? "daily",
+      })),
+    });
+  }
 
   return (
     <div className="space-y-5">
@@ -136,38 +166,77 @@ export function DemoFlowScreen() {
           음성 코칭 바로 체험하기
         </h2>
         <p className="mt-2 text-sm text-[var(--ui-text-secondary)]">
-          같은 숙제를 음성 켬과 음성 끔으로 각각 해 볼 수 있어요. 끝나면 3문항 설문과 기록(CSV)이 나와요.
+          같은 운동을 음성 켬과 음성 끔으로 각각 해 볼 수 있어요. 끝나면 3문항 설문과 기록(CSV)이 나와요.
         </p>
+
+        <div className="mt-3 rounded-xl bg-subtle px-3 py-2" data-testid="demo-voice-current">
+          <p className="text-xs font-bold text-ink">
+            {pickedItems.length > 0 ? "바꾼 운동으로 해요" : "기본 숙제로 해요"}
+          </p>
+          <ul className="mt-0.5 space-y-0.5 text-xs text-ink-secondary">
+            {(pickedItems.length > 0 ? pickedItems : DEMO_VOICE_QUICK_CHOICES).map((item) => (
+              <li key={item.name}>
+                {item.name} · {item.sets}세트 × {item.reps}
+              </li>
+            ))}
+          </ul>
+        </div>
+
         <div className="mt-3 grid gap-2 sm:grid-cols-2">
-          <ActionLink href={DEMO_VOICE_ON_PATH} primary>
+          <ActionLink href={voiceOnPath} primary>
             <Volume2 className="size-4" aria-hidden />
             음성 켜고 운동하기
           </ActionLink>
-          <ActionLink href={DEMO_VOICE_OFF_PATH}>
+          <ActionLink href={voiceOffPath}>
             <VolumeX className="size-4" aria-hidden />
             음성 끄고 운동하기
           </ActionLink>
         </div>
         <p className="mt-2 text-xs text-[var(--ui-text-secondary)]">
-          휴대폰 소리를 켜 두세요. 화면을 처음 누를 때 소리가 준비돼요. 이 두 버튼은 늘 기본 숙제(버드독·글루트 브릿지·데드버그)로 돌아가요.
+          휴대폰 소리를 켜 두세요. 화면을 처음 누를 때 소리가 준비돼요. 음성 켬과 끔은 늘 같은 운동으로 돌아가요.{" "}
+          <Link href={voiceQuickPath} className="font-bold text-ink underline">
+            빠른 시연(3회·휴식 5초)
+          </Link>
         </p>
-
         {pickedItems.length > 0 ? (
-          <div className="mt-4" data-testid="demo-picked-plan">
-            <DemoPickVoiceLinks items={pickedItems} title={`원장이 고른 운동으로 체험 (${loop.plan?.memberName ?? "회원"}님 숙제)`} />
+          <p className="mt-1 text-[11px] text-ink-tertiary">바꾼 운동으로 한 기록은 기본 숙제 실험 기록과 따로 저장돼요.</p>
+        ) : null}
+
+        <div className="mt-4 border-t border-[var(--ui-border)] pt-3">
+          {editing ? (
+            <>
+              <div className="mb-2 flex items-center justify-between">
+                <p className="text-sm font-bold text-ink">운동 바꾸기</p>
+                <button
+                  type="button"
+                  onClick={() => setEditing(false)}
+                  className="min-h-9 rounded-lg px-3 text-[13px] font-bold text-ink-secondary"
+                >
+                  다 바꿨어요
+                </button>
+              </div>
+              <DemoVoiceExercisePicker items={pickedItems} onChange={savePickedItems} />
+            </>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setEditing(true)}
+              className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-ink bg-white text-sm font-bold text-ink active:scale-[0.98]"
+            >
+              <Pencil className="size-4" aria-hidden />
+              운동 바꾸기
+            </button>
+          )}
+          {pickedItems.length > 0 ? (
             <button
               type="button"
               onClick={() => resetDemoLoopPlan()}
               className="mt-2 min-h-11 w-full rounded-xl bg-subtle text-[13px] font-bold text-ink-secondary"
             >
-              고른 운동 지우고 기본 숙제로 되돌리기
+              기본 숙제로 되돌리기
             </button>
-          </div>
-        ) : (
-          <p className="mt-3 rounded-xl bg-subtle px-3 py-2 text-xs text-[var(--ui-text-secondary)]">
-            원장 화면에서 숙제를 고르면, 여기에 그 운동으로 음성 코치를 여는 버튼이 생겨요.
-          </p>
-        )}
+          ) : null}
+        </div>
       </section>
 
       {/* 운동 데이터 설계: 근육 태그 + 템포 3티어 */}
