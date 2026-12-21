@@ -23,6 +23,7 @@ const speakable = (text) =>
     .replace(/W(?=[가-힣])/g, "더블유 ")
     .replace(/빅3/g, "빅 쓰리")
     .replace(/&/g, " 앤 ")
+    .replace(/\+/g, " ")
     .replace(/-/g, " ")
     .replace(/[/·]/g, " ")
     .replace(/\s+/g, " ")

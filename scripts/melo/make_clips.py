@@ -48,7 +48,11 @@ def main() -> None:
         out = ROOT / "public/audio" / clip["dir"] / f"{clip['key']}.wav"
         if out.exists():
             continue  # 이미 만든 클립은 다시 만들지 않는다(목소리가 바뀌지 않게)
-        y = model.tts_to_file(clip["speak"], speaker, None, speed=clip.get("speed", 1.0), quiet=True)
+        try:
+            y = model.tts_to_file(clip["speak"], speaker, None, speed=clip.get("speed", 1.0), quiet=True)
+        except Exception as error:  # 읽을 수 없는 기호가 있어도 나머지는 만든다
+            print(f"SKIP {clip['dir']}/{clip['key']}: {clip['speak']} ({error!r})")
+            continue
         y = np.asarray(y, dtype=np.float32)
         y = librosa.resample(trim(y, sr), orig_sr=sr, target_sr=TARGET_SR)
         write_wav(out, y, TARGET_SR)
