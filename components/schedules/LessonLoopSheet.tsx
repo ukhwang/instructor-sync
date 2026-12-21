@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { Check, ChevronDown, Copy, Loader2 } from "lucide-react";
 import { toast } from "sonner";
@@ -68,6 +68,7 @@ export function LessonLoopSheet({
   demoOptions,
   onFallback,
   onFinished,
+  renderExerciseMeta,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -77,6 +78,8 @@ export function LessonLoopSheet({
   /** 새 RPC가 없는 DB: 기존 수업 완료 + 숙제 출제 화면으로 넘긴다. */
   onFallback?: () => void;
   onFinished?: () => void;
+  /** 데모: 동작 이름 아래에 주동근·협동근·템포 태그를 그린다. 실제 앱은 넘기지 않는다. */
+  renderExerciseMeta?: (exerciseName: string) => ReactNode;
 }) {
   const [loading, setLoading] = useState(mode === "live");
   const [contextSupported, setContextSupported] = useState(true);
@@ -366,6 +369,7 @@ export function LessonLoopSheet({
                             {option.isAssessment && (
                               <span className="block text-[11px] font-bold text-[#2563EB]">4주 평가 동작</span>
                             )}
+                            {renderExerciseMeta?.(option.name)}
                           </span>
                         </button>
                         <button

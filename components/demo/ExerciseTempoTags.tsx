@@ -54,7 +54,7 @@ export function ExerciseTempoTags({
   const meta = findDemoExerciseMeta(name);
   if (!meta) return null;
   return (
-    <div className={cn("mt-1 flex flex-wrap gap-1", className)} data-testid="exercise-tempo-tags">
+    <span className={cn("mt-1 flex flex-wrap gap-1", className)} data-testid="exercise-tempo-tags">
       <TempoBadge meta={meta} size={size} />
       {meta.primary.map((muscle) => (
         <MuscleChip key={`p-${muscle}`} role="주동근" muscle={muscle} size={size} />
@@ -62,7 +62,7 @@ export function ExerciseTempoTags({
       {meta.synergists.map((muscle) => (
         <MuscleChip key={`s-${muscle}`} role="협동근" muscle={muscle} size={size} />
       ))}
-    </div>
+    </span>
   );
 }
 

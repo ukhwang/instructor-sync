@@ -26,6 +26,7 @@ import { PAGE_TRANSITION } from "@/lib/motion";
 import { DemoAssignLayer, type DemoAssignTarget } from "./DemoAssignLayer";
 import { useDemo } from "./DemoProvider";
 import { LessonLoopSheet } from "@/components/schedules/LessonLoopSheet";
+import { ExerciseTempoTags } from "./ExerciseTempoTags";
 import { ReviewQueueSection } from "@/components/review/ReviewQueueSection";
 import { DEMO_MEMBER_SEEDS, demoUuid } from "@/lib/demo-seed";
 import type { LoopExerciseOption } from "@/lib/loop-types";
@@ -365,6 +366,7 @@ export function DemoScheduleScreen() {
         }}
         mode="demo"
         demoOptions={loopTarget ? demoLoopOptions(loopTarget.memberName) : []}
+        renderExerciseMeta={(name) => <ExerciseTempoTags name={name} size="xs" className="mt-1" />}
         lesson={
           loopTarget
             ? {
