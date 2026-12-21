@@ -175,6 +175,12 @@
  },
  {
   "dir": "cues",
+  "key": "next-generic",
+  "speak": "다음 동작입니다",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
   "key": "rest-5",
   "speak": "휴식 5초입니다",
   "speed": 1
@@ -1275,6 +1281,1896 @@
   "dir": "cues",
   "key": "p-89d1900907",
   "speak": "턱 당기기",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-582f4030e4",
+  "speak": "자세 유지",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-2844803988",
+  "speak": "천천히 호흡",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-857829c5b9",
+  "speak": "복근 자극에 집중",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-48a00de319",
+  "speak": "3 4 싯업",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-10809b2ac3",
+  "speak": "대퇴사두 자극에 집중",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-eca56add77",
+  "speak": "광배근 자극에 집중",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-abc1e7c6bb",
+  "speak": "종아리 자극에 집중",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-3665f214db",
+  "speak": "대흉근 자극에 집중",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-f3e929e6b5",
+  "speak": "아처 푸시업",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-9f519d7ad3",
+  "speak": "둔근 자극에 집중",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-634c9aa7bf",
+  "speak": "팔 머리 위로 풀 싯업",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-ff471119a8",
+  "speak": "햄스트링 자극에 집중",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-f79ab28a10",
+  "speak": "내전근 자극에 집중",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-3b1294c510",
+  "speak": "삼두 자극에 집중",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-ff779e6564",
+  "speak": "심폐 자극에 집중",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-189078b02c",
+  "speak": "척추기립근 자극에 집중",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-b8f9e61dfc",
+  "speak": "상부 등 자극에 집중",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-685898a940",
+  "speak": "가슴 등 스트레칭",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-7954037e44",
+  "speak": "이두 자극에 집중",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-87ffbc7808",
+  "speak": "삼각근 자극에 집중",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-78666b6bae",
+  "speak": "전완 자극에 집중",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-28dbad282d",
+  "speak": "승모근 자극에 집중",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-f5a2f830e8",
+  "speak": "전거근 자극에 집중",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-6a917c68ad",
+  "speak": "비하인드헤드 가슴 스트레칭",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-1adc397232",
+  "speak": "벤치 힙익스텐션",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-2d0176381e",
+  "speak": "다리 저항 컨센트레이션컬",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-5363f1b924",
+  "speak": "이두 집중 내로우그립 풀업",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-6c65198245",
+  "speak": "맨몸 인클라인 사이드플랭크",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-9c97c56f55",
+  "speak": "맨몸 사이드라잉 바이셉스컬",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-45845e917a",
+  "speak": "맨몸 스쿼팅 로우",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-80e58d9de9",
+  "speak": "맨몸 스탠딩 원암 로우",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-76d58795fc",
+  "speak": "맨몸 스탠딩 로우",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-b5dc8df8df",
+  "speak": "버터플라이 스트레칭",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-7cd6726695",
+  "speak": "벽 짚고 종아리 스트레칭",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-66cf788f1e",
+  "speak": "의자 다리 뻗어 스트레칭",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-181dcb8120",
+  "speak": "가슴 어깨 앞 스트레칭",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-54337e8783",
+  "speak": "가슴 스트레칭",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-73d2bfe411",
+  "speak": "체스트탭 푸시업",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-4e7ba942b0",
+  "speak": "무릎 돌리기 스트레칭",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-b1b8e6893b",
+  "speak": "클랩 푸시업",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-9b2df65273",
+  "speak": "클락 푸시업",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-c4d32a7311",
+  "speak": "클로즈그립 푸시업",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-943dfa962f",
+  "speak": "크로스바디 크런치",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-42c17b57d8",
+  "speak": "크런치",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-53e6313d68",
+  "speak": "바닥 크런치",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-33ab11b2da",
+  "speak": "커트시 스쿼트",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-50eaa02739",
+  "speak": "디클라인 크런치",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-fa7ec0ca74",
+  "speak": "디클라인 푸시업",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-28e13018e8",
+  "speak": "디클라인 싯업",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-59f117516e",
+  "speak": "딥 푸시업",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-b3c7c54e96",
+  "speak": "동키 카프레이즈",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-d4422c31e4",
+  "speak": "드롭 푸시업",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-79175b5f6f",
+  "speak": "덤벨 얼터네이트 바이셉스컬",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-723de9a94d",
+  "speak": "덤벨 얼터네이트 프리처컬",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-64d80d8f6e",
+  "speak": "덤벨 아놀드프레스",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-91bd3fcdf7",
+  "speak": "덤벨 벤치프레스",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-6d22cf4cb7",
+  "speak": "덤벨 벤치 시티드 프레스",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-4e9e5045ef",
+  "speak": "덤벨 벤치 스쿼트",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-bc0b21926a",
+  "speak": "덤벨 벤트오버로우",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-b0b6bfc63a",
+  "speak": "덤벨 바이셉스컬",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-220b389fc7",
+  "speak": "덤벨 리버스 바이셉스컬",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-8ed445e934",
+  "speak": "덤벨 바이셉스컬 스쿼트",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-a488d54d57",
+  "speak": "덤벨 클로즈그립 프레스",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-296b1cec1b",
+  "speak": "덤벨 컨센트레이션컬",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-bb59312712",
+  "speak": "덤벨 반대쪽 포워드 런지",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-c20c94f863",
+  "speak": "덤벨 쿠반 프레스",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-61ea8230b5",
+  "speak": "덤벨 데드리프트",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-41088abfef",
+  "speak": "덤벨 디클라인 벤치프레스",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-4351c3e3cf",
+  "speak": "덤벨 핑거컬",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-a37d7e6c7d",
+  "speak": "덤벨 프론트레이즈",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-e9b981a2d6",
+  "speak": "덤벨 풀캔 래터럴레이즈",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-0fabe7bd18",
+  "speak": "덤벨 하이 컬",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-aa1c0bcacf",
+  "speak": "덤벨 인클라인 벤치프레스",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-b646b5b6f4",
+  "speak": "덤벨 인클라인 바이셉스컬",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-c866b14bc5",
+  "speak": "덤벨 인클라인 컬",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-9ef0eeb3ad",
+  "speak": "덤벨 인클라인 원암 프레스",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-019e505063",
+  "speak": "덤벨 인클라인 프레스",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-de4b0098b5",
+  "speak": "덤벨 인클라인 레이즈",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-3383adb144",
+  "speak": "덤벨 인클라인 로우",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-d23195d1e8",
+  "speak": "덤벨 인클라인 숄더레이즈",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-bd268a2d0c",
+  "speak": "덤벨 인클라인 티 레이즈",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-22e22faa59",
+  "speak": "덤벨 인클라인 와이 레이즈",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-910cd6b879",
+  "speak": "덤벨 닐링 바이셉스컬",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-706639e89e",
+  "speak": "덤벨 래터럴레이즈",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-c8d100ca38",
+  "speak": "덤벨 런지",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-2186ed922f",
+  "speak": "덤벨 런지 바이셉스컬",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-564041b531",
+  "speak": "덤벨 라잉 엘보 프레스",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-68d00933b7",
+  "speak": "덤벨 라잉 레그컬",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-b83abde605",
+  "speak": "덤벨 라잉 원암 프레스",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-399642a8a5",
+  "speak": "덤벨 라잉 리어델트 로우",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-14e78d0344",
+  "speak": "덤벨 누운 바이셉스컬",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-0202b1ef72",
+  "speak": "덤벨 누운 컬",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-39a7b1540c",
+  "speak": "덤벨 라잉 와이드 컬",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-db85cbbd85",
+  "speak": "덤벨 뉴트럴그립 벤치프레스",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-ece82cf955",
+  "speak": "덤벨 원암 벤트오버 로우",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-7c9ce77c1c",
+  "speak": "덤벨 원암 컨센트레이션컬",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-2bec7595a0",
+  "speak": "덤벨 원암 프렌치 프레스",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-3e91e11a5c",
+  "speak": "덤벨 원암 래터럴레이즈",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-41e0038243",
+  "speak": "덤벨 원암 프레스",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-1fec17c779",
+  "speak": "덤벨 원암 엎드린 컬",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-54b21d0d06",
+  "speak": "덤벨 원암 리버스 리스트컬",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-4e1f4e8083",
+  "speak": "덤벨 원암 리버스 프리처컬",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-2f80fa2f50",
+  "speak": "덤벨 원암 숄더프레스",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-ea89d84499",
+  "speak": "덤벨 원암 스탠딩 컬",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-ebd0bb8268",
+  "speak": "덤벨 원암 업라이트로우",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-420d45a530",
+  "speak": "덤벨 원암 리스트컬",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-4faeb7e314",
+  "speak": "덤벨 원암 조트맨 프리처컬",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-529c48e948",
+  "speak": "덤벨 뉴트럴 리스트컬",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-5ae24d096b",
+  "speak": "덤벨 원암 뉴트럴 리스트컬",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-3fd6f8a0c2",
+  "speak": "덤벨 리버스 리스트컬",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-fd35fa5cab",
+  "speak": "덤벨 리스트컬",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-2af63c81a9",
+  "speak": "덤벨 프리처컬",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-e5e7c4188d",
+  "speak": "덤벨 프레스",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-a2fda001b5",
+  "speak": "덤벨 엎드린 인클라인 컬",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-5fd96ca3e9",
+  "speak": "덤벨 풀오버 힙익스텐션",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-a893c0ab0c",
+  "speak": "덤벨 푸시프레스",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-d50c0d95c8",
+  "speak": "덤벨 레이즈",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-7c823465cd",
+  "speak": "덤벨 리어델트 레이즈",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-cf38361b75",
+  "speak": "덤벨 리어델트 로우",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-fecc175bbd",
+  "speak": "덤벨 리어 래터럴레이즈",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-ca8191773b",
+  "speak": "덤벨 리어런지",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-e82be01880",
+  "speak": "덤벨 리버스그립 바이셉스컬",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-353d223d2a",
+  "speak": "덤벨 리버스 벤치프레스",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-049893d436",
+  "speak": "덤벨 리버스그립 로우",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-4c2e8ea744",
+  "speak": "덤벨 리버스 프리처컬",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-c4a0f34110",
+  "speak": "덤벨 리버스 스파이더컬",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-a5fd1f1e88",
+  "speak": "덤벨 루마니안 데드리프트",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-18b0da8ea9",
+  "speak": "덤벨 스콧 프레스",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-9ae9f71607",
+  "speak": "덤벨 시티드 바이셉스컬",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-49b230ba81",
+  "speak": "덤벨 시티드 카프레이즈",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-f47be870c5",
+  "speak": "덤벨 시티드 컬",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-b93c68217a",
+  "speak": "덤벨 시티드 프론트레이즈",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-8182c04f70",
+  "speak": "덤벨 시티드 래터럴레이즈",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-2d223de4d4",
+  "speak": "덤벨 시티드 프리처컬",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-05b3da7483",
+  "speak": "덤벨 시티드 숄더프레스",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-bd554eaea7",
+  "speak": "덤벨 싱글레그 카프레이즈",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-eddfdb06fd",
+  "speak": "덤벨 싱글레그 데드리프트",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-eb935d9fef",
+  "speak": "덤벨 싱글레그 스플릿스쿼트",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-9e11b8a409",
+  "speak": "덤벨 싱글레그 스쿼트",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-21d6bf0118",
+  "speak": "덤벨 스쿼트",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-e2c46af0b6",
+  "speak": "덤벨 스탠딩 바이셉스컬",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-e33cd25eeb",
+  "speak": "덤벨 스탠딩 카프레이즈",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-19bc9e8766",
+  "speak": "덤벨 스탠딩 컨센트레이션컬",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-6f4ff00184",
+  "speak": "덤벨 스탠딩 프론트레이즈",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-24b7eca65b",
+  "speak": "덤벨 스탠딩 원암 컬",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-75cd08d415",
+  "speak": "덤벨 스탠딩 원암 리버스컬",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-2ef7ff3ed7",
+  "speak": "덤벨 스탠딩 오버헤드프레스",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-256673cea7",
+  "speak": "덤벨 스탠딩 프리처컬",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-9b7dc63f26",
+  "speak": "덤벨 스탠딩 리버스컬",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-a29fe1c909",
+  "speak": "덤벨 스텝업",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-a84671ea43",
+  "speak": "덤벨 스텝업 런지",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-945647a06b",
+  "speak": "덤벨 스텝업 스플릿스쿼트",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-017d94b17f",
+  "speak": "덤벨 스티프레그 데드리프트",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-ad7080bf1a",
+  "speak": "덤벨 지지 스쿼트",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-3a612b7947",
+  "speak": "덤벨 테이트 프레스",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-681d6e09da",
+  "speak": "덤벨 트위스팅 벤치프레스",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-25ac7d3cde",
+  "speak": "덤벨 업라이트로우",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-9c18ef2f77",
+  "speak": "덤벨 웨이터 컬",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-20d879fb9d",
+  "speak": "덤벨 더블유 프레스",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-31be121be5",
+  "speak": "덤벨 조트맨컬",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-302b767d22",
+  "speak": "덤벨 조트맨 프리처컬",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-716bb1aaf0",
+  "speak": "다이나믹 가슴 스트레칭",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-6a1be6a618",
+  "speak": "엘보 투 니 크런치",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-4c8cd2bf82",
+  "speak": "짐볼 광배 스트레칭",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-2cf2e92d38",
+  "speak": "짐볼 허리 스트레칭",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-0330f8faac",
+  "speak": "짐볼 벽 카프레이즈",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-ed6c27306d",
+  "speak": "짐볼 파이크 푸시업",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-fa8a8802c5",
+  "speak": "짐볼 엎드린 레그레이즈",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-326fd79feb",
+  "speak": "짐볼 시티드 삼두 스트레칭",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-f87f937eb7",
+  "speak": "핑거컬",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-ed6c0cf215",
+  "speak": "플렉션 레그 싯업",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-91efd292e4",
+  "speak": "포워드 런지",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-58265769e5",
+  "speak": "프랑켄슈타인 스쿼트",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-dca310ad0f",
+  "speak": "프로그 크런치",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-955ad274b6",
+  "speak": "풀 플란체 푸시업",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-a8b45b1547",
+  "speak": "글루트브릿지 마치",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-d212f360f2",
+  "speak": "글루트브릿지",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-4f2c0ef0fd",
+  "speak": "그로인 크런치",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-9f2f371498",
+  "speak": "핵 카프레이즈",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-6aa79c362b",
+  "speak": "핵 싱글레그 카프레이즈",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-28fd85bae0",
+  "speak": "하프 싯업",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-ce85a286e0",
+  "speak": "물구나무 푸시업",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-0903bdfdde",
+  "speak": "행잉 레그 힙 레이즈",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-46bc76e9b9",
+  "speak": "행잉 레그레이즈",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-e77d0f6217",
+  "speak": "행잉 오블리크 니레이즈",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-de04474864",
+  "speak": "행잉 스트레이트 레그레이즈",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-d41ab71232",
+  "speak": "힙 레이즈",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-d9f989d21d",
+  "speak": "인클라인 클로즈그립 푸시업",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-489c9226a6",
+  "speak": "인클라인 레그 힙 레이즈",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-c22e1c5cff",
+  "speak": "인클라인 푸시업",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-b094334a9c",
+  "speak": "인클라인 리버스그립 푸시업",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-1fa085ca46",
+  "speak": "인클라인 견갑 푸시업",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-b5dd250cb8",
+  "speak": "인클라인 트위스팅 싯업",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-222db03d01",
+  "speak": "노르딕컬",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-9d10300231",
+  "speak": "인버티드 로우",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-6fa08635d7",
+  "speak": "아이언 크로스 스트레칭",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-b80bfe6818",
+  "speak": "잭나이프 싯업",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-66513e4e05",
+  "speak": "얀다 싯업",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-740dbb211a",
+  "speak": "니터치 크런치",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-e8b8f20a5c",
+  "speak": "닐링 광배 스트레칭",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-b13703843d",
+  "speak": "닐링 플랭크 숄더탭",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-4cc7ed98f3",
+  "speak": "외전근 자극에 집중",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-6f45676579",
+  "speak": "런던 브릿지",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-6205f7931c",
+  "speak": "허리 컬업",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-a7b3f1348c",
+  "speak": "라잉 레그레이즈",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-0a634b885e",
+  "speak": "라잉 레그 힙 레이즈",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-a640935bde",
+  "speak": "월싯 마치",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-33be3ce845",
+  "speak": "변형 힌두 푸시업",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-3cc7990bf4",
+  "speak": "변형 푸시업",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-312975dd72",
+  "speak": "내로우 푸시업",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-2d08a963ec",
+  "speak": "견갑거근 자극에 집중",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-13700fb262",
+  "speak": "목 옆 스트레칭",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-12862ea2a6",
+  "speak": "네거티브 크런치",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-91377fbcf9",
+  "speak": "오블리크 크런치",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-02668e9663",
+  "speak": "원암 수건 로우",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-39aacb3fc8",
+  "speak": "싱글레그 동키 카프레이즈",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-5faa615fb5",
+  "speak": "싱글레그 바닥 카프레이즈",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-706dd9067b",
+  "speak": "싱글레그 스쿼트",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-b6d339c3c2",
+  "speak": "아웃사이드 레그킥 푸시업",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-e68ce4ecfd",
+  "speak": "오버헤드 삼두 스트레칭",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-163c6f3268",
+  "speak": "비골근 스트레칭",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-bccb2edb9d",
+  "speak": "후경골근 스트레칭",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-3cc09cf416",
+  "speak": "포티 스쿼트",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-9b5baec750",
+  "speak": "파워 포인트 플랭크",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-9d04b402d2",
+  "speak": "프리즈너 하프 싯업",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-3dd9aaf6d0",
+  "speak": "보수볼 푸시업",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-6c2d010921",
+  "speak": "짐볼 푸시업",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-372d706021",
+  "speak": "푸시업",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-88684acc45",
+  "speak": "푸시업 인사이드 레그킥",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-10f3af05fb",
+  "speak": "푸시업 플러스",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-d3221b29b2",
+  "speak": "쿼터 싯업",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-54883a3fed",
+  "speak": "싱글암 레이즈 푸시업",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-c44a10116c",
+  "speak": "리어 디클라인 브릿지",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-3185318565",
+  "speak": "리어델트 스트레칭",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-e831b47dee",
+  "speak": "리버스크런치",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-4d1137ff35",
+  "speak": "폼롤러 등 스트레칭",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-608195a807",
+  "speak": "폼롤러 힙 광배 스트레칭",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-1558e9f7cf",
+  "speak": "폼롤러 힙 스트레칭",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-78313187a7",
+  "speak": "폼롤러 리버스크런치",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-4bff480f5a",
+  "speak": "러너 스트레칭",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-0bb360f148",
+  "speak": "시티드 종아리 스트레칭",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-7a6ed9a6db",
+  "speak": "시티드 둔근 스트레칭",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-2a0bf895bf",
+  "speak": "시티드 레그레이즈",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-28aa393bd5",
+  "speak": "시티드 허리 스트레칭",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-20fecaa08e",
+  "speak": "시티드 이상근 스트레칭",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-ceefa11ae0",
+  "speak": "시티드 사이드 크런치",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-c3206f6c72",
+  "speak": "셀프 노르딕컬",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-b3da46d650",
+  "speak": "숄더탭 푸시업",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-7e36e77c3e",
+  "speak": "사이드브릿지 힙어브덕션",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-753b0a6bd1",
+  "speak": "평행봉 사이드 힙 레이즈",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-8f23862a13",
+  "speak": "사이드 힙어브덕션",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-a17b9a5035",
+  "speak": "사이드라잉 바닥 스트레칭",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-422ae2f8a9",
+  "speak": "사이드라잉 힙어덕션",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-baf28d9278",
+  "speak": "사이드플랭크 힙어덕션",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-5e428f8aea",
+  "speak": "사이드 푸시업",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-29269b34d6",
+  "speak": "싱글암 푸시업",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-91238fa93d",
+  "speak": "싱글레그 브릿지",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-6415d6bbe9",
+  "speak": "싱글레그 카프레이즈",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-1b5efc684e",
+  "speak": "피스톨스쿼트",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-cae8a7dbfd",
+  "speak": "시시스쿼트",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-7be945707b",
+  "speak": "싯업",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-6c81d1e0e1",
+  "speak": "45도 싱글레그 레그프레스",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-e61ba7ee33",
+  "speak": "45도 카프프레스",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-18d807e801",
+  "speak": "45도 레그프레스",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-e283addf8e",
+  "speak": "45도 와이드 레그프레스",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-2258f235d3",
+  "speak": "레그프레스 카프프레스",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-641b032efe",
+  "speak": "클로즈스탠스 핵스쿼트",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-0660ebce1d",
+  "speak": "포워드 앵글 카프레이즈",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-afbe16390c",
+  "speak": "핵스쿼트",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-26e1a8995f",
+  "speak": "라잉 카프프레스",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-3974f4986a",
+  "speak": "라잉 스쿼트",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-c5ed8e4078",
+  "speak": "스파이더 크롤 푸시업",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-39a9ae116f",
+  "speak": "척추 스트레칭",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-031a45f8e5",
+  "speak": "스플릿스쿼트",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-4b18d55ed7",
+  "speak": "스쿼트 저크",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-d5e15068ac",
+  "speak": "보수볼 스쿼트",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-347250ef71",
+  "speak": "짐볼 크런치",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-5fc32b1d4b",
+  "speak": "스탈더 프레스",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-b44cd0ac6e",
+  "speak": "스탠딩 비하인드넥 프레스",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-8b2f5ff674",
+  "speak": "계단 카프레이즈",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-51bb423f9a",
+  "speak": "스탠딩 종아리 스트레칭",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-a7f8782862",
+  "speak": "스탠딩 옆구리 스트레칭",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-29d149322e",
+  "speak": "스탠딩 싱글레그 컬",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-e597fa3e82",
+  "speak": "다리 펴고 힙 어브덕션",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-934bb3b48a",
+  "speak": "슈퍼맨 푸시업",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-15a1287899",
+  "speak": "서스펜션 푸시업",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-45ba8061ac",
+  "speak": "서스펜션 리버스크런치",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-798962e306",
+  "speak": "서스펜션 로우",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-62582e7f9e",
+  "speak": "서스펜션 스플릿스쿼트",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-83f99b1f0e",
+  "speak": "트라이셉스 프레스",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-e2703ddf95",
+  "speak": "삼두 스트레칭",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-fae2f107ef",
+  "speak": "턱 크런치",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-870f480074",
+  "speak": "상부 등 스트레칭",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-378855da04",
+  "speak": "버티컬 레그레이즈",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-19654c71e1",
+  "speak": "일립티컬",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-a61bc60d82",
+  "speak": "워킹 하이니 런지",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-911cf109af",
+  "speak": "워킹런지",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-13f667bd6d",
+  "speak": "중량 코사크 스쿼트",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-bda02c825d",
+  "speak": "중량 크런치",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-d6a3fa4872",
+  "speak": "중량 디클라인 싯업",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-3a678ca8a6",
+  "speak": "중량 동키 카프레이즈",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-d9d6c5a646",
+  "speak": "중량 드롭 푸시업",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-9ed0afefef",
+  "speak": "중량 프론트플랭크",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-fd092fd4fa",
+  "speak": "중량 프론트레이즈",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-8b42610af8",
+  "speak": "중량 행잉 레그 힙 레이즈",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-76170adbd2",
+  "speak": "중량 런지 + 스윙",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-121a0dae9d",
+  "speak": "중량 오버헤드 크런치",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-3dab810e62",
+  "speak": "중량 시티드 바이셉스컬",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-29676ce6f6",
+  "speak": "중량 시시스쿼트",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-0f35a7ee4c",
+  "speak": "중량 스쿼트",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-52592453c9",
+  "speak": "중량 스탠딩 컬",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-8b0b2e0008",
+  "speak": "중량 스트레치 런지",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-92556be6d3",
+  "speak": "중량 스벤드 프레스",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-1fab538e3b",
+  "speak": "와이드 푸시업",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-aefd6c9bbc",
+  "speak": "월드 그레이티스트 스트레칭",
   "speed": 1
  }
 ]

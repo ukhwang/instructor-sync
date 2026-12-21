@@ -45,10 +45,12 @@ def main() -> None:
     speaker = model.hps.data.spk2id["KR"]
     sr = model.hps.data.sampling_rate
     for clip in clips:
+        out = ROOT / "public/audio" / clip["dir"] / f"{clip['key']}.wav"
+        if out.exists():
+            continue  # 이미 만든 클립은 다시 만들지 않는다(목소리가 바뀌지 않게)
         y = model.tts_to_file(clip["speak"], speaker, None, speed=clip.get("speed", 1.0), quiet=True)
         y = np.asarray(y, dtype=np.float32)
         y = librosa.resample(trim(y, sr), orig_sr=sr, target_sr=TARGET_SR)
-        out = ROOT / "public/audio" / clip["dir"] / f"{clip['key']}.wav"
         write_wav(out, y, TARGET_SR)
         print(f"{clip['dir']}/{clip['key']}: {clip['speak']} ({len(y) / TARGET_SR:.2f}s)")
 

@@ -8,6 +8,7 @@ import { loadModule } from "../../tests/load-module.mjs";
 const mdb = loadModule("lib/exercises/master-db.ts");
 const media = loadModule("lib/exercise-media.ts");
 const meta = loadModule("lib/exercises/demo-exercise-meta.ts");
+const coaching = loadModule("lib/voice-coach/coaching-cues.ts");
 
 const strip = (name) => name.replace(/\([^)]*\)/g, " ").replace(/\s+/g, " ").trim();
 const norm = (text) =>
@@ -17,6 +18,9 @@ const speakable = (text) =>
   text
     .replace(/(\d+)\s*cm/gi, "$1센티")
     .replace(/Y-/g, "와이 ")
+    .replace(/Y(?=[가-힣])/g, "와이 ")
+    .replace(/T(?=[가-힣])/g, "티 ")
+    .replace(/W(?=[가-힣])/g, "더블유 ")
     .replace(/빅3/g, "빅 쓰리")
     .replace(/&/g, " 앤 ")
     .replace(/-/g, " ")
@@ -34,6 +38,7 @@ const fixed = [
   ["prepare-right", "반대쪽, 오른쪽 준비하세요"],
   ["countdown-3", "셋"], ["countdown-2", "둘"], ["countdown-1", "하나"],
   ["cue-posture", "자세 유지"], ["cue-breath", "천천히 호흡"],
+  ["next-generic", "다음 동작입니다"],
 ];
 for (const sec of [5, 10, 15, 20, 25, 30, 40, 45, 60, 90]) fixed.push([`rest-${sec}`, `휴식 ${sec}초입니다`]);
 for (const sec of [10, 20, 30, 40, 50]) fixed.push([`left-${sec}`, `${sec}초 남았습니다`]);
@@ -62,6 +67,19 @@ for (const name of names) {
   addPhrase(`다음은 ${name}입니다`);
 }
 for (const tag of tags) addPhrase(tag);
+
+// 원장이 카탈로그에서 고른 동작: 코칭 멘트 전부 + 집에서 자주 쓰는 동작 이름(맨몸·덤벨 위주)
+// "다음은 OO입니다"는 만들지 않고 "다음 동작입니다" + 이름 클립으로 말한다.
+const GYM = /바벨|케이블|머신|스미스|레버|EZ|트랩바|랜드마인|케틀벨|올림픽|해머|스레드|시티드 로우|T바|슬레드|로프|트랙|바이크|로잉|스키|사이클|러닝|점프|버피|박스|플라이오|메디신|볼 슬램|트위스트|트라이셉스 딥/;
+const HOME = /스쿼트|런지|브릿지|플랭크|푸시업|스트레칭|데드리프트|크런치|레이즈|컬|프레스|로우|클램|버드|데드버그|싯업|힙|카프|스텝업|월|브레이크|Y|T|W/;
+for (const x of mdb.getAllExercises()) {
+  const picker = mdb.toPickerItem(x);
+  for (const cue of coaching.resolveCoachingCues(picker.defaultCue, media.getExerciseCoachingTags(picker.name))) addPhrase(cue);
+  const name = strip(picker.name);
+  if (GYM.test(name) || !HOME.test(name)) continue;
+  if (/^(밴드|파트너|어시스트|캡틴|캠버드|체인|웨이티드|저항)|v2|→/.test(name) || name.length > 14) continue;
+  addPhrase(name);
+}
 
 writeFileSync("scripts/melo/phrases.json", JSON.stringify(clips, null, 1) + "\n");
 const body = Object.entries(phrases)
