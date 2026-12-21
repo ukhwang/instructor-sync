@@ -53,8 +53,8 @@ const COACHING_BADGE_MS = 2600;
 /** 템포 3초 이상 반복 동작: 코칭 멘트는 카운트 클립(약 0.5초)이 끝난 뒤 1.1초에 말한다. 그보다 빠르면 화면에만. */
 const REP_COACHING_VOICE_DELAY_MS = 1100;
 const REP_COACHING_VOICE_MIN_TEMPO_SECONDS = 2.5;
-/** 세트 시작 전 준비: 동작 이름 → 코칭 멘트 → 셋·둘·하나 → 시작(하나). 누르자마자 운동이 시작되지 않게. */
-const GET_READY_SECONDS = 6;
+/** 세트 시작 전 준비(7초): 동작 이름(0초) → 코칭 멘트(1.8초) → 셋·둘·하나 → 시작("하나"). 누르자마자 운동이 시작되지 않게. */
+const GET_READY_SECONDS = 7;
 const QUICK_GET_READY_SECONDS = 5;
 /** 이름 클립이 없을 때 "다음 동작입니다" 뒤 이름까지 */
 const REST_NAME_AFTER_GENERIC_MS = 1500;
@@ -755,7 +755,7 @@ export function VoiceCoachSession({
   );
 
   /**
-   * 세트 시작 전 준비(6초, 빠른 시연 5초): 동작 이름 → 첫 코칭 멘트 → 셋·둘·하나 → 시작("하나").
+   * 세트 시작 전 준비(7초, 빠른 시연 5초): 동작 이름 → 첫 코칭 멘트 → 셋·둘·하나 → 시작("하나").
    * '세트 시작' 버튼과 동작이 바뀌는 휴식 끝에서 쓴다. 음성 끄기도 같은 시간 흐름이다(소리만 없다).
    */
   const beginGetReady = useCallback(
@@ -787,7 +787,7 @@ export function VoiceCoachSession({
       const firstCue = cueListRef.current[0];
       if (firstCue && !quick) {
         cueCursorRef.current = 1;
-        showCoachingCue(firstCue, 1300);
+        showCoachingCue(firstCue, 1800);
       }
     },
     [clearRestVoice, coachItems, quick, say, showCoachingCue]

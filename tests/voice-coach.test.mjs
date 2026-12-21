@@ -26,9 +26,9 @@ function session(t, overrides = {}, audioCtx = null, autoStart = true, extraWind
     removeEventListener: (name) => listeners.delete(name),
   };
   Object.assign(browser, typeof extraWindow === 'function' ? extraWindow(speech) : extraWindow);
-  // 시작 버튼 뒤 시작 준비(6초, 빠른 시연 5초). 기존 테스트는 준비를 건너뛰고 세트부터 본다.
+  // 시작 버튼 뒤 시작 준비(7초, 빠른 시연 5초). 기존 테스트는 준비를 건너뛰고 세트부터 본다.
   const skipGetReady = !browser.keepGetReady;
-  const GET_READY_MS = String(browser.location?.search ?? '').includes('quick=1') ? 5000 : 6000;
+  const GET_READY_MS = String(browser.location?.search ?? '').includes('quick=1') ? 5000 : 7000;
   const START_LABEL = /세트 시작$|다음 동작 시작$/;
   const doc = {
     visibilityState: 'visible',
@@ -487,14 +487,14 @@ test('원장이 고른 운동(pick=…): 기록은 실험 기록과 따로, 조�
   assert.equal(storage.getItem('voice-log-v1-quick'), null);
 });
 
-test('시작 버튼 뒤 6초 시작 준비: 동작 이름 → 셋·둘·하나 → 그다음 "하나"부터 센다', (t) => {
+test('시작 버튼 뒤 7초 시작 준비: 동작 이름 → 셋·둘·하나 → 그다음 "하나"부터 센다', (t) => {
   const s = session(t, { name: '버드독 (Bird Dog)', cue: '복압 유지', target_reps: '3회', seconds_per_rep: 5, rest_seconds: 0 },
     null, true, { keepGetReady: true });
   assert.ok(s.text.includes('시작 준비'));
-  assert.equal(s.count, '6');
+  assert.equal(s.count, '7');
   assert.equal(s.speech[0], '버드독', '괄호 영문은 빼고 이름부터 말한다');
-  s.advance(5999);
-  assert.ok(s.text.includes('시작 준비'), '6초가 지나기 전에는 운동이 시작되지 않는다');
+  s.advance(6999);
+  assert.ok(s.text.includes('시작 준비'), '7초가 지나기 전에는 운동이 시작되지 않는다');
   assert.deepEqual(s.speech.filter((line) => ['3', '2', '1'].includes(line)), ['3', '2', '1']);
   s.advance(1);
   assert.equal(s.count, '1 / 3');
