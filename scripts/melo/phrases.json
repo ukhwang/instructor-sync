@@ -1,0 +1,1280 @@
+[
+ {
+  "dir": "counts",
+  "key": "01",
+  "speak": "하나",
+  "speed": 1.1
+ },
+ {
+  "dir": "counts",
+  "key": "02",
+  "speak": "둘",
+  "speed": 1.1
+ },
+ {
+  "dir": "counts",
+  "key": "03",
+  "speak": "셋",
+  "speed": 1.1
+ },
+ {
+  "dir": "counts",
+  "key": "04",
+  "speak": "넷",
+  "speed": 1.1
+ },
+ {
+  "dir": "counts",
+  "key": "05",
+  "speak": "다섯",
+  "speed": 1.1
+ },
+ {
+  "dir": "counts",
+  "key": "06",
+  "speak": "여섯",
+  "speed": 1.1
+ },
+ {
+  "dir": "counts",
+  "key": "07",
+  "speak": "일곱",
+  "speed": 1.1
+ },
+ {
+  "dir": "counts",
+  "key": "08",
+  "speak": "여덟",
+  "speed": 1.1
+ },
+ {
+  "dir": "counts",
+  "key": "09",
+  "speak": "아홉",
+  "speed": 1.1
+ },
+ {
+  "dir": "counts",
+  "key": "10",
+  "speak": "열",
+  "speed": 1.1
+ },
+ {
+  "dir": "counts",
+  "key": "11",
+  "speak": "열하나",
+  "speed": 1.1
+ },
+ {
+  "dir": "counts",
+  "key": "12",
+  "speak": "열둘",
+  "speed": 1.1
+ },
+ {
+  "dir": "counts",
+  "key": "13",
+  "speak": "열셋",
+  "speed": 1.1
+ },
+ {
+  "dir": "counts",
+  "key": "14",
+  "speak": "열넷",
+  "speed": 1.1
+ },
+ {
+  "dir": "counts",
+  "key": "15",
+  "speak": "열다섯",
+  "speed": 1.1
+ },
+ {
+  "dir": "counts",
+  "key": "16",
+  "speak": "열여섯",
+  "speed": 1.1
+ },
+ {
+  "dir": "counts",
+  "key": "17",
+  "speak": "열일곱",
+  "speed": 1.1
+ },
+ {
+  "dir": "counts",
+  "key": "18",
+  "speak": "열여덟",
+  "speed": 1.1
+ },
+ {
+  "dir": "counts",
+  "key": "19",
+  "speak": "열아홉",
+  "speed": 1.1
+ },
+ {
+  "dir": "counts",
+  "key": "20",
+  "speak": "스물",
+  "speed": 1.1
+ },
+ {
+  "dir": "counts",
+  "key": "30",
+  "speak": "서른",
+  "speed": 1.1
+ },
+ {
+  "dir": "counts",
+  "key": "40",
+  "speak": "마흔",
+  "speed": 1.1
+ },
+ {
+  "dir": "counts",
+  "key": "50",
+  "speak": "쉰",
+  "speed": 1.1
+ },
+ {
+  "dir": "cues",
+  "key": "prepare-right",
+  "speak": "반대쪽, 오른쪽 준비하세요",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "countdown-3",
+  "speak": "셋",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "countdown-2",
+  "speak": "둘",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "countdown-1",
+  "speak": "하나",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "cue-posture",
+  "speak": "자세 유지",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "cue-breath",
+  "speak": "천천히 호흡",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "rest-5",
+  "speak": "휴식 5초입니다",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "rest-10",
+  "speak": "휴식 10초입니다",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "rest-15",
+  "speak": "휴식 15초입니다",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "rest-20",
+  "speak": "휴식 20초입니다",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "rest-25",
+  "speak": "휴식 25초입니다",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "rest-30",
+  "speak": "휴식 30초입니다",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "rest-40",
+  "speak": "휴식 40초입니다",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "rest-45",
+  "speak": "휴식 45초입니다",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "rest-60",
+  "speak": "휴식 60초입니다",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "rest-90",
+  "speak": "휴식 90초입니다",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "left-10",
+  "speak": "10초 남았습니다",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "left-20",
+  "speak": "20초 남았습니다",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "left-30",
+  "speak": "30초 남았습니다",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "left-40",
+  "speak": "40초 남았습니다",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "left-50",
+  "speak": "50초 남았습니다",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-05390307a7",
+  "speak": "버드독",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-06997803ee",
+  "speak": "다음은 버드독입니다",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-234aae41b0",
+  "speak": "데드버그",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-4c80c7a2bf",
+  "speak": "다음은 데드버그입니다",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-cb595b6b05",
+  "speak": "글루트 브릿지",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-6c92ee19c1",
+  "speak": "다음은 글루트 브릿지입니다",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-99c657ed7a",
+  "speak": "덤벨 고블릿스쿼트",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-5bfbbc1c41",
+  "speak": "다음은 덤벨 고블릿스쿼트입니다",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-eb202d46c5",
+  "speak": "기본 푸시업",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-0e078a5620",
+  "speak": "다음은 기본 푸시업입니다",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-bc48fba70a",
+  "speak": "월 슬라이드",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-2531931b0f",
+  "speak": "다음은 월 슬라이드입니다",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-ae5ab5234e",
+  "speak": "엎드려 와이 레이즈",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-31c94f79c1",
+  "speak": "다음은 엎드려 와이 레이즈입니다",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-9fc3259a41",
+  "speak": "미니 스쿼트",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-cbc3a7eb2a",
+  "speak": "다음은 미니 스쿼트입니다",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-59af1546bc",
+  "speak": "사이드 라잉 클램쉘",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-e3e8bb1640",
+  "speak": "다음은 사이드 라잉 클램쉘입니다",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-02e0e2ff9b",
+  "speak": "햄스트링 스트레칭",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-de87a19e32",
+  "speak": "다음은 햄스트링 스트레칭입니다",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-c6c5ef25db",
+  "speak": "플랭크",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-b6b4134cda",
+  "speak": "다음은 플랭크입니다",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-6d483fe4fd",
+  "speak": "런지",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-b9e7b5e5bc",
+  "speak": "다음은 런지입니다",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-ec15398772",
+  "speak": "고양이 소 자세",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-cf130dd331",
+  "speak": "다음은 고양이 소 자세입니다",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-54997303d8",
+  "speak": "골반 기울이기",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-ec7353fa28",
+  "speak": "다음은 골반 기울이기입니다",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-d4660aa2de",
+  "speak": "맥길 빅 쓰리 컬업",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-e25cbc5081",
+  "speak": "다음은 맥길 빅 쓰리 컬업입니다",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-9fb91e1834",
+  "speak": "사이드 플랭크",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-9b2f4545ad",
+  "speak": "다음은 사이드 플랭크입니다",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-d00080434f",
+  "speak": "베어 홀드",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-693129e3e0",
+  "speak": "다음은 베어 홀드입니다",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-abc640f1ac",
+  "speak": "코브라 자세",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-39a61d161a",
+  "speak": "다음은 코브라 자세입니다",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-71619b03bc",
+  "speak": "90 90 고관절 회전 스트레칭",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-f4817124b1",
+  "speak": "다음은 90 90 고관절 회전 스트레칭입니다",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-fc8e379712",
+  "speak": "런지 앤 힙 플렉서 스트레칭",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-59311bfa4a",
+  "speak": "다음은 런지 앤 힙 플렉서 스트레칭입니다",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-6bb2795529",
+  "speak": "이상근 4자 스트레칭",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-3bf8c0afad",
+  "speak": "다음은 이상근 4자 스트레칭입니다",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-b0acc7005c",
+  "speak": "개구리 자세 고관절 모빌리티",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-06aa9438a9",
+  "speak": "다음은 개구리 자세 고관절 모빌리티입니다",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-c3f47966ad",
+  "speak": "흉추 회전",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-51164d659a",
+  "speak": "다음은 흉추 회전입니다",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-dca311a860",
+  "speak": "견갑골 푸쉬업",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-5c0357ae88",
+  "speak": "다음은 견갑골 푸쉬업입니다",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-fbb19c6c2e",
+  "speak": "밴드 숄더 외회전",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-2effc4eb5b",
+  "speak": "다음은 밴드 숄더 외회전입니다",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-ed49746acf",
+  "speak": "숄더 펜듈럼",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-2c4391c0b3",
+  "speak": "다음은 숄더 펜듈럼입니다",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-37488b83ee",
+  "speak": "쿼드 셋",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-19e215cd9e",
+  "speak": "다음은 쿼드 셋입니다",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-d2e761e6fc",
+  "speak": "힐 슬라이드",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-e70091c275",
+  "speak": "다음은 힐 슬라이드입니다",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-b2bb6a31d6",
+  "speak": "카프 레이즈",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-0971439a49",
+  "speak": "다음은 카프 레이즈입니다",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-3ef349c64a",
+  "speak": "벽 발목 배측굴곡 모빌리티",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-5e114921dd",
+  "speak": "다음은 벽 발목 배측굴곡 모빌리티입니다",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-3a77b030ec",
+  "speak": "단족 운동",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-4d0d7415a4",
+  "speak": "다음은 단족 운동입니다",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-6d14b91a6d",
+  "speak": "친 턱",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-07c1f53b64",
+  "speak": "다음은 친 턱입니다",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-174c606599",
+  "speak": "흉쇄유돌근 앤 사각근 릴리즈",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-ef4a9d8a3d",
+  "speak": "다음은 흉쇄유돌근 앤 사각근 릴리즈입니다",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-aca3848ffc",
+  "speak": "소흉근 벽 스트레칭",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-faa43661cd",
+  "speak": "다음은 소흉근 벽 스트레칭입니다",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-2d21f45034",
+  "speak": "상부 승모근 스트레칭",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-0c19cb1e94",
+  "speak": "다음은 상부 승모근 스트레칭입니다",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-2847630efb",
+  "speak": "무릎 대고 푸쉬업",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-4d67b625a5",
+  "speak": "다음은 무릎 대고 푸쉬업입니다",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-186a22c34b",
+  "speak": "인클라인 벽 푸쉬업",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-d71975bbfc",
+  "speak": "다음은 인클라인 벽 푸쉬업입니다",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-b840342b56",
+  "speak": "다이아몬드 푸쉬업",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-55883bfb45",
+  "speak": "다음은 다이아몬드 푸쉬업입니다",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-a6284a035e",
+  "speak": "마운틴 클라이머",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-f0f2d4e47b",
+  "speak": "다음은 마운틴 클라이머입니다",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-b116e77955",
+  "speak": "점핑 잭",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-b2dcfd66c8",
+  "speak": "다음은 점핑 잭입니다",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-33b3905937",
+  "speak": "척추 중립",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-2463460a7b",
+  "speak": "복압 유지",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-e433de1990",
+  "speak": "허리 꺾임 주의",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-dc42d650e9",
+  "speak": "허리 바닥 밀착",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-4c547146e4",
+  "speak": "골반 흔들림 방지",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-334f05a080",
+  "speak": "호흡 일치",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-be6955183c",
+  "speak": "분절 움직임",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-d4668df689",
+  "speak": "과신전 금지",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-71d1b40d5a",
+  "speak": "골반 후방경사",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-5db3ec2f82",
+  "speak": "하복부 수축",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-18ad0876f5",
+  "speak": "둔근 이완",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-5a6d64955a",
+  "speak": "경추 중립",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-af924ef762",
+  "speak": "복직근 집중",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-d3e46e4a40",
+  "speak": "허리 곡선 유지",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-6d959a060f",
+  "speak": "골반 처짐 방지",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-01089710db",
+  "speak": "어깨 지지",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-9c3f62b50f",
+  "speak": "직선 유지",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-05fe4aedec",
+  "speak": "무릎 2센티 띄우기",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-22303a3fbe",
+  "speak": "전거근 활성화",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-df973c7dc7",
+  "speak": "골반 중립",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-2a22145a1f",
+  "speak": "치골 바닥 밀착",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-9bdac73021",
+  "speak": "어깨 하강",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-3372ff8685",
+  "speak": "허리 통증 시 중단",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-f2ac6939aa",
+  "speak": "골반 수평",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-0c99807d6b",
+  "speak": "둔근 쥐어짜기",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-6a8d230ec0",
+  "speak": "무릎 모임 방지",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-c81b40cbad",
+  "speak": "골반 뒤로 눕지 않기",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-deb398288e",
+  "speak": "중둔근 집중",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-c3d0faf395",
+  "speak": "뒤꿈치 밀착",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-57d545d2c3",
+  "speak": "호흡 깊게",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-23e018af7d",
+  "speak": "이상근 이완",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-7e9d2e0b94",
+  "speak": "골반 정렬",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-a8f9259172",
+  "speak": "하부승모근 집중",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-981db0ecfe",
+  "speak": "어깨 솟음 방지",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-a6b6bb84cc",
+  "speak": "엄지 하늘",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-be1e541923",
+  "speak": "손등 팔꿈치 밀착",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-5fe400f9d0",
+  "speak": "흉추 신전",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-870a0aea16",
+  "speak": "골반 고정",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-801bf2e42b",
+  "speak": "흉추만 회전",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-2caedbb5f5",
+  "speak": "시선 손끝",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-80f2ea0887",
+  "speak": "팔꿈치 완전 고정",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-7d31f992a7",
+  "speak": "날개뼈 모으기 벌리기",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-b8b3e8188b",
+  "speak": "팔꿈치 옆구리 밀착",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-8fc283a446",
+  "speak": "손목 중립",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-da7186079e",
+  "speak": "극하근 자극",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-9f48aa87b2",
+  "speak": "어깨 완전 힘 빼기",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-6e6ed9f64e",
+  "speak": "상체 반동",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-d057bd6407",
+  "speak": "견관절 이완",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-73d35573e3",
+  "speak": "무릎 오금 바닥 누르기",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-61bed59403",
+  "speak": "대퇴사두근 수축",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-0105971473",
+  "speak": "발목 당기기",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-6180d55377",
+  "speak": "통증 직전까지 굽히기",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-ffa051eea3",
+  "speak": "부드러운 움직임",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-c3991769dc",
+  "speak": "무릎 발끝 정렬",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-162092d40f",
+  "speak": "허리 벽 밀착",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-d31623ae67",
+  "speak": "대퇴사두근 집중",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-1c5ca3e645",
+  "speak": "엄지발가락 힘",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-89b13555c0",
+  "speak": "발목 안쪽 꺾임 방지",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-066f115c9a",
+  "speak": "천천히 하강",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-9fbb742139",
+  "speak": "발 아치 살리기",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-9155015383",
+  "speak": "발가락 굽히지 않기",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-27a7bdf172",
+  "speak": "내재근 활성화",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-b9c413fab4",
+  "speak": "이중턱 만들기",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-ca951fe01e",
+  "speak": "경추 후인",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-e1a08b1aef",
+  "speak": "어깨 힘 빼기",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-b7fe108522",
+  "speak": "소흉근 신장",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-01888313ab",
+  "speak": "어깨 전면 스트레칭",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-831150f58b",
+  "speak": "갈비뼈 들리지 않기",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-4c92667b47",
+  "speak": "어깨 지그시 내리기",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-92b2f9122c",
+  "speak": "반대 손 고정",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-5b4dd50874",
+  "speak": "승모근 이완",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-501c32011c",
+  "speak": "손목 정렬",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-a1ed84e8a5",
+  "speak": "가슴 바닥 터치",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-f7eefb23c9",
+  "speak": "코어 일직선",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-57eea1101d",
+  "speak": "손목 부담 완화",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-51e0b60e9b",
+  "speak": "가슴 자극",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-1e7c6cc979",
+  "speak": "팔꿈치 45도 각도",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-785b7ebf7b",
+  "speak": "가슴 펴기",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-9c9417f7c0",
+  "speak": "삼두근 집중",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-3491254a2e",
+  "speak": "손목 무리 시 중단",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-e36eeb1c49",
+  "speak": "코어 단단히",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-daad8d55f0",
+  "speak": "코어 잘 잡기",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-31c0464176",
+  "speak": "무릎 모임 주의",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-45b86d97e4",
+  "speak": "통증 없는 범위",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-a07b8ef69a",
+  "speak": "날개뼈 모으기",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-6e7532a3d2",
+  "speak": "어깨 솟지 않게",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-044a6d95db",
+  "speak": "호흡 뱉으며 수축",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-3b06bd6d3b",
+  "speak": "골반 수평 유지",
+  "speed": 1
+ },
+ {
+  "dir": "cues",
+  "key": "p-89d1900907",
+  "speak": "턱 당기기",
+  "speed": 1
+ }
+]
