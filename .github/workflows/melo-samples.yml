@@ -1,0 +1,35 @@
+name: melo-samples
+
+on:
+  push:
+    branches: [claude/melo-samples]
+    paths: [scripts/melo/**, .github/workflows/melo-samples.yml]
+
+permissions:
+  contents: write
+
+jobs:
+  make:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+      - name: Install MeloTTS
+        run: |
+          sudo apt-get update && sudo apt-get install -y ffmpeg
+          pip install --upgrade pip
+          pip install torch torchaudio --index-url https://download.pytorch.org/whl/cpu
+          pip install git+https://github.com/myshell-ai/MeloTTS.git
+          python -m unidic download || pip install unidic-lite
+      - name: Make samples
+        run: python scripts/melo/make_samples.py
+      - name: Commit samples
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+          git add samples/melo
+          git commit -m "chore(melo): MeloTTS 샘플 3문장 [skip ci]"
+          git push
