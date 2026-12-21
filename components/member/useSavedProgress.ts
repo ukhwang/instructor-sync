@@ -2,6 +2,7 @@
 
 import { useCallback, useMemo, useSyncExternalStore } from "react";
 import { z } from "zod";
+import { isQuickDemoSearch } from "@/lib/voice-coach/voice-log";
 
 /**
  * '좀 있다 할게요' 이어하기 위치를 이 기기에만 저장한다 (서버에 보내지 않음).
@@ -23,8 +24,18 @@ const subscribe = (listener: () => void) => {
 };
 const notify = () => listeners.forEach((listener) => listener());
 
-function storageKey(homeworkId: string) {
-  return `hw-progress:${homeworkId}`;
+function storageKey(homeworkId: string, quick = false) {
+  // 빠른 시연(quick=1)의 이어하기 위치는 따로 둬서, 같은 기기의 정식 실험이 시연 중간부터 시작되지 않게 한다.
+  return quick ? `hw-progress:${homeworkId}:quick` : `hw-progress:${homeworkId}`;
+}
+
+const noopSubscribe = () => () => {};
+function readQuickDemo(): boolean {
+  try {
+    return isQuickDemoSearch(window.location.search);
+  } catch {
+    return false;
+  }
 }
 
 function readRaw(key: string): string | null {
@@ -36,7 +47,8 @@ function readRaw(key: string): string | null {
 }
 
 export function useSavedProgress(homeworkId: string) {
-  const key = storageKey(homeworkId);
+  const quick = useSyncExternalStore(noopSubscribe, readQuickDemo, () => false);
+  const key = storageKey(homeworkId, quick);
   const raw = useSyncExternalStore(subscribe, () => readRaw(key), () => null);
 
   const saved = useMemo<SavedProgress | null>(() => {

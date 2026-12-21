@@ -137,6 +137,15 @@ function truthy(value: string | null): boolean {
   return value !== null && /^(1|true|on|yes)$/i.test(value.trim());
 }
 
+/** 주소에 빠른 시연(quick=1)이 붙었는지. 실험 모드와 상관없이 본다. */
+export function isQuickDemoSearch(search: string): boolean {
+  try {
+    return truthy(new URLSearchParams(search).get("quick"));
+  } catch {
+    return false;
+  }
+}
+
 export function detectBrowser(ua: string): BrowserKind {
   if (/KAKAOTALK/i.test(ua)) return "kakaotalk";
   if (/NAVER\(inapp/i.test(ua)) return "naver";

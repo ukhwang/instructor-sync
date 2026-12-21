@@ -299,3 +299,9 @@ test('빠른 시연 quick=1: 실험을 켜지 않고, 조건 문자열에 표시
   quickStorage.removeItem('voice-log-v1');
   assert.equal(base.getItem('voice-log-v1'), '[{"event_id":"real"}]', '빠른 시연 초기화는 실험 기록을 지우지 않는다');
 });
+
+test('isQuickDemoSearch: quick=1 만 빠른 시연으로 본다', () => {
+  assert.equal(log.isQuickDemoSearch('?exp=1&voice=on&quick=1'), true);
+  assert.equal(log.isQuickDemoSearch('?exp=1&voice=on'), false);
+  assert.equal(log.isQuickDemoSearch('?quick=0'), false);
+});
