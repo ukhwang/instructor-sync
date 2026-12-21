@@ -90,3 +90,21 @@ test('고정 멘트는 오디오 클록 현재 시각에 바로 재생하고, �
   assert.equal(playCueAudio(null, bank, '휴식 20초입니다.'), null);
   assert.equal(playCueAudio(ctx, new Map(), '휴식 20초입니다.'), null);
 });
+
+test('Melo 문장 클립: 동작 이름(영문 괄호 뗌)·다음 동작·남은 시간·코칭 태그를 파일로 찾는다', () => {
+  const { spokenExerciseName, nextExerciseCueText, remainingCueText } = loadModule('lib/voice-coach/cue-audio.ts');
+  assert.equal(spokenExerciseName('버드독 (Bird Dog)'), '버드독');
+  assert.equal(nextExerciseCueText('데드버그 (Dead Bug)'), '다음은 데드버그입니다');
+  for (const text of ['버드독', '글루트 브릿지', '데드버그', '다음은 버드독입니다', '다음은 글루트 브릿지입니다', '허리 바닥 밀착', '복압 유지']) {
+    assert.ok(cueClipKey(text), `클립 없음: ${text}`);
+  }
+  assert.equal(cueClipKey(remainingCueText(10)), 'left-10');
+  assert.equal(cueClipKey('휴식 5초입니다.'), 'rest-5');
+});
+
+test('Melo 문장 클립 wav 파일이 실제로 배치되어 있다', () => {
+  const { PHRASE_CLIPS } = loadModule('lib/voice-coach/phrase-clips.ts');
+  const keys = Object.values(PHRASE_CLIPS);
+  assert.ok(keys.length > 100);
+  for (const key of keys) assert.ok(existsSync(path.join(root, 'public/audio/cues', `${key}.wav`)), key);
+});

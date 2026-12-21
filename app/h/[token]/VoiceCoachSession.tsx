@@ -10,7 +10,15 @@ import {
   stopCountAudio,
   type CountAudioBank,
 } from "@/lib/voice-coach/count-audio";
-import { loadCueAudio, playCueAudio, type CueAudioBank } from "@/lib/voice-coach/cue-audio";
+import {
+  REMAINING_CUE_SECONDS,
+  loadCueAudio,
+  nextExerciseCueText,
+  playCueAudio,
+  remainingCueText,
+  spokenExerciseName,
+  type CueAudioBank,
+} from "@/lib/voice-coach/cue-audio";
 import {
   hasMediaChannels,
   playCountClips,
@@ -38,6 +46,8 @@ type CountAudioStatus = "idle" | "loading" | "ready" | "unavailable";
 const SIDE_PREPARATION_SECONDS = 3;
 /** 코칭 멘트는 카운트 클립이 끝난 뒤에 말한다(두 소리가 겹치지 않게). */
 const COACHING_VOICE_DELAY_MS = 620;
+/** 휴식 안내("휴식 N초입니다") 뒤 "다음은 OO입니다" 까지의 간격 */
+const REST_NEXT_VOICE_DELAY_MS = 2200;
 const COACHING_BADGE_MS = 2600;
 /** 발표 영상 녹화용 빠른 시연(URL `quick=1`): 휴식·반복·버티기를 줄인다. 템포(1회당 초)는 그대로. */
 const QUICK_REST_SECONDS = 5;
@@ -340,6 +350,22 @@ export function VoiceCoachSession({
   const cueCursorRef = useRef(0);
   const cueTimerRef = useRef<number | null>(null);
   const cueVoiceTimerRef = useRef<number | null>(null);
+  /** 휴식 시작 뒤 "다음은 OO입니다" 를 말할 타이머 */
+  const restVoiceTimerRef = useRef<number | null>(null);
+  /** 휴식이 끝나면 시작할 동작·세트 (세트 사이 휴식과 동작 사이 휴식 모두) */
+  const restTargetRef = useRef<{ idx: number; setNo: number; side: "none" | "left" | "right" } | null>(null);
+  /** 이번 휴식 길이(+30초 연장 포함) — 10초 남음 안내를 할지 정한다 */
+  const restLengthRef = useRef(0);
+  /** 이번 세션에 나올 동작 이름·다음 동작·코칭 태그 (Melo 클립을 미리 받아 둔다) */
+  const sessionCueTexts = useMemo(
+    () =>
+      coachItems.flatMap((entry) => [
+        spokenExerciseName(entry.name),
+        nextExerciseCueText(entry.name),
+        ...resolveCoachingCues(entry.cue, entry.coachingCues),
+      ]),
+    [coachItems],
+  );
   // 회원 기록용 진행 상황
   const completedSetsRef = useRef(startAt?.completedSets ?? 0);
   const completedItemsRef = useRef<string[]>([...(startAt?.completedItemIds ?? [])]);
@@ -362,6 +388,10 @@ export function VoiceCoachSession({
     if (cueVoiceTimerRef.current !== null) {
       window.clearTimeout(cueVoiceTimerRef.current);
       cueVoiceTimerRef.current = null;
+    }
+    if (restVoiceTimerRef.current !== null) {
+      window.clearTimeout(restVoiceTimerRef.current);
+      restVoiceTimerRef.current = null;
     }
   }, []);
 
@@ -596,13 +626,13 @@ export function VoiceCoachSession({
       setCountAudio(bank.size > 0 || hasMediaChannels() ? "ready" : "unavailable");
     }
     if (cueBankRef.current.size === 0) {
-      cueBankRef.current = await loadCueAudio(ctx);
+      cueBankRef.current = await loadCueAudio(ctx, { texts: sessionCueTexts });
     }
     // 잠금을 풀었으니 지금 들려줘야 '켜졌다'는 걸 알 수 있다.
     if (!playCountClips(1, { onRejected: () => speakRepCount(1) })) {
       if (!playCountAudio(ctx, bankRef.current, 1)) speakRepCount(1);
     }
-  }, []);
+  }, [sessionCueTexts]);
 
   const beep = useCallback((kind: BeepKind) => {
     if (beepOff) return;
@@ -615,10 +645,19 @@ export function VoiceCoachSession({
     }
   }, [beepOff]);
 
+  const clearRestVoice = useCallback(() => {
+    restTargetRef.current = null;
+    if (restVoiceTimerRef.current !== null) {
+      window.clearTimeout(restVoiceTimerRef.current);
+      restVoiceTimerRef.current = null;
+    }
+  }, []);
+
   const stageWork = useCallback(
     (idx: number, setNo: number, nextSide: "none" | "left" | "right") => {
       const current = coachItems[idx];
       if (!current) return;
+      clearRestVoice();
       itemIndexRef.current = idx;
       setIndexRef.current = setNo;
       sideRef.current = nextSide;
@@ -632,13 +671,14 @@ export function VoiceCoachSession({
       setCoachCue(null);
       loggerRef.current?.readyShown();
     },
-    [coachItems]
+    [clearRestVoice, coachItems]
   );
 
   const startWork = useCallback(
     (idx: number, setNo: number, nextSide: "none" | "left" | "right") => {
       const current = coachItems[idx];
       if (!current) return;
+      clearRestVoice();
       itemIndexRef.current = idx;
       setIndexRef.current = setNo;
       sideRef.current = nextSide;
@@ -665,8 +705,9 @@ export function VoiceCoachSession({
       const firstCue = cueListRef.current[0];
       if (isNewItem && !pausedRef.current) {
         spokenItemRef.current = idx;
-        // 동작 이름 + 첫 코칭 멘트까지만 말한다(긴 설명문은 화면에 둔다).
-        say([current.name, firstCue].filter(Boolean).join(". "));
+        // 동작 이름만 먼저 말하고(영문 괄호 뗌), 첫 코칭 멘트는 아래 배지와 함께 1.4초 뒤에 말한다.
+        // (예전에는 이름+멘트를 한 문장으로 말한 뒤 멘트를 또 말해 겹치고 끊겼다)
+        say(spokenExerciseName(current.name));
         if (firstCue) showCoachingCue(firstCue, 1400);
       }
       if (!pausedRef.current) {
@@ -688,7 +729,7 @@ export function VoiceCoachSession({
         if (!pausedRef.current && !isNewItem) countRep(1, (current.reps ?? 10) <= 1);
       }
     },
-    [beep, coachItems, countRep, say, showCoachingCue]
+    [beep, clearRestVoice, coachItems, countRep, say, showCoachingCue]
   );
 
   const plannedSets = useMemo(
@@ -758,6 +799,37 @@ export function VoiceCoachSession({
       completedItemsRef.current.push(current.id);
     }
 
+    /**
+     * 휴식: "휴식 N초입니다" → 2초 뒤 "다음은 OO입니다" → (20초 이상이면) "10초 남았습니다" → 3·2·1 → 자동 시작.
+     * 동작이 바뀔 때도 같은 휴식을 거쳐 다음 동작으로 넘어간다(예전에는 준비 화면에서 눌러야 했다).
+     * 음성 끄기 모드는 say() 가 말하지 않으므로 화면·타이머 흐름만 같다.
+     */
+    const enterRest = (rest: number, target: { idx: number; setNo: number; side: "none" | "left" | "right" }) => {
+      phaseRef.current = "rest";
+      setPhase("rest");
+      displayRef.current = rest;
+      setDisplay(rest);
+      restLengthRef.current = rest;
+      restTargetRef.current = target;
+      beep("rest");
+      const nextName = coachItems[target.idx]?.name;
+      const nextText = nextName ? nextExerciseCueText(nextName) : null;
+      if (rest >= 8 || !nextText) {
+        say(`휴식 ${rest}초입니다.`);
+        if (nextText) {
+          if (restVoiceTimerRef.current !== null) window.clearTimeout(restVoiceTimerRef.current);
+          restVoiceTimerRef.current = window.setTimeout(() => {
+            restVoiceTimerRef.current = null;
+            if (pausedRef.current || phaseRef.current !== "rest") return;
+            say(nextText);
+          }, REST_NEXT_VOICE_DELAY_MS);
+        }
+      } else {
+        // 짧은 휴식(빠른 시연 5초)은 3·2·1 과 겹치지 않게 다음 동작만 말한다.
+        say(nextText);
+      }
+    };
+
     const lastSet = setNo >= setsForItem - 1;
     if (!lastSet) {
       const rest = current.rest_seconds ?? 20;
@@ -765,17 +837,19 @@ export function VoiceCoachSession({
         stageWork(idx, setNo + 1, current.per_side ? "left" : "none");
         return;
       }
-      phaseRef.current = "rest";
-      setPhase("rest");
-      displayRef.current = rest;
-      setDisplay(rest);
-      beep("rest");
-      say(`휴식 ${rest}초입니다.`);
+      enterRest(rest, { idx, setNo: setNo + 1, side: current.per_side ? "left" : "none" });
       return;
     }
 
     if (idx < coachItems.length - 1) {
-      stageWork(idx + 1, 0, coachItems[idx + 1].per_side ? "left" : "none");
+      const nextItem = coachItems[idx + 1];
+      const nextSide = nextItem.per_side ? "left" : "none";
+      const rest = current.rest_seconds ?? 20;
+      if (rest === 0) {
+        stageWork(idx + 1, 0, nextSide);
+        return;
+      }
+      enterRest(rest, { idx: idx + 1, setNo: 0, side: nextSide });
       return;
     }
     finishAll("auto_timer");
@@ -790,15 +864,21 @@ export function VoiceCoachSession({
       const preparingSide = phaseRef.current === "prepare";
       const next = displayRef.current - 1;
       if (next <= 0) {
+        // 핸즈프리: 쉬는 시간 끝의 '3, 2, 1' 뒤에 다음 세트(또는 다음 동작)를 바로 시작한다.
+        // 반대쪽 준비도 같은 방식이다. '바로 할게요'는 그대로 준비 화면으로 넘어간다.
+        const target = !preparingSide ? restTargetRef.current : null;
+        if (target) {
+          startWork(target.idx, target.setNo, target.side);
+          return;
+        }
         const nextSet = setIndexRef.current + (preparingSide ? 0 : 1);
         const nextSide = preparingSide ? "right" : current.per_side ? "left" : "none";
-        // 핸즈프리: 쉬는 시간 끝의 '3, 2, 1' 뒤에 다음 세트를 바로 시작한다(준비 화면에서 누르지 않아도 된다).
-        // 반대쪽 준비도 같은 방식이다. '바로 할게요'는 그대로 준비 화면으로 넘어간다.
         startWork(itemIndexRef.current, nextSet, nextSide);
         return;
       }
       displayRef.current = next;
       setDisplay(next);
+      if (!preparingSide && next === 10 && restLengthRef.current >= 20) say(remainingCueText(10));
       if (next <= 3) {
         beep("tick");
         // Let the side-change instruction finish during preparation.
@@ -821,6 +901,8 @@ export function VoiceCoachSession({
       displayRef.current = next;
       setDisplay(next);
       if (next <= 3) say(String(next));
+      // 버티기: 10초마다 남은 시간을 알려 준다(시작 직후는 빼고).
+      else if (REMAINING_CUE_SECONDS.includes(next) && next < (current.hold_seconds ?? 30)) say(remainingCueText(next));
       return;
     }
 
@@ -877,13 +959,13 @@ export function VoiceCoachSession({
     let cancelled = false;
     const ctx = audioCtx;
     if (!ctx) return;
-    void loadCueAudio(ctx).then((bank) => {
+    void loadCueAudio(ctx, { texts: sessionCueTexts }).then((bank) => {
       if (!cancelled) cueBankRef.current = bank;
     });
     return () => {
       cancelled = true;
     };
-  }, [audioCtx]);
+  }, [audioCtx, sessionCueTexts]);
 
   useEffect(() => {
     if (!coachItems.length) return;
@@ -1000,6 +1082,7 @@ export function VoiceCoachSession({
   const extendRest = () => {
     if (phaseRef.current !== "rest") return;
     displayRef.current += 30;
+    restLengthRef.current += 30;
     setDisplay(displayRef.current);
   };
 

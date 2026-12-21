@@ -7,8 +7,12 @@
  * `.wav`(public/audio/cues) 를 받아 두고 오디오 클록에 맞춰 바로 재생한다.
  * 원장님이 고른 동적 코칭 멘트처럼 파일이 없는 문장만 말하기 합성으로 폴백한다.
  *
- * 파일은 scripts/generate-cue-audio.py 로 만든다 (edge-tts ko-KR-SunHiNeural → 24kHz mono WAV).
+ * 파일은 MeloTTS(MIT) 한국어 목소리로 만든다: scripts/melo/build-phrases.mjs → 문장 목록,
+ * GitHub Actions(.github/workflows/melo-samples.yml) → public/audio/{counts,cues}/*.wav (22.05kHz mono).
+ * 동작 이름·"다음은 OO입니다"·운동 DB 코칭 태그는 phrase-clips.ts 에서 찾는다.
  */
+
+import { PHRASE_CLIPS } from "./phrase-clips";
 
 export const CUE_AUDIO_BASE = "/audio/cues";
 
@@ -21,6 +25,7 @@ export interface CueClip {
 
 export const CUE_CLIPS: readonly CueClip[] = [
   { key: "prepare-right", text: "반대쪽 오른쪽 준비하세요" },
+  { key: "rest-5", text: "휴식 5초입니다" },
   { key: "rest-10", text: "휴식 10초입니다" },
   { key: "rest-15", text: "휴식 15초입니다" },
   { key: "rest-20", text: "휴식 20초입니다" },
@@ -35,7 +40,28 @@ export const CUE_CLIPS: readonly CueClip[] = [
   { key: "countdown-1", text: "1" },
   { key: "cue-posture", text: "자세 유지" },
   { key: "cue-breath", text: "천천히 호흡" },
+  { key: "left-10", text: "10초 남았습니다" },
+  { key: "left-20", text: "20초 남았습니다" },
+  { key: "left-30", text: "30초 남았습니다" },
+  { key: "left-40", text: "40초 남았습니다" },
+  { key: "left-50", text: "50초 남았습니다" },
 ];
+
+/** 버티기·휴식 중 "N초 남았습니다" 를 말할 수 있는 초 */
+export const REMAINING_CUE_SECONDS: readonly number[] = [10, 20, 30, 40, 50];
+
+/** 말할 때는 영문 괄호 이름을 뗀다: "버드독 (Bird Dog)" → "버드독" */
+export function spokenExerciseName(name: string): string {
+  return name.replace(/\([^)]*\)/g, " ").replace(/\s+/g, " ").trim();
+}
+
+export function nextExerciseCueText(name: string): string {
+  return `다음은 ${spokenExerciseName(name)}입니다`;
+}
+
+export function remainingCueText(seconds: number): string {
+  return `${seconds}초 남았습니다`;
+}
 
 /** 문장 비교용 정규화 — 괄호·마침표·중복 공백을 없앤다. */
 export function normalizeCueText(text: string): string {
@@ -51,7 +77,8 @@ const CUE_BY_TEXT = new Map(CUE_CLIPS.map((clip) => [normalizeCueText(clip.text)
 
 /** 고정 멘트면 파일 키, 아니면 null (말하기 합성으로 폴백) */
 export function cueClipKey(text: string): string | null {
-  return CUE_BY_TEXT.get(normalizeCueText(text)) ?? null;
+  const normalized = normalizeCueText(text);
+  return CUE_BY_TEXT.get(normalized) ?? PHRASE_CLIPS[normalized] ?? null;
 }
 
 export function cueAudioUrl(key: string): string {
@@ -73,7 +100,7 @@ function decodeAudioData(ctx: AudioContext, bytes: ArrayBuffer): Promise<AudioBu
 /** 고정 멘트 클립을 모두 받아 디코딩한다. 실패한 클립은 조용히 건너뛴다. */
 export async function loadCueAudio(
   ctx: AudioContext | null,
-  options: { fetchImpl?: FetchLike | null; baseUrl?: string } = {},
+  options: { fetchImpl?: FetchLike | null; baseUrl?: string; texts?: readonly string[] } = {},
 ): Promise<CueAudioBank> {
   const bank: CueAudioBank = new Map();
   if (!ctx || typeof ctx.decodeAudioData !== "function") return bank;
@@ -81,8 +108,15 @@ export async function loadCueAudio(
   if (!fetchImpl) return bank;
   const base = options.baseUrl ?? CUE_AUDIO_BASE;
 
+  // 고정 멘트 + 이번 세션에 나올 동작 이름·코칭 태그만 받는다(전체 문장은 너무 많다).
+  const keys = new Set(CUE_CLIPS.map(({ key }) => key));
+  for (const text of options.texts ?? []) {
+    const key = cueClipKey(text);
+    if (key) keys.add(key);
+  }
+
   await Promise.all(
-    CUE_CLIPS.map(async ({ key }) => {
+    [...keys].map(async (key) => {
       try {
         const response = await fetchImpl(`${base}/${key}.wav`);
         if (!response.ok) return;
