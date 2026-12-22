@@ -1,23 +1,6 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextRequest, NextResponse } from "next/server";
-
-function safeNextPath(raw: string | null): string {
-  const fallback = "/app";
-  if (!raw || !raw.startsWith("/") || raw.startsWith("//")) return fallback;
-  return raw;
-}
-
-function publicOrigin(request: NextRequest, requestUrl: URL): string {
-  if (process.env.NODE_ENV === "development") {
-    return requestUrl.origin;
-  }
-  const host = request.headers.get("x-forwarded-host");
-  const proto = request.headers.get("x-forwarded-proto") ?? "https";
-  if (host) {
-    return `${proto}://${host}`;
-  }
-  return requestUrl.origin;
-}
+import { resolvePublicOrigin, safeNextPath } from "@/lib/auth-redirect";
 
 /**
  * PKCE: 코드 검증기는 브라우저가 보낸 *요청* Cookie에만 있음.
@@ -27,7 +10,13 @@ export async function GET(request: NextRequest) {
   const requestUrl = new URL(request.url);
   const code = requestUrl.searchParams.get("code");
   const nextPath = safeNextPath(requestUrl.searchParams.get("next"));
-  const origin = publicOrigin(request, requestUrl);
+  const origin = resolvePublicOrigin({
+    requestUrl,
+    forwardedHost: request.headers.get("x-forwarded-host"),
+    forwardedProto: request.headers.get("x-forwarded-proto"),
+    nodeEnv: process.env.NODE_ENV,
+    appUrl: process.env.NEXT_PUBLIC_APP_URL,
+  });
 
   const authResponse = NextResponse.next({
     request: {
@@ -65,9 +54,7 @@ export async function GET(request: NextRequest) {
 
     const failUrl = new URL("/login", origin);
     failUrl.searchParams.set("error", "auth_failed");
-    if (error.message) {
-      failUrl.searchParams.set("detail", encodeURIComponent(error.message.slice(0, 300)));
-    }
+    failUrl.searchParams.set("reason", "exchange_failed");
     const failResponse = NextResponse.redirect(failUrl);
     authResponse.cookies.getAll().forEach((cookie) => {
       failResponse.cookies.set(cookie);
@@ -77,7 +64,7 @@ export async function GET(request: NextRequest) {
 
   const errorUrl = new URL("/login", origin);
   errorUrl.searchParams.set("error", "auth_failed");
-  errorUrl.searchParams.set("detail", encodeURIComponent("인증 코드가 없습니다."));
+  errorUrl.searchParams.set("reason", "missing_code");
   const errorResponse = NextResponse.redirect(errorUrl);
   authResponse.cookies.getAll().forEach((cookie) => {
     errorResponse.cookies.set(cookie);
