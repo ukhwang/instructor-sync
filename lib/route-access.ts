@@ -5,7 +5,7 @@
  */
 
 /** 로그인과 무관한 공개 경로. 여기서는 supabase.auth.getUser()를 부르지 않는다. */
-export const PUBLIC_PATHS: readonly string[] = ["/", "/demo", "/h", "/report", "/terms", "/privacy", "/forgot-password"];
+export const PUBLIC_PATHS: readonly string[] = ["/", "/demo", "/h", "/report", "/terms", "/privacy", "/forgot-password", "/pricing"];
 
 /** 하위 경로까지 공개인 접두사 (회원 숙제 링크·마일스톤 리포트·OAuth 콜백) */
 export const PUBLIC_PREFIXES: readonly string[] = ["/demo/", "/h/", "/report/", "/auth/"];

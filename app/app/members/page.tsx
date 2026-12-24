@@ -14,6 +14,8 @@ import {
   listItemVariants,
 } from "@/lib/motion";
 import { getMembers, createMember, getCurrentTrainerProfile } from "@/lib/db";
+import { billingMessage, subscriptionErrorReason } from "@/lib/billing/types";
+import { useMySubscription } from "@/components/billing/useMySubscription";
 import {
   Member,
   MemberImportSourceType,
@@ -22,6 +24,8 @@ import {
 } from "@/lib/types";
 
 function getErrorMessage(error: unknown) {
+  const reason = subscriptionErrorReason(error);
+  if (reason) return billingMessage(reason);
   if (error instanceof Error) return error.message;
   if (
     error &&
@@ -36,6 +40,7 @@ function getErrorMessage(error: unknown) {
 
 export default function MembersPage() {
   const reduceMotion = useReducedMotion();
+  const subscription = useMySubscription();
   const [members, setMembers] = useState<Member[]>([]);
   const [profile, setProfile] = useState<Profile | null>(null);
   const [loading, setLoading] = useState(true);
@@ -59,6 +64,17 @@ export default function MembersPage() {
   const [importRecordedFrom, setImportRecordedFrom] = useState("");
   const [importRecordedTo, setImportRecordedTo] = useState("");
   const [duplicateConfirmed, setDuplicateConfirmed] = useState(false);
+
+  // 구독 정보가 없는 DB(결제 마이그레이션 적용 전)에서는 예전 5명 제한을 쓴다. 최종 판정은 DB 가 한다.
+  const blockedReason = subscription
+    ? !subscription.entitled
+      ? "subscription_expired"
+      : members.length >= subscription.member_limit
+        ? "member_limit_reached"
+        : null
+    : subscription === null && !profile?.is_pro && members.length >= 5
+      ? "member_limit_reached"
+      : null;
 
   useEffect(() => {
     loadData();
@@ -85,8 +101,8 @@ export default function MembersPage() {
     e.preventDefault();
     setErrorMsg("");
 
-    if (!profile?.is_pro && members.length >= 5) {
-      setErrorMsg("Free 플랜은 최대 5명까지만 등록 가능합니다. 추가 등록은 도입 담당자에게 문의해주세요.");
+    if (blockedReason) {
+      setErrorMsg(billingMessage(blockedReason));
       return;
     }
 
@@ -172,7 +188,6 @@ export default function MembersPage() {
       m.end_state.toLowerCase().includes(searchTerm.toLowerCase())
   );
 
-  const isFreeLimitReached = !profile?.is_pro && members.length >= 5;
   const renewalMembers = members.filter((member) => member.package_remaining <= 4);
   // 체키(AI 부원장) — 재등록 안내 배너 옆에서 잔여 회차 적은 회원을 짚어 준다.
   const chekiCue = memberListCue({ memberCount: members.length, renewalCount: renewalMembers.length });
@@ -232,10 +247,14 @@ export default function MembersPage() {
         </Link>
       )}
 
-      {isFreeLimitReached && (
+      {blockedReason && !loading && (
         <div className="rounded-2xl border border-line px-4 py-3 text-sm">
-          <p className="font-semibold">Free 플랜 최대 등록 한도(5명)에 도달했어요.</p>
-          <p className="mt-0.5 text-[13px] text-ink-tertiary">추가 등록은 도입 담당자에게 문의해주세요.</p>
+          <p className="font-semibold">{billingMessage(blockedReason)}</p>
+          {subscription && (
+            <Link href="/app/billing" className="inline-flex min-h-11 items-center font-semibold text-ink underline underline-offset-4">
+              요금제 보기
+            </Link>
+          )}
         </div>
       )}
 

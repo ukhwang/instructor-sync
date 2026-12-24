@@ -27,7 +27,9 @@ test('[unit] SECRET-client-import: client entrypoints cannot reach privileged en
       if (visited.has(file) || !source.has(file)) return;
       visited.add(file);
       const text = source.get(file);
-      if (/process\.env(?:\.|\[['"])(?:DATABASE_URL|AUTH_DATABASE_URL|MIGRATION_DATABASE_URL|SUPABASE_SERVICE_ROLE_KEY|BETTER_AUTH_SECRET)/.test(text)) failures.push(path.relative('.', file));
+      // 'use server' 파일은 브라우저에 호출 참조만 내려간다. 여기가 서버 경계다.
+      if (/^\s*['"]use server['"]/.test(text)) return;
+      if (/process\.env(?:\.|\[['"])(?:DATABASE_URL|AUTH_DATABASE_URL|MIGRATION_DATABASE_URL|SUPABASE_SERVICE_ROLE_KEY|BETTER_AUTH_SECRET|TOSS_SECRET_KEY|CRON_SECRET)/.test(text)) failures.push(path.relative('.', file));
       for (const match of text.matchAll(/(?:from\s*|import\s*\()['"]([^'"]+)['"]/g)) {
         const spec = match[1];
         if (!spec.startsWith('@/') && !spec.startsWith('.')) continue;
@@ -38,4 +40,11 @@ test('[unit] SECRET-client-import: client entrypoints cannot reach privileged en
     walk(entry);
   }
   assert.deepEqual([...new Set(failures)], []);
+});
+
+test('[unit] SECRET-server-only: 서비스 키·결제 키를 읽는 파일은 server-only 로 잠긴다', () => {
+  const files = ['app', 'lib', 'components'].flatMap(filesBelow).filter(p => /\.(ts|tsx)$/.test(p))
+    .filter(p => /process\.env\.(?:SUPABASE_SERVICE_ROLE_KEY|TOSS_SECRET_KEY)/.test(readFileSync(p, 'utf8')));
+  assert.deepEqual(files.map(p => p.replaceAll('\\', '/')), ['lib/billing/server.ts']);
+  for (const file of files) assert.match(readFileSync(file, 'utf8'), /^import ['"]server-only['"];/m);
 });

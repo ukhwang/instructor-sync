@@ -277,6 +277,7 @@ export default function LandingPage() {
                 <span className="font-extrabold tracking-[-0.04em] text-[#6E6E73]">운동숙제</span>
               </span>
               <span className="flex items-center gap-4">
+                <Link href="/pricing" className="inline-flex min-h-11 items-center">요금</Link>
                 <Link href="/terms" className="inline-flex min-h-11 items-center">이용약관</Link>
                 <Link href="/privacy" className="inline-flex min-h-11 items-center">개인정보 처리방침</Link>
               </span>

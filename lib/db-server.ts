@@ -3,6 +3,7 @@ import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { isDemoMode, withCoachFields } from "./demo";
 import type { ExerciseSnapshot, Homework, Member, OpenHomeworkResult, Profile } from "./types";
+import { billingMessage, subscriptionErrorReason } from "./billing/types";
 import { asDataAccessError } from "./data-access-error";
 import {
   memberProgressSchema,
@@ -360,6 +361,8 @@ export async function createHomework(payload: CreateHomeworkPayload): Promise<Cr
     p_source_homework_id: payload.source_homework_id ?? null,
   });
 
+  const blocked = subscriptionErrorReason(error);
+  if (blocked) throw new HomeworkCreationError(blocked, billingMessage(blocked));
   if (error) throw asDataAccessError("homework.create", error);
 
   const parsed = createHomeworkRpcResultSchema.safeParse(data);
