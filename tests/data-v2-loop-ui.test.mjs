@@ -18,7 +18,8 @@ async function openLoop(token) {
 }
 
 before(async () => {
-  db = await createDb();
+  // 이 파일은 옛 RPC 본문의 규칙을 검사한다. 외부 권한 회수(20261225000000)는 member-link-guard-db 에서 본다.
+  db = await createDb({ upTo: '20261224164603_profiles_security_guard.sql' });
   await seedUsers(db, trainerA, trainerB);
   await seedMember(db, { id: memberA, trainer: trainerA, name: '합성 회원' });
   ex1 = await seedExercise(db, { name: '합성 스쿼트', measureUnit: 'deg', betterDirection: 'up', isAssessment: true });

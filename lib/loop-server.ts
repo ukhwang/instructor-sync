@@ -50,6 +50,8 @@ const LOOP_REASON_MESSAGE: Record<string, string> = {
   not_found: "숙제 링크를 찾을 수 없어요.",
   revoked: "원장님이 이 숙제 링크를 껐어요.",
   expired: "숙제 기간이 지났어요.",
+  consent_required: "동의가 먼저 필요해요. 화면을 새로고침 해주세요.",
+  phone_check_required: "번호 확인이 다시 필요해요. 화면을 새로고침 해주세요.",
   no_upcoming_lesson: "예정된 수업이 없어요.",
   invalid_condition: "상태를 다시 선택해주세요.",
   invalid_body_part: "부위를 다시 선택해주세요.",
@@ -103,10 +105,26 @@ async function callRpc<T>(
   }
 }
 
+/**
+ * 회원 링크 RPC: 휴대폰 확인증을 검사하는 새 함수를 먼저 부른다.
+ * 20261225000000 적용 전 DB 에서만 옛 함수로 돌아간다(적용 후에는 옛 함수 권한이 없다).
+ */
+async function callMemberRpc<T>(
+  checkedFn: string,
+  legacyFn: string,
+  pass: string | null,
+  args: Record<string, unknown>,
+  pick: (payload: Record<string, unknown>) => T,
+): Promise<LoopResult<T>> {
+  const checked = await callRpc(checkedFn, { ...args, p_pass: pass }, pick);
+  if (checked.ok || checked.reason !== "unsupported") return checked;
+  return callRpc(legacyFn, args, pick);
+}
+
 /* ── 회원 링크: 플랜·사전 체크·원장 한마디 ─────────────────── */
 
-export async function getMemberLoop(token: string): Promise<LoopResult<MemberLoop>> {
-  return callRpc("open_homework_loop", { p_token: token }, (payload) => {
+export async function getMemberLoop(token: string, pass: string | null): Promise<LoopResult<MemberLoop>> {
+  return callMemberRpc("open_homework_loop_checked", "open_homework_loop", pass, { p_token: token }, (payload) => {
     const plan = (payload.plan ?? {}) as Record<string, unknown>;
     const items = Array.isArray(plan.items) ? plan.items : [];
     return {
@@ -166,12 +184,15 @@ export async function getMemberLoop(token: string): Promise<LoopResult<MemberLoo
 
 export async function saveLessonPrecheck(input: {
   token: string;
+  pass: string | null;
   condition: PrecheckCondition;
   pain: number | null;
   requestId: string;
 }): Promise<LoopResult<{ replayed: boolean; startsAt: string | null }>> {
-  return callRpc(
+  return callMemberRpc(
+    "save_lesson_precheck_checked",
     "save_lesson_precheck",
+    input.pass,
     { p_token: input.token, p_condition: input.condition, p_pain: input.pain, p_request_id: input.requestId },
     (payload) => ({
       replayed: Boolean(payload.replayed),
@@ -182,6 +203,7 @@ export async function saveLessonPrecheck(input: {
 
 export async function submitWorkoutRpc(input: {
   token: string;
+  pass: string | null;
   performedOn: string;
   items: Array<{
     exerciseId: string;
@@ -198,8 +220,10 @@ export async function submitWorkoutRpc(input: {
   note: string | null;
   requestId: string;
 }): Promise<LoopResult<{ alerts: Array<{ reason: string }> }>> {
-  return callRpc(
+  return callMemberRpc(
+    "submit_workout_checked",
     "submit_workout",
+    input.pass,
     {
       p_token: input.token,
       p_performed_on: input.performedOn,

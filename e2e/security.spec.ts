@@ -152,7 +152,7 @@ test.describe("테넌트 격리 (RLS + SECURITY DEFINER RPC)", () => {
       const response = await fetch(`${supabaseUrl}/rest/v1/${table}?select=*`, { headers: { apikey: anonKey } });
       expect(response.status, `${table} anon 조회`).toBe(401);
     }
-    for (const fn of ["create_lessons", "complete_lesson", "create_homework_v2", "create_milestone_report"]) {
+    for (const fn of ["create_lessons", "complete_lesson", "create_homework_v2", "create_milestone_report", "open_homework", "open_homework_loop", "submit_workout", "submit_homework_feedback_v2", "report_homework_event"]) {
       const response = await fetch(`${supabaseUrl}/rest/v1/rpc/${fn}`, {
         method: "POST",
         headers: { apikey: anonKey, "Content-Type": "application/json" },
@@ -163,8 +163,12 @@ test.describe("테넌트 격리 (RLS + SECURITY DEFINER RPC)", () => {
   });
 
   test("/h/[token] 는 최소 정보만 노출하고 캐시되지 않는다", async ({ request }) => {
-    const opened = await rpc<Record<string, unknown>>(null, "open_homework", { p_token: a.token });
-    expect(Object.keys(opened).sort()).toEqual(["homework", "items", "logs", "member", "success"]);
+    // 확인증 없이는 이름만, 확인 뒤에는 숙제에 필요한 값만 나온다
+    const gated = await rpc<Record<string, unknown>>(null, "open_homework_checked", { p_token: a.token, p_pass: null });
+    expect(gated).toEqual({ success: false, reason: "phone_check_required", member: { name: a.member.name } });
+    const verified = await rpc<{ pass: string }>(null, "verify_homework_member_phone", { p_token: a.token, p_last4: a.member.phone.slice(-4) });
+    const opened = await rpc<Record<string, unknown>>(null, "open_homework_checked", { p_token: a.token, p_pass: verified.pass });
+    expect(Object.keys(opened).sort()).toEqual(["homework", "items", "logs", "member", "progress", "success"]);
     expect(Object.keys(opened.member as object)).toEqual(["name"]);
     expect(Object.keys(opened.homework as object).sort()).toEqual(["created_at", "id", "status", "token_expires_at", "why"]);
 

@@ -2,9 +2,12 @@
 
 import { cookies } from "next/headers";
 import { revalidatePath } from "next/cache";
-import { isPublicDemoToken, reportHomeworkEventRpc, verifyMemberPhoneRpc } from "@/lib/db-server";
+import { isPublicDemoToken, recordMemberConsentRpc, reportHomeworkEventRpc, verifyMemberPhoneRpc } from "@/lib/db-server";
+import { LEGAL_VERSION } from "@/lib/legal";
 import {
   HOMEWORK_PASS_COOKIE,
+  memberConsentInputSchema,
+  type MemberConsentInput,
   reportHomeworkEventInputSchema,
   verifyMemberPhoneInputSchema,
   type ReportHomeworkEventInput,
@@ -87,6 +90,7 @@ const EVENT_MESSAGE: Record<string, { message: string; retryable: boolean }> = {
   revoked: { message: "원장님이 이 숙제를 마쳤어요.", retryable: false },
   expired: { message: "숙제 기간이 지났어요.", retryable: false },
   phone_check_required: { message: "번호 확인이 다시 필요해요. 화면을 새로고침 해주세요.", retryable: false },
+  consent_required: { message: "동의가 먼저 필요해요. 화면을 새로고침 해주세요.", retryable: false },
   too_many_events: { message: "오늘은 더 보낼 수 없어요. 마지막 기록에 함께 적어주세요.", retryable: false },
   request_payload_conflict: { message: "이미 다른 내용으로 보냈어요.", retryable: false },
 };
@@ -127,5 +131,25 @@ export async function reportHomeworkEventAction(input: ReportHomeworkEventInput)
   } catch {
     console.error("[reportHomeworkEventAction] failed");
     return { ok: false, message: "보내지 못했어요. 한 번 더 눌러주세요.", retryable: true, deferred: false };
+  }
+}
+
+export async function recordMemberConsentAction(
+  input: MemberConsentInput,
+): Promise<{ ok: true } | { ok: false; message: string }> {
+  const parsed = memberConsentInputSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, message: "두 가지 모두 동의해야 시작할 수 있어요." };
+  if (isPublicDemoToken(parsed.data.token)) return { ok: true };
+  try {
+    const pass = (await cookies()).get(HOMEWORK_PASS_COOKIE)?.value ?? null;
+    const outcome = await recordMemberConsentRpc({ token: parsed.data.token, pass, version: LEGAL_VERSION });
+    if (outcome.ok) return { ok: true };
+    if (outcome.reason === "phone_check_required") {
+      return { ok: false, message: "번호 확인이 다시 필요해요. 화면을 새로고침 해주세요." };
+    }
+    return { ok: false, message: "저장하지 못했어요. 한 번 더 눌러주세요." };
+  } catch {
+    console.error("[recordMemberConsentAction] failed");
+    return { ok: false, message: "인터넷 연결을 확인하고 한 번 더 눌러주세요." };
   }
 }

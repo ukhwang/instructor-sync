@@ -11,11 +11,11 @@ let centerB;
 let privateExerciseB;
 
 const guardSql = readFileSync(
-  new URL('../supabase/migrations/20261210000000_profiles_security_guard.sql', import.meta.url),
+  new URL('../supabase/migrations/20261224164603_profiles_security_guard.sql', import.meta.url),
   'utf8',
 );
 const rollbackSql = readFileSync(
-  new URL('../supabase/migrations/rollback/20261210000000_profiles_security_guard.down.sql', import.meta.url),
+  new URL('../supabase/migrations/rollback/20261224164603_profiles_security_guard.down.sql', import.meta.url),
   'utf8',
 );
 

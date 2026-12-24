@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import { isDemoMode } from "@/lib/demo";
+import { LEGAL_VERSION, safeAuthMessage } from "@/lib/legal";
 import { ChekiLogo } from "@/components/cheki/ChekiLogo";
 
 export default function LoginPage() {
@@ -12,11 +13,20 @@ export default function LoginPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [isSignUp, setIsSignUp] = useState(false);
+  const [agreed, setAgreed] = useState(false);
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState<{ text: string; error?: boolean } | null>(null);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isSignUp && !agreed) {
+      setMessage({ text: "이용약관과 개인정보 처리방침에 동의해주세요.", error: true });
+      return;
+    }
+    if (isSignUp && password.length < 8) {
+      setMessage({ text: "비밀번호는 8자 이상으로 만들어주세요.", error: true });
+      return;
+    }
     setLoading(true);
     setMessage(null);
 
@@ -28,7 +38,7 @@ export default function LoginPage() {
           email,
           password,
           options: {
-            data: { name: email.split("@")[0] },
+            data: { name: email.split("@")[0], legal_version: LEGAL_VERSION, legal_agreed_at: new Date().toISOString() },
             emailRedirectTo: `${window.location.origin}/auth/callback`,
           },
         });
@@ -46,7 +56,7 @@ export default function LoginPage() {
       }
     } catch (err: unknown) {
       const text =
-        err instanceof Error ? err.message : "로그인 처리 중 오류가 발생했습니다.";
+        err instanceof Error ? safeAuthMessage(err.message) : "로그인 처리 중 오류가 발생했습니다.";
       setMessage({ text, error: true });
     } finally {
       setLoading(false);
@@ -115,6 +125,16 @@ export default function LoginPage() {
               />
             </div>
 
+            {isSignUp && (
+              <label className="flex min-h-11 items-start gap-2.5 text-[13px] leading-relaxed text-ink-secondary">
+                <input type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} className="mt-0.5 size-5 shrink-0" />
+                <span>
+                  <Link href="/terms" target="_blank" className="font-semibold underline underline-offset-2">이용약관</Link>과{" "}
+                  <Link href="/privacy" target="_blank" className="font-semibold underline underline-offset-2">개인정보 처리방침</Link>에 동의합니다 (필수)
+                </span>
+              </label>
+            )}
+
             <button
               type="submit"
               disabled={loading}
@@ -128,7 +148,15 @@ export default function LoginPage() {
             </button>
           </form>
 
-          <div className="mt-5 flex items-center justify-center text-[13px] font-semibold">
+          {!isSignUp && (
+            <div className="mt-3 flex justify-center text-[13px] font-semibold">
+              <Link href="/forgot-password" className="inline-flex min-h-11 items-center text-ink-tertiary underline underline-offset-2">
+                비밀번호를 잊었어요
+              </Link>
+            </div>
+          )}
+
+          <div className="mt-1 flex items-center justify-center text-[13px] font-semibold">
             <button
               type="button"
               onClick={() => setIsSignUp(!isSignUp)}
