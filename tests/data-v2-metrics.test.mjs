@@ -37,7 +37,8 @@ async function day({ date, kind = 'home', exercises }) {
 }
 
 before(async () => {
-  db = await createDb();
+  // 이 파일은 옛 RPC 본문의 규칙을 검사한다. 외부 권한 회수(20261225000000)는 member-link-guard-db 에서 본다.
+  db = await createDb({ upTo: '20261224164603_profiles_security_guard.sql' });
   await seedUsers(db, trainerA, trainerB);
   await seedMember(db, { id: memberA, trainer: trainerA, name: 'Synthetic A' });
   await seedMember(db, { id: memberB, trainer: trainerB, name: 'Synthetic B' });
@@ -113,7 +114,7 @@ test('weekly bars, attendance, measures and review count match hand calculations
   const weekly = result.adherence.weekly;
   assert.equal(weekly.length, 8);
   const byWeek = Object.fromEntries(weekly.map((row) => [dstr(new Date(row.weekStart)), row]));
-  assert.deepEqual(byWeek[dstr(from)], { weekStart: '2026-11-23', done: 4, planned: 7 });
+  assert.deepEqual(byWeek[dstr(from)], { weekStart: dstr(from), done: 4, planned: 7 });
   assert.deepEqual(byWeek[dstr(addDays(from, 7))], {
     weekStart: dstr(addDays(from, 7)), done: 0, planned: 3,
   });

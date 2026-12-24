@@ -27,7 +27,8 @@ async function submit(items, options = {}) {
 const anon = (work) => role(db, 'anon', null, work);
 
 before(async () => {
-  db = await createDb();
+  // 이 파일은 옛 RPC 본문의 규칙을 검사한다. 외부 권한 회수(20261225000000)는 member-link-guard-db 에서 본다.
+  db = await createDb({ upTo: '20261224164603_profiles_security_guard.sql' });
   await seedUsers(db, trainerA, trainerB);
   await seedMember(db, { id: memberA, trainer: trainerA, name: 'Synthetic A' });
   await seedMember(db, { id: memberB, trainer: trainerB, name: 'Synthetic B' });

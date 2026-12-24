@@ -45,6 +45,14 @@ export type VerifyMemberPhoneResult =
   | { ok: true }
   | { ok: false; message: string; remainingAttempts?: number; retryAfterSeconds?: number; retryable: boolean };
 
+/** 개인정보와 건강정보 동의는 따로 받는다. 둘 다 true 일 때만 통과한다. */
+export const memberConsentInputSchema = z.object({
+  token: tokenSchema,
+  privacy: z.literal(true),
+  health: z.literal(true),
+});
+export type MemberConsentInput = z.infer<typeof memberConsentInputSchema>;
+
 export const reportHomeworkEventInputSchema = z
   .object({
     token: tokenSchema,

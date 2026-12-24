@@ -13,7 +13,7 @@
 --  * is_pro, center_id, email, id, created_at 은 클라이언트/Data API 에서 직접 변경할 수 없다.
 --  * anon 역할은 profiles 에 대한 모든 권한이 없다.
 --
--- 롤백: supabase/migrations/rollback/20261210000000_profiles_security_guard.down.sql
+-- 롤백: supabase/migrations/rollback/20261224164603_profiles_security_guard.down.sql
 -- ─────────────────────────────────────────────────────────────────────────────
 
 DROP POLICY IF EXISTS "Trainers can insert own profile" ON public.profiles;

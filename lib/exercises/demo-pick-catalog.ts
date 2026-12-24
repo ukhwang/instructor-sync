@@ -1,3 +1,4 @@
+import { usableMediaUrl } from "@/lib/media-license";
 import type { DemoPickItem } from "@/lib/demo-pick";
 
 import { findDemoExerciseMeta, tempoSecondsForExercise } from "./demo-exercise-meta";
@@ -65,8 +66,8 @@ export function resolveDemoPicks(items: ReadonlyArray<DemoPickItem>): ResolvedDe
       reps: item.reps,
       restSec,
       cue: picker?.defaultCue?.trim() || DEFAULT_CUE,
-      gifUrl: master?.gifUrl || null,
-      posterUrl: master?.posterUrl || null,
+      gifUrl: usableMediaUrl(master?.gifUrl),
+      posterUrl: usableMediaUrl(master?.posterUrl),
       secondsPerRep:
         tempoSecondsForExercise(item.name) ??
         (master ? tempoSecondsForExercise(master.nameKo) ?? undefined : undefined) ??

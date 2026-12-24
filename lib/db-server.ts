@@ -390,19 +390,23 @@ const submitFeedbackRpcResultSchema = z.object({
 
 export async function submitHomeworkFeedbackV2Server(input: {
   token: string;
+  pass: string | null;
   completedItemIds: string[];
   discomfortLevel: number;
   note: string | null;
   requestId: string;
 }): Promise<SubmitFeedbackOutcome> {
   const supabase = await createClient();
-  const { data, error } = await supabase.rpc("submit_homework_feedback_v2", {
+  const args = {
     p_token: input.token,
     p_completed_item_ids: [...new Set(input.completedItemIds)].sort(),
     p_discomfort_level: input.discomfortLevel,
     p_note: input.note,
     p_request_id: input.requestId,
-  });
+  };
+  let { data, error } = await supabase.rpc("submit_homework_feedback_checked", { ...args, p_pass: input.pass });
+  // 20261225000000 적용 전 DB: 옛 함수로 돌아간다.
+  if (isMissingRpc(error)) ({ data, error } = await supabase.rpc("submit_homework_feedback_v2", args));
 
   if (error) return { ok: false, reason: "rpc_failed" };
   const parsed = submitFeedbackRpcResultSchema.safeParse(data);
@@ -651,21 +655,71 @@ export async function reportHomeworkEventRpc(input: {
   requestId: string;
 }): Promise<ReportHomeworkEventRpcOutcome> {
   const supabase = await createClient();
-  const { data, error } = await withTimeout(
-    supabase.rpc("report_homework_event", {
-      p_token: input.token,
-      p_pass: input.pass,
-      p_kind: input.kind,
-      p_pain_areas: input.kind === "pain" ? input.painAreas : null,
-      p_pain_level: input.kind === "pain" ? input.painScore : null,
-      p_note: input.note,
-      p_request_id: input.requestId,
-    }),
+  const args = {
+    p_token: input.token,
+    p_pass: input.pass,
+    p_kind: input.kind,
+    p_pain_areas: input.kind === "pain" ? input.painAreas : null,
+    p_pain_level: input.kind === "pain" ? input.painScore : null,
+    p_note: input.note,
+    p_request_id: input.requestId,
+  };
+  let { data, error } = await withTimeout(
+    supabase.rpc("report_homework_event_checked", args),
     6000
   );
+  // 20261225010000 적용 전 DB: 옛 함수로 돌아간다.
+  if (isMissingRpc(error)) {
+    ({ data, error } = await withTimeout(supabase.rpc("report_homework_event", args), 6000));
+  }
   if (isMissingRpc(error)) return { ok: false, reason: "unsupported" };
   if (error) return { ok: false, reason: "rpc_failed" };
   const parsed = reportHomeworkEventRpcSchema.safeParse(data);
   if (!parsed.success) return { ok: false, reason: "unexpected_response" };
+  return parsed.data.success ? { ok: true } : { ok: false, reason: parsed.data.reason };
+}
+
+/* ── 회원 동의 (20261225010000) ─────────────────────────────── */
+
+const consentRpcSchema = z.discriminatedUnion("success", [
+  z.object({ success: z.literal(true), agreed: z.boolean(), version: z.string() }),
+  z.object({ success: z.literal(false), reason: z.string() }),
+]);
+
+/** unsupported: 동의 마이그레이션 적용 전 → 동의 화면을 띄우지 않는다. */
+export type MemberConsentState = "agreed" | "required" | "unsupported" | "unavailable";
+
+export async function getMemberConsent(token: string, pass: string | null): Promise<MemberConsentState> {
+  if (isPublicDemoToken(token)) return "agreed";
+  try {
+    const supabase = await createClient();
+    const { data, error } = await withTimeout(supabase.rpc("get_member_consent", { p_token: token, p_pass: pass }), 6000);
+    if (isMissingRpc(error)) return "unsupported";
+    const parsed = consentRpcSchema.safeParse(data);
+    if (error || !parsed.success || !parsed.data.success) return "unavailable";
+    return parsed.data.agreed ? "agreed" : "required";
+  } catch {
+    return isDemoMode() ? "unsupported" : "unavailable";
+  }
+}
+
+export async function recordMemberConsentRpc(input: {
+  token: string;
+  pass: string | null;
+  version: string;
+}): Promise<{ ok: true } | { ok: false; reason: string }> {
+  const supabase = await createClient();
+  const { data, error } = await withTimeout(
+    supabase.rpc("record_member_consent", {
+      p_token: input.token,
+      p_pass: input.pass,
+      p_version: input.version,
+      p_privacy: true,
+      p_health: true,
+    }),
+    6000
+  );
+  const parsed = consentRpcSchema.safeParse(data);
+  if (error || !parsed.success) return { ok: false, reason: "rpc_failed" };
   return parsed.data.success ? { ok: true } : { ok: false, reason: parsed.data.reason };
 }

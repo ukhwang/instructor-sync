@@ -102,7 +102,7 @@ export function ExercisePicker({
                   equipment: [item.equipment],
                   content_version: 1,
                   source_note: "재활 마스터 DB",
-                  media_url: item.gifUrl || item.posterUrl,
+                  media_url: item.gifUrl || item.posterUrl || null,
                   media_alt: `${item.name} 가이드`,
                   source: "seed",
                   status: "published",
@@ -112,13 +112,19 @@ export function ExercisePicker({
               className="w-full flex items-center gap-3 rounded-xl border border-neutral-200 bg-white p-2.5 text-left hover:bg-neutral-50 hover:border-line-strong transition-all"
             >
               <div className="size-12 shrink-0 overflow-hidden rounded-lg bg-neutral-100 border border-neutral-200 flex items-center justify-center">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={item.gifUrl || item.posterUrl}
-                  alt={item.name}
-                  className="size-full object-cover"
-                  loading="lazy"
-                />
+                {item.gifUrl || item.posterUrl ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={item.gifUrl || item.posterUrl}
+                    alt={item.name}
+                    className="size-full object-cover"
+                    loading="lazy"
+                  />
+                ) : (
+                  <span aria-hidden className="text-lg font-bold text-neutral-400">
+                    {item.koreanOnlyName.trim().charAt(0)}
+                  </span>
+                )}
               </div>
 
               <div className="min-w-0 flex-1">

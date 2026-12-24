@@ -1,6 +1,7 @@
 import { Metadata } from "next";
 import { cookies } from "next/headers";
-import { isPublicDemoToken, openHomeworkForMember } from "@/lib/db-server";
+import { ConsentScreen } from "@/components/member/ConsentScreen";
+import { getMemberConsent, isPublicDemoToken, openHomeworkForMember } from "@/lib/db-server";
 import { getMemberLoop } from "@/lib/loop-server";
 import type { MemberLoop } from "@/lib/loop-types";
 import { HOMEWORK_PASS_COOKIE } from "@/lib/member-link-schemas";
@@ -65,6 +66,14 @@ export default async function MemberHomeworkPage({
     return <MemberHomeworkContainer kind="phone_check" token={token} memberName={opened.memberName} />;
   }
 
+  // 동의가 필요하면 숙제 화면을 그리기 전에 먼저 받는다.
+  if (opened.kind === "open" && opened.result.success && opened.phoneCheck === "passed") {
+    const consent = await getMemberConsent(token, pass);
+    if (consent === "required") {
+      return <ConsentScreen token={token} memberName={opened.result.member?.name ?? "회원"} />;
+    }
+  }
+
   const result = opened.kind === "open" ? opened.result : { success: false as const, reason: opened.reason };
   const progress = opened.kind === "open" ? opened.progress : null;
 
@@ -103,7 +112,7 @@ export default async function MemberHomeworkPage({
 
   // 3단계: 다음 수업 사전 체크·동작 매핑·원장 한마디.
   // 새 RPC(20261209030000)가 없는 DB와 데모 토큰에서는 이 영역만 빠지고 기존 화면은 그대로 돈다.
-  const loopResult = isPublicDemoToken(token) ? null : await getMemberLoop(token);
+  const loopResult = isPublicDemoToken(token) ? null : await getMemberLoop(token, pass);
   const loop: MemberLoop | null = isPublicDemoToken(token)
     ? buildDemoLoop()
     : loopResult && loopResult.ok
