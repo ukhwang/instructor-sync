@@ -1,6 +1,7 @@
 import "server-only";
 
 import { createClient } from "@/lib/supabase/server";
+import { billingMessage, subscriptionErrorReason } from "./billing/types";
 import { asDataAccessError } from "./data-access-error";
 import type {
   ClassItemInput,
@@ -86,6 +87,8 @@ async function callRpc<T>(
     const supabase = await createClient();
     const { data, error } = await supabase.rpc(fn, args);
     if (isMissingRpc(error)) return { ok: false, reason: "unsupported", message: loopReasonMessage("unsupported") };
+    const blocked = subscriptionErrorReason(error);
+    if (blocked) return { ok: false, reason: blocked, message: billingMessage(blocked) };
     if (error) {
       console.error(`[loop] ${fn} rpc error`, error.code ?? "", error.message);
       return { ok: false, reason: "network", message: "서버에 연결하지 못했어요. 잠시 후 다시 시도해주세요." };
