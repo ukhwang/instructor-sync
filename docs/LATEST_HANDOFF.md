@@ -1,8 +1,17 @@
 # 운동숙제 최신 핸드오프
 
 > 문서 상태: **현재 진행 상태 전용**  
-> 갱신일: 2026-12-09  
+> 갱신일: 2026-12-22  
 > 제품 정책은 `PRODUCT_BASELINE.md`, 데이터 기준은 `DATA_INTEGRITY_AND_POSTGRES_MIGRATION.md`가 우선한다.
+
+## 2026-12-22: 12주 프로그램 체험 화면 `/demo/program` — **구현됨 · 로컬 검증됨 (배포·DB 없음)**
+
+- 목적: 12주 프로그램을 DB까지 만들기 전에 원장에게 보여 주고 살 의향을 확인하는 시연 화면. **제품 범위로 확정된 기능이 아니다**(`PRODUCT_BASELINE.md` 변경 없음).
+- 흐름: 시작 측정 → 4주 운동 → 4주차 측정 → … → 12주 리포트. 4·8주차에는 원장이 "다음 단계" 또는 "지금 운동 4주 더"를 고른다. 불편감 7점 이상이면 다음 4주 시작을 막고, 3점 이상 오르면 확인 안내를 띄운다.
+- 상태는 이 탭의 sessionStorage(`demo-program-v1`)에만 있다. 서버·DB 접근 없음. 회원·측정·숙제 기록은 모두 합성 데이터다.
+- 파일: `lib/demo-program.ts`(Zod·전이·리포트), `stores/demo-program-store.ts`, `components/demo/useDemoProgram.ts`, `components/demo/DemoProgramScreen.tsx`, `app/demo/program/page.tsx`, `components/demo/DemoShell.tsx`(탭 추가), `tests/demo-program.test.mjs`.
+- 남은 일: 운동 구성·표현의 전문가 검토, 운동 GIF(© Gym visual) 상업 이용 권리 확인 또는 직접 촬영, 카카오톡 인앱 실기기 확인.
+- 기존 실패 테스트: `tests/data-v2-metrics.test.mjs:111` 은 이 변경 전에도 실패했다(기대 주차 2026-11-23, 실제 2026-12-07). 이번 작업에서 고치지 않았다.
 
 ## 2026-12-09: 기본 운동 카탈로그 시드 + 백필 연결 + 원장 RPC anon 권한 회수 — **구현됨 · 로컬 검증됨 · 운영 적용됨 (DB)**
 
