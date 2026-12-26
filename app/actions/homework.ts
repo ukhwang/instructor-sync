@@ -18,6 +18,7 @@ import {
   createHomework,
   getMemberById,
   HomeworkCreationError,
+  getMemberConsentServer,
   isPublicDemoToken,
   submitHomeworkFeedbackV2Server,
 } from "@/lib/db-server";
@@ -25,6 +26,7 @@ import { linkHomeworkToLesson } from "@/lib/schedule-server";
 import { getExerciseMedia } from "@/lib/exercise-media";
 import { composeFeedbackNote, toDiscomfortLevel } from "@/lib/feedback-note";
 import { DataAccessError } from "@/lib/data-access-error";
+import { CONSENT_REASON_MESSAGE, CONSENT_REQUIRED_MESSAGE } from "@/lib/consent-schemas";
 
 /* ────────────────────────────────────────────────────────────
  * 결과 타입: Server Action 은 운영 빌드에서 throw 메시지가 마스킹되므로
@@ -37,7 +39,7 @@ export type AssignHomeworkResult =
 
 export type SubmitFeedbackResult =
   | { ok: true; alreadySubmitted: boolean }
-  | { ok: false; message: string; retryable: boolean };
+  | { ok: false; message: string; retryable: boolean; consentRequired?: boolean };
 
 /* ────────────────────────────────────────────────────────────
  * 1. Why 문장 생성 (규칙 기반, 외부 AI 호출 없음)
@@ -235,6 +237,17 @@ export async function submitFeedbackAction(input: SubmitFeedbackInput): Promise<
 
   // 공개 데모 링크는 저장하지 않는다 (공모전 시연용 샘플).
   if (isPublicDemoToken(data.token)) return { ok: true, alreadySubmitted: false };
+
+  // 건강정보(통증·느낌·메모)는 별도 동의 없이는 저장하지 않는다.
+  const consent = await getMemberConsentServer(data.token);
+  if (!consent.ok) {
+    const known = CONSENT_REASON_MESSAGE[consent.reason];
+    if (known) return { ok: false, ...known };
+    return { ok: false, message: "전송에 실패했어요. 버튼을 한 번 더 눌러주세요", retryable: true };
+  }
+  if (!consent.agreed) {
+    return { ok: false, message: CONSENT_REQUIRED_MESSAGE, retryable: false, consentRequired: true };
+  }
 
   const painScore = data.painAreas.length > 0 ? data.painScore : null;
   const note = composeFeedbackNote({

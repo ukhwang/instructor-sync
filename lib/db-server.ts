@@ -4,6 +4,8 @@ import { createClient } from "@/lib/supabase/server";
 import { isDemoMode, withCoachFields } from "./demo";
 import type { ExerciseSnapshot, Homework, Member, OpenHomeworkResult, Profile } from "./types";
 import { asDataAccessError } from "./data-access-error";
+import { CONSENT_POLICY_VERSION } from "./consent/policy";
+import { consentRpcSchema } from "./consent-schemas";
 import { normalizeCoachItem } from "./coach";
 import type { AssignmentPurpose, AssignmentRequirement } from "./homework-assignment";
 
@@ -399,6 +401,51 @@ export async function submitHomeworkFeedbackV2Server(input: {
   if (!parsed.success) return { ok: false, reason: "unexpected_response" };
   if (!parsed.data.success) return { ok: false, reason: parsed.data.reason ?? "rejected" };
   return { ok: true, result: parsed.data.result ?? null };
+}
+
+/* ────────────────────────────────────────────────────────────
+ * 회원 건강정보 수집 동의 (get_member_consent / set_member_consent, 익명 허용 RPC)
+ * - 공개 데모 토큰은 DB 를 쓰지 않는다: 읽기는 "미동의", 쓰기는 저장 없이 성공.
+ * ──────────────────────────────────────────────────────────── */
+
+export type ConsentOutcome = { ok: true; agreed: boolean } | { ok: false; reason: string };
+
+export async function getMemberConsentServer(token: string): Promise<ConsentOutcome> {
+  if (isPublicDemoToken(token)) return { ok: true, agreed: false };
+  try {
+    const supabase = await createClient();
+    const { data, error } = await withTimeout(
+      supabase.rpc("get_member_consent", { p_token: token, p_policy_version: CONSENT_POLICY_VERSION }),
+      6000,
+    );
+    if (error) return { ok: false, reason: "rpc_failed" };
+    const parsed = consentRpcSchema.safeParse(data);
+    if (!parsed.success) return { ok: false, reason: "unexpected_response" };
+    return parsed.data.success ? { ok: true, agreed: parsed.data.agreed } : { ok: false, reason: parsed.data.reason };
+  } catch {
+    return { ok: false, reason: "rpc_failed" };
+  }
+}
+
+export async function setMemberConsentServer(token: string, agreed: boolean): Promise<ConsentOutcome> {
+  if (isPublicDemoToken(token)) return { ok: true, agreed };
+  try {
+    const supabase = await createClient();
+    const { data, error } = await withTimeout(
+      supabase.rpc("set_member_consent", {
+        p_token: token,
+        p_policy_version: CONSENT_POLICY_VERSION,
+        p_agreed: agreed,
+      }),
+      6000,
+    );
+    if (error) return { ok: false, reason: "rpc_failed" };
+    const parsed = consentRpcSchema.safeParse(data);
+    if (!parsed.success) return { ok: false, reason: "unexpected_response" };
+    return parsed.data.success ? { ok: true, agreed: parsed.data.agreed } : { ok: false, reason: parsed.data.reason };
+  } catch {
+    return { ok: false, reason: "rpc_failed" };
+  }
 }
 
 export {

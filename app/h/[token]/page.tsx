@@ -1,5 +1,5 @@
 import { Metadata } from "next";
-import { openHomeworkRpc } from "@/lib/db-server";
+import { getMemberConsentServer, openHomeworkRpc } from "@/lib/db-server";
 import { MemberHomeworkContainer } from "./MemberHomeworkContainer";
 import type { Homework, HomeworkItem } from "@/lib/types";
 import { COPY } from "@/lib/copy";
@@ -87,6 +87,8 @@ export default async function MemberHomeworkPage({
     };
   });
 
+  const consent = await getMemberConsentServer(token);
+
   const homeworkData: Homework = {
     id: result.homework!.id,
     memberId: result.member?.id || "demo-member",
@@ -112,6 +114,7 @@ export default async function MemberHomeworkPage({
       <div className="max-w-xl w-full mx-auto space-y-6">
         <MemberHomeworkContainer
           homework={homeworkData}
+          initialConsentAgreed={consent.ok && consent.agreed}
           member={{
             id: result.member?.id || "demo-member",
             name: result.member?.name || "회원",
