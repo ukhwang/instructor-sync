@@ -40,7 +40,7 @@ before(async () => {
   for (const file of files) await db.exec(readFileSync(new URL(file, directory), 'utf8'));
   // 스케줄러 마이그레이션(btree_gist 필요)이 만드는 복합 유니크만 재현한다.
   await db.exec('ALTER TABLE public.members ADD CONSTRAINT members_id_trainer_key UNIQUE (id, trainer_id)');
-  await db.exec(readFileSync(new URL('20261116000000_member_consents.sql', directory), 'utf8'));
+  await db.exec(readFileSync(new URL('20261226173635_member_consents.sql', directory), 'utf8'));
   await db.query('INSERT INTO auth.users(id) VALUES($1),($2)', [trainer, otherTrainer]);
   await db.query(`INSERT INTO public.members(id,trainer_id,name,phone) VALUES($1,$2,'A',''),($3,$2,'A2',''),($4,$5,'B','')`,
     [memberA, trainer, memberA2, memberB, otherTrainer]);
