@@ -56,15 +56,19 @@ export interface MemberHomeworkClientProps {
   demo?: boolean;
   /** 소리 확인(1-5)에서 이미 연 오디오 — 음성 코치가 이어서 쓴다 */
   initialAudioCtx?: AudioContext | null;
+  /** false 면 건강정보 동의 전: 운동은 할 수 있지만 사전 통증·느낌·메모를 원장님께 보내지 않는다 */
+  recordingEnabled?: boolean;
+  /** 동의 화면을 다시 연다 (기록 없이 끝나려는 회원이 마음을 바꿨을 때, 또는 서버가 동의를 요구할 때) */
+  onRequestConsent?: () => void;
 }
 
 export type SubmitFeedbackOutcome =
   | { ok: true; alreadySubmitted: boolean }
-  | { ok: false; message: string; retryable: boolean };
+  | { ok: false; message: string; retryable: boolean; consentRequired?: boolean };
 
 export type SubmitSurveyOutcome =
   | { ok: true; alerts: string[]; savedToWorkouts: boolean }
-  | { ok: false; message: string; retryable: boolean };
+  | { ok: false; message: string; retryable: boolean; consentRequired?: boolean };
 
 /* ────────────────────────────────────────────────────────────
  * 3. Hooks
@@ -332,6 +336,8 @@ export function MemberHomeworkClient({
   onLogSet,
   onSubmitFeedback,
   onSubmitSurvey,
+  recordingEnabled = true,
+  onRequestConsent,
   progress = null,
   loop = null,
   demo = false,
@@ -356,6 +362,8 @@ export function MemberHomeworkClient({
   const feedback = useFeedbackForm();
   const [submitting, setSubmitting] = useState<boolean>(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  /** 원장님께 기록을 실제로 보냈는지 (완료 화면 문구가 달라진다) */
+  const [recordSent, setRecordSent] = useState<boolean>(false);
   // 동작별 완료 — 자동 판정값을 기본으로 두고 설문에서 고칠 수 있다.
   const [manualDone, setManualDone] = useState<Record<string, boolean> | null>(null);
   const [riskNotice, setRiskNotice] = useState<boolean>(false);
@@ -452,6 +460,14 @@ export function MemberHomeworkClient({
 
   const progressPercent = session.totalSets > 0 ? Math.round((session.completedSets / session.totalSets) * 100) : 100;
 
+  /** 동의 없이 운동만 하고 끝낸다: 서버로 아무것도 보내지 않는다. */
+  const handleFinishWithoutRecord = () => {
+    savedProgress.clear();
+    setFinishedAt((current) => current ?? Date.now());
+    session.finish();
+    useChekiStore.getState().emit({ type: "submitDone", seed: homework.id });
+  };
+
   const handleSubmit = async () => {
     if (!feedback.mood || submitting) return;
     const memoText = composeMemo(voice.text, deferredNotes);
@@ -488,8 +504,10 @@ export function MemberHomeworkClient({
         const outcome = await onSubmitSurvey(parsed.data);
         if (!outcome.ok) {
           setSubmitError(outcome.message);
+          if (outcome.consentRequired) onRequestConsent?.();
           return;
         }
+        setRecordSent(true);
         if (outcome.alerts.length > 0 || showSafetyNotice) setRiskNotice(true);
         if (demo) {
           // 체험 모드: 원장 데모(/demo)가 같은 브라우저에서 이어 볼 수 있게 저장한다.
@@ -544,8 +562,10 @@ export function MemberHomeworkClient({
       const outcome = await onSubmitFeedback(parsed.data);
       if (!outcome.ok) {
         setSubmitError(outcome.message);
+        if (outcome.consentRequired) onRequestConsent?.();
         return;
       }
+      setRecordSent(true);
       vibrate([40, 50, 120]);
       savedProgress.clear();
       setFinishedAt((current) => current ?? Date.now());
@@ -600,7 +620,7 @@ export function MemberHomeworkClient({
             transition={PAGE_TRANSITION}
           >
             <h1 className="text-[22px] font-bold tracking-tight">운동숙제</h1>
-            {loop?.nextLesson && (
+            {loop?.nextLesson && recordingEnabled && (
               <div className="mt-3">
                 <PrecheckCard token={homework.token} nextLesson={loop.nextLesson} demo={demo} />
               </div>
@@ -779,7 +799,35 @@ export function MemberHomeworkClient({
           </motion.section>
         )}
 
-        {session.state.stage === "feedback" && (
+        {session.state.stage === "feedback" && !recordingEnabled && (
+          <motion.section
+            key="feedback-no-consent"
+            className="flex flex-1 flex-col"
+            initial={{ x: 72, opacity: 0 }}
+            animate={{ x: 0, opacity: 1 }}
+            exit={{ x: -72, opacity: 0 }}
+            transition={PUSH_TRANSITION}
+          >
+            <BuddySays>수고했어요! 오늘 운동은 여기까지예요.</BuddySays>
+            <h2 className="mt-6 text-[26px] font-bold leading-snug">운동만 하고 끝낼까요?</h2>
+            <p className="mt-4 text-[17px] leading-relaxed text-[#374151]">
+              건강정보 동의 없이 운동만 하셨어요. 느낌이나 통증은 원장님께 전달되지 않아요. 전달하고 싶으시면 동의하고
+              기록을 보내실 수 있어요.
+            </p>
+            <div className="mt-auto space-y-2 pt-8">
+              <PulseButton onPress={() => onRequestConsent?.()}>동의하고 기록 보내기</PulseButton>
+              <button
+                type="button"
+                onClick={handleFinishWithoutRecord}
+                className="flex min-h-14 w-full items-center justify-center rounded-2xl text-[16px] font-semibold text-[#6B7280] transition-colors active:bg-[#F5F6F8]"
+              >
+                기록 없이 끝낼게요
+              </button>
+            </div>
+          </motion.section>
+        )}
+
+        {session.state.stage === "feedback" && recordingEnabled && (
           <motion.section
             key="feedback"
             className="flex flex-1 flex-col"
@@ -1056,7 +1104,9 @@ export function MemberHomeworkClient({
                 </ul>
               )}
             </div>
-            <p className="pb-2 text-[14px] font-medium text-[#374151]">이번 기록은 원장님께 전달됐어요</p>
+            <p className="pb-2 text-[14px] font-medium text-[#374151]">
+              {recordSent ? "이번 기록은 원장님께 전달됐어요" : "건강정보 동의가 없어 기록은 전달되지 않았어요"}
+            </p>
             {riskNotice && (
               <p className="mx-1 mb-2 rounded-2xl bg-rose-50 px-4 py-3 text-left text-[13px] font-semibold leading-relaxed text-rose-700">
                 통증·저림 기록을 원장님께 그대로 전했어요. 통증이 계속되면 운동을 쉬고 의료기관 진료를 권고합니다.

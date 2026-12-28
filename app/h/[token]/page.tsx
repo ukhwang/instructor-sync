@@ -1,6 +1,6 @@
 import { Metadata } from "next";
 import { cookies } from "next/headers";
-import { isPublicDemoToken, openHomeworkForMember } from "@/lib/db-server";
+import { getMemberConsentServer, isPublicDemoToken, openHomeworkForMember } from "@/lib/db-server";
 import { getMemberLoop } from "@/lib/loop-server";
 import type { MemberLoop } from "@/lib/loop-types";
 import { HOMEWORK_PASS_COOKIE } from "@/lib/member-link-schemas";
@@ -190,6 +190,9 @@ export default async function MemberHomeworkPage({
     },
   };
 
+  // 건강정보 동의 여부 (확인에 실패하면 "미동의"로 보고 동의 화면부터 보여준다)
+  const consent = await getMemberConsentServer(token);
+
   return (
     <MemberHomeworkContainer
       kind="open"
@@ -201,6 +204,7 @@ export default async function MemberHomeworkPage({
       progress={progress}
       loop={loop}
       demo={isPublicDemoToken(token)}
+      consentAgreed={isPublicDemoToken(token) || (consent.ok && consent.agreed)}
     />
   );
 }

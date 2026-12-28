@@ -3,6 +3,7 @@
 import crypto from "crypto";
 import { revalidatePath } from "next/cache";
 
+import { requireHealthConsent } from "@/lib/consent-server";
 import { isPublicDemoToken, submitHomeworkFeedbackV2Server } from "@/lib/db-server";
 import { composeFeedbackNote, toDiscomfortLevel } from "@/lib/feedback-note";
 import {
@@ -64,6 +65,10 @@ export async function savePrecheckAction(input: SavePrecheckInput): Promise<Save
     return { ok: true, demo: true, replayed: false };
   }
 
+  // 사전 통증은 건강정보라서 동의가 확인될 때만 저장한다.
+  const consent = await requireHealthConsent(data.token);
+  if (!consent.ok) return { ok: false, reason: consent.reason, message: consent.message };
+
   const result = await saveLessonPrecheck({
     token: data.token,
     condition: data.condition,
@@ -82,7 +87,7 @@ export async function savePrecheckAction(input: SavePrecheckInput): Promise<Save
 
 export type SubmitSurveyResult =
   | { ok: true; demo: boolean; alreadySubmitted: boolean; alerts: string[]; savedToWorkouts: boolean }
-  | { ok: false; message: string; retryable: boolean };
+  | { ok: false; message: string; retryable: boolean; consentRequired?: boolean };
 
 export async function submitSurveyAction(input: SubmitSurveyInput): Promise<SubmitSurveyResult> {
   const parsed = submitSurveyInputSchema.safeParse(input);
@@ -94,6 +99,12 @@ export async function submitSurveyAction(input: SubmitSurveyInput): Promise<Subm
     if ((data.painScore ?? 0) >= 7) demoAlerts.push("pain_high");
     if (data.numbness) demoAlerts.push("numbness");
     return { ok: true, demo: true, alreadySubmitted: false, alerts: demoAlerts, savedToWorkouts: false };
+  }
+
+  // 동의가 없으면 새 기록(submit_workout)도 기존 경로도 저장하지 않는다.
+  const consent = await requireHealthConsent(data.token);
+  if (!consent.ok) {
+    return { ok: false, message: consent.message, retryable: consent.retryable, consentRequired: consent.reason === "consent_required" };
   }
 
   const note = composeFeedbackNote({

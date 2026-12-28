@@ -12,6 +12,8 @@ import {
   isKakaoInAppBrowser,
 } from "@/components/member/EntryScreens";
 import { useDeviceFlag } from "@/components/member/useDeviceFlag";
+import { ConsentScreen } from "@/components/consent/ConsentScreen";
+import { useConsent } from "@/components/consent/useConsent";
 import { logSetAction, submitFeedbackAction } from "@/app/actions/homework";
 import { submitSurveyAction } from "@/app/actions/loop";
 import type { MemberLinkProgress } from "@/lib/member-link-schemas";
@@ -24,6 +26,7 @@ import { withoutDemoPick } from "@/lib/demo-pick";
  * 회원 링크 진입 흐름 (Figma 0 → 1-1 → 1-2 → 1-5 → 2~8)
  *  0   카카오톡 안에서 열었으면 외부 브라우저 안내 (이번 방문에 한 번)
  *  1-1 휴대폰 뒷자리 확인 (서버가 확인을 요구할 때만)
+ *  1-1b 건강정보 수집·이용 동의 (이 회원이 현재 동의서 버전에 동의하지 않았을 때만)
  *  1-2 버디 인사 (이 기기에서 이 회원 처음일 때)
  *  1-5 소리 확인 (이 기기에서 처음일 때)
  *  2~  오늘 운동 → 운동 → 기록 → 완료 (MemberHomeworkClient)
@@ -42,6 +45,8 @@ type Open = {
   progress: MemberLinkProgress | null;
   loop?: MemberLoop | null;
   demo?: boolean;
+  /** 서버가 확인한, 이 회원의 현재 동의서 버전 동의 여부 (체험 링크는 true) */
+  consentAgreed: boolean;
 };
 
 export type MemberHomeworkContainerProps = Gate | Open;
@@ -123,23 +128,30 @@ export function MemberHomeworkContainer(props: MemberHomeworkContainerProps) {
   const [introSeen, markIntroSeen] = useDeviceFlag("hw-intro-v1");
   const [soundOk, markSoundOk] = useDeviceFlag("hw-sound-ok");
   const [audioCtx, setAudioCtx] = useState<AudioContext | null>(null);
+  const consent = useConsent({
+    token: props.kind === "open" ? props.homework.token : props.token,
+    serverAgreed: props.kind === "open" ? props.consentAgreed : null,
+  });
+  const isDemo = props.kind === "open" && Boolean(props.demo);
 
   // 처음 그린 시점의 단계 수를 고정해 점(●)이 중간에 바뀌지 않게 한다.
   const [initialGate] = useState(props.kind === "phone_check");
   const computedSteps = useMemo(() => {
-    const steps: Array<"phone" | "intro" | "sound"> = [];
+    const steps: Array<"phone" | "consent" | "intro" | "sound"> = [];
     if (initialGate) steps.push("phone");
+    // 숙제를 열기 전(휴대폰 확인)에는 아직 모르므로 "필요하다"고 보고 점을 센다.
+    if (!consent.known || consent.needsConsent) steps.push("consent");
     if (introSeen === false) steps.push("intro");
     if (soundOk === false) steps.push("sound");
     return steps;
-  }, [initialGate, introSeen, soundOk]);
+  }, [initialGate, introSeen, soundOk, consent.known, consent.needsConsent]);
   // 저장소를 처음 읽은 순간의 단계 목록을 고정한다 (진행하면서 줄어들지 않게).
-  const [frozenSteps, setFrozenSteps] = useState<Array<"phone" | "intro" | "sound"> | null>(null);
+  const [frozenSteps, setFrozenSteps] = useState<Array<"phone" | "consent" | "intro" | "sound"> | null>(null);
   if (frozenSteps === null && introSeen !== null && soundOk !== null) {
     setFrozenSteps(computedSteps);
   }
   const onboarding = frozenSteps ?? computedSteps;
-  const stepNumber = (step: "phone" | "intro" | "sound") => Math.max(1, onboarding.indexOf(step) + 1);
+  const stepNumber = (step: "phone" | "consent" | "intro" | "sound") => Math.max(1, onboarding.indexOf(step) + 1);
 
   // 브라우저 저장소를 읽기 전(서버 렌더)에는 흰 화면 한 장만 그린다.
   const ready = introSeen !== null && soundOk !== null && stayedInKakao !== null;
@@ -158,6 +170,20 @@ export function MemberHomeworkContainer(props: MemberHomeworkContainerProps) {
           memberName={props.memberName}
           step={stepNumber("phone")}
           totalSteps={onboarding.length}
+        />
+      ),
+    };
+  } else if (consent.needsConsent) {
+    screen = {
+      key: "consent",
+      node: (
+        <ConsentScreen
+          step={stepNumber("consent")}
+          totalSteps={onboarding.length}
+          error={consent.error}
+          pending={consent.pending}
+          onAgree={consent.agree}
+          onDecline={consent.decline}
         />
       ),
     };
@@ -201,6 +227,8 @@ export function MemberHomeworkContainer(props: MemberHomeworkContainerProps) {
           onLogSet={logSetAction}
           onSubmitFeedback={submitFeedbackAction}
           onSubmitSurvey={submitSurveyAction}
+          recordingEnabled={consent.agreed}
+          onRequestConsent={consent.reopen}
         />
       ),
     };
@@ -208,6 +236,8 @@ export function MemberHomeworkContainer(props: MemberHomeworkContainerProps) {
 
   return (
     <>
+      {/* 운동 도중 동의 화면이 다시 열리면 아래 화면은 조작·읽기에서 제외한다 (운동 상태는 그대로 둔다) */}
+      <div inert={consent.overlayOpen}>
       <VoiceExperimentBanner search={search} />
       {props.kind === "open" && props.demo ? <DemoPickBanner search={search} homework={props.homework} /> : null}
       <AnimatePresence mode="wait" initial={false}>
@@ -222,6 +252,28 @@ export function MemberHomeworkContainer(props: MemberHomeworkContainerProps) {
           {screen.node}
         </motion.div>
       </AnimatePresence>
+      {screen.key === "main" && consent.agreed && !isDemo ? (
+        <div className="mx-auto flex w-full max-w-md justify-center pb-6">
+          <button
+            type="button"
+            onClick={consent.withdraw}
+            className="min-h-12 px-4 text-[14px] font-medium text-[#9CA3AF] underline"
+          >
+            건강정보 동의 철회
+          </button>
+        </div>
+      ) : null}
+      </div>
+      {consent.overlayOpen ? (
+        <div className="fixed inset-0 z-[60] overflow-y-auto bg-white">
+          <ConsentScreen
+            error={consent.error}
+            pending={consent.pending}
+            onAgree={consent.agree}
+            onDecline={consent.decline}
+          />
+        </div>
+      ) : null}
     </>
   );
 }
