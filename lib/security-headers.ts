@@ -14,13 +14,13 @@ export interface SecurityHeaderEntry {
 export function buildContentSecurityPolicyReportOnly(): string {
   return [
     "default-src 'self'",
-    "script-src 'self' 'unsafe-inline' https://vercel.live",
+    "script-src 'self' 'unsafe-inline' https://vercel.live https://js.tosspayments.com",
     "style-src 'self' 'unsafe-inline' https://vercel.live",
     "img-src 'self' data: blob: https://raw.githubusercontent.com https://vercel.live https://vercel.com",
     "media-src 'self' blob: https://raw.githubusercontent.com",
     "font-src 'self' data: https://vercel.live https://assets.vercel.com",
-    "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://vercel.live wss://ws-us3.pusher.com",
-    "frame-src 'self' https://vercel.live",
+    "connect-src 'self' https://*.tosspayments.com https://*.supabase.co wss://*.supabase.co https://vercel.live wss://ws-us3.pusher.com",
+    "frame-src 'self' https://*.tosspayments.com https://vercel.live",
     "frame-ancestors 'none'",
     "object-src 'none'",
     "base-uri 'self'",

@@ -1,8 +1,15 @@
 # 운동숙제 최신 핸드오프
 
 > 문서 상태: **현재 진행 상태 전용**  
-> 갱신일: 2026-12-22  
+> 갱신일: 2026-12-25  
 > 제품 정책은 `PRODUCT_BASELINE.md`, 데이터 기준은 `DATA_INTEGRITY_AND_POSTGRES_MIGRATION.md`가 우선한다.
+
+## 2026-12-25: 출시 준비 1·2일차 — **구현됨 · 로컬 검증됨 (DB 3건 운영 미적용)**
+
+- **운영 적용됨:** `20261224164603_profiles_security_guard`. 원장이 `is_pro`·`center_id`를 직접 바꿀 수 없다.
+- **운영 미적용:** 회원 확인 우회 차단, 회원 동의, 요금제·결제. 적용 순서와 되돌리기는 [LAUNCH_RUNBOOK_2026-12-25.md](LAUNCH_RUNBOOK_2026-12-25.md)를 따른다.
+- 외부 저장소의 운동 GIF·사진은 사용권이 확인되지 않아 화면에서 뺐다(`lib/media-license.ts`). 직접 만든 영상이 필요하다.
+- 카드 결제는 비밀값 네 개가 모두 있을 때만 켜진다. 실제 토스 키로는 아직 시험하지 않았다.
 
 ## 2026-12-22: 12주 프로그램 체험 화면 `/demo/program` — **구현됨 · 로컬 검증됨 (배포·DB 없음)**
 
@@ -10,8 +17,7 @@
 - 흐름: 시작 측정 → 4주 운동 → 4주차 측정 → … → 12주 리포트. 4·8주차에는 원장이 "다음 단계" 또는 "지금 운동 4주 더"를 고른다. 불편감 7점 이상이면 다음 4주 시작을 막고, 3점 이상 오르면 확인 안내를 띄운다.
 - 상태는 이 탭의 sessionStorage(`demo-program-v1`)에만 있다. 서버·DB 접근 없음. 회원·측정·숙제 기록은 모두 합성 데이터다.
 - 파일: `lib/demo-program.ts`(Zod·전이·리포트), `stores/demo-program-store.ts`, `components/demo/useDemoProgram.ts`, `components/demo/DemoProgramScreen.tsx`, `app/demo/program/page.tsx`, `components/demo/DemoShell.tsx`(탭 추가), `tests/demo-program.test.mjs`.
-- 남은 일: 운동 구성·표현의 전문가 검토, 운동 GIF(© Gym visual) 상업 이용 권리 확인 또는 직접 촬영, 카카오톡 인앱 실기기 확인.
-- 기존 실패 테스트: `tests/data-v2-metrics.test.mjs:111` 은 이 변경 전에도 실패했다(기대 주차 2026-11-23, 실제 2026-12-07). 이번 작업에서 고치지 않았다.
+- 남은 일: 운동 구성·표현의 전문가 검토, 카카오톡 인앱 실기기 확인. (기존 `tests/data-v2-metrics.test.mjs:111` 실패는 PR #22에서 수정됨.)
 
 ## 2026-12-09: 기본 운동 카탈로그 시드 + 백필 연결 + 원장 RPC anon 권한 회수 — **구현됨 · 로컬 검증됨 · 운영 적용됨 (DB)**
 

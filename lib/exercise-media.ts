@@ -1,5 +1,6 @@
 import { REHAB_EXERCISES } from "./exercises/rehab-db";
 import { searchExercises } from "./exercises/master-db";
+import { usableMediaUrl } from "./media-license";
 
 export interface ExerciseMedia {
   video?: string;
@@ -19,7 +20,7 @@ type HomeworkMediaSource = {
   } | null;
 };
 
-// GitHub 퍼블릭 도메인(CC0) 오픈소스 운동 DB 기반 CDN 베이스 URL
+// 출처 기록용 주소. 사용권이 확인되지 않아 화면에는 내보내지 않는다(lib/media-license.ts).
 // 1. hasaneyldrm/exercises-dataset: 1,324개 고품질 180p 무한 루프 애니메이션 GIF
 const GITHUB_GIF_CDN_BASE = "https://raw.githubusercontent.com/hasaneyldrm/exercises-dataset/main/videos";
 const GITHUB_IMAGE_CDN_BASE = "https://raw.githubusercontent.com/hasaneyldrm/exercises-dataset/main/images";
@@ -43,8 +44,7 @@ const MEDIA_BY_EXERCISE: Record<string, ExerciseMedia> = {
     alt: "버드독 척추 골반 교차 안정화 동작 안내",
   },
   "글루트 브릿지 (Glute Bridge)": {
-    animatedFallback: `${GITHUB_GIF_CDN_BASE}/3013-u0cNiij.gif`,
-    poster: `${GITHUB_FREE_EXERCISE_DB_BASE}/Barbell_Glute_Bridge/0.jpg`,
+    poster: "/exercise-media/glute-bridge.svg",
     alt: "글루트 브릿지 둔근 수축 및 골반 수평 유지 동작 안내",
   },
   "데드버그 (Dead Bug)": {
@@ -131,6 +131,25 @@ export function getExerciseCoachingTags(name: string): string[] {
  * 2. 공백 제거 및 키워드 기반 스마트 매칭
  */
 export function getExerciseMedia(name: string): ExerciseMedia | null {
+  return onlyUsableMedia(findExerciseMedia(name));
+}
+
+/** 사용권이 확인된 주소만 남긴다. 남는 게 없으면 글 안내로 대신한다. */
+function onlyUsableMedia(media: ExerciseMedia | null): ExerciseMedia | null {
+  if (!media) return null;
+  const video = usableMediaUrl(media.video);
+  const animatedFallback = usableMediaUrl(media.animatedFallback);
+  const poster = usableMediaUrl(media.poster);
+  if (!video && !animatedFallback && !poster) return null;
+  return {
+    ...(video ? { video } : {}),
+    ...(animatedFallback ? { animatedFallback } : {}),
+    ...(poster ? { poster } : {}),
+    alt: media.alt,
+  };
+}
+
+function findExerciseMedia(name: string): ExerciseMedia | null {
   const trimmed = name?.trim();
   if (!trimmed) return null;
 
@@ -206,9 +225,10 @@ export function getExerciseMedia(name: string): ExerciseMedia | null {
 
 export function getHomeworkExerciseMedia(item: HomeworkMediaSource): ExerciseMedia | null {
   const snapshot = item.exercise_snapshot;
-  if (snapshot?.media_url) {
+  const snapshotUrl = usableMediaUrl(snapshot?.media_url);
+  if (snapshot && snapshotUrl) {
     return {
-      poster: snapshot.media_url,
+      poster: snapshotUrl,
       alt: snapshot.media_alt?.trim() || `${snapshot.name || item.name} 동작 안내`,
     };
   }

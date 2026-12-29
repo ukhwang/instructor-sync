@@ -10,6 +10,7 @@
  *   → 이 모듈 자체는 클라이언트 번들에 넣어도 gzip 기준 수십 KB 수준.
  * - 검색은 1,334건 선형 스캔 + 사전 정규화 키(초성 포함) 방식이라 키 입력마다 1ms 안팎.
  */
+import { usableMediaUrl } from "@/lib/media-license";
 import { REHAB_EXERCISES, type PainArea, type RehabExerciseItem } from "./rehab-db";
 
 /* ────────────────────────────────────────────────────────────
@@ -322,8 +323,8 @@ export function toPickerItem(item: MasterExercise): ExercisePickerItem {
     defaultRestSec: item.defaults.restSec,
     defaultCue: item.defaults.cue ?? (item.target ? `${item.target} 자극에 집중` : "통증 없는 범위에서 천천히"),
     coachingTags: [...item.coachingTags],
-    gifUrl: item.gifUrl ?? "",
-    posterUrl: item.posterUrl ?? "",
+    gifUrl: usableMediaUrl(item.gifUrl) ?? "",
+    posterUrl: usableMediaUrl(item.posterUrl) ?? "",
     region: item.region,
     equipment: item.equipment,
     mediaMatch: item.mediaMatch,

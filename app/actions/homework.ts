@@ -2,6 +2,7 @@
 
 import crypto from "crypto";
 import { revalidatePath } from "next/cache";
+import { cookies } from "next/headers";
 import {
   generateWhyInputSchema,
   assignHomeworkInputSchema,
@@ -24,6 +25,7 @@ import {
 import { linkHomeworkToLesson } from "@/lib/schedule-server";
 import { getExerciseMedia } from "@/lib/exercise-media";
 import { composeFeedbackNote, toDiscomfortLevel } from "@/lib/feedback-note";
+import { HOMEWORK_PASS_COOKIE } from "@/lib/member-link-schemas";
 import { DataAccessError } from "@/lib/data-access-error";
 
 /* ────────────────────────────────────────────────────────────
@@ -218,6 +220,8 @@ const SUBMIT_REASON_MESSAGE: Record<string, { message: string; retryable: boolea
   not_found: { message: "숙제 링크를 찾을 수 없어요. 선생님께 새 링크를 받아주세요.", retryable: false },
   revoked: { message: "선생님이 이 숙제를 취소했어요.", retryable: false },
   expired: { message: "숙제 기간이 지났어요. 선생님께 새 링크를 받아주세요.", retryable: false },
+  consent_required: { message: "동의가 먼저 필요해요. 화면을 새로고침 해주세요.", retryable: false },
+  phone_check_required: { message: "번호 확인이 다시 필요해요. 화면을 새로고침 해주세요.", retryable: false },
   invalid_completed_item_ids: { message: "기록 정보가 맞지 않아요. 화면을 새로고침 해주세요.", retryable: false },
   request_payload_conflict: { message: "이미 다른 내용으로 보냈어요. 화면을 새로고침 해주세요.", retryable: false },
 };
@@ -245,6 +249,7 @@ export async function submitFeedbackAction(input: SubmitFeedbackInput): Promise<
   try {
     const outcome = await submitHomeworkFeedbackV2Server({
       token: data.token,
+      pass: (await cookies()).get(HOMEWORK_PASS_COOKIE)?.value ?? null,
       completedItemIds: data.completedItemIds,
       discomfortLevel: toDiscomfortLevel(painScore),
       note,
