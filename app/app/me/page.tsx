@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { ChevronRight, Lock, User } from "lucide-react";
+import { getMySubscription } from "@/lib/billing/server";
 import { getCurrentTrainerProfile } from "@/lib/db-server";
 import { SignOutButton } from "@/components/nav/SignOutButton";
 
@@ -7,13 +8,17 @@ export const dynamic = "force-dynamic";
 
 /** D-9 · 내 정보 — 기존 데이터(프로필)만 읽고, 새 저장 기능은 만들지 않는다 */
 export default async function TrainerMePage() {
-  const profile = await getCurrentTrainerProfile();
+  const [profile, subscription] = await Promise.all([getCurrentTrainerProfile(), getMySubscription()]);
   const name = profile?.name?.trim() || "원장님";
 
   const rows: { label: string; href: string; hint: string; locked?: boolean }[] = [
     { label: "재등록 상담", href: "/app/renewals", hint: "원장님만 보여요", locked: true },
     { label: "회원 관리", href: "/app/members", hint: "등록 · 수정" },
     { label: "주간 스케줄", href: "/app/schedules", hint: "수업 예약" },
+    ...(subscription
+      ? [{ label: "요금제", href: "/app/billing", hint: subscription.entitled ? subscription.plan_name : "기간이 끝났어요" }]
+      : []),
+    ...(subscription?.is_admin ? [{ label: "결제 관리", href: "/app/admin/payments", hint: "운영자만 보여요", locked: true }] : []),
   ];
 
   return (
@@ -29,7 +34,7 @@ export default async function TrainerMePage() {
           {profile?.email && <p className="truncate text-sm text-ink-tertiary">{profile.email}</p>}
         </div>
         {profile && (
-          <span className="ds-badge ml-auto shrink-0">{profile.is_pro ? "Pro" : "Free"}</span>
+          <span className="ds-badge ml-auto shrink-0">{subscription?.plan_name ?? (profile.is_pro ? "Pro" : "Free")}</span>
         )}
       </section>
 
