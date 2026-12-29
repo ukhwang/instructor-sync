@@ -11,6 +11,14 @@
 - 외부 저장소의 운동 GIF·사진은 사용권이 확인되지 않아 화면에서 뺐다(`lib/media-license.ts`). 직접 만든 영상이 필요하다.
 - 카드 결제는 비밀값 네 개가 모두 있을 때만 켜진다. 실제 토스 키로는 아직 시험하지 않았다.
 
+## 2026-12-22: 12주 프로그램 체험 화면 `/demo/program` — **구현됨 · 로컬 검증됨 (배포·DB 없음)**
+
+- 목적: 12주 프로그램을 DB까지 만들기 전에 원장에게 보여 주고 살 의향을 확인하는 시연 화면. **제품 범위로 확정된 기능이 아니다**(`PRODUCT_BASELINE.md` 변경 없음).
+- 흐름: 시작 측정 → 4주 운동 → 4주차 측정 → … → 12주 리포트. 4·8주차에는 원장이 "다음 단계" 또는 "지금 운동 4주 더"를 고른다. 불편감 7점 이상이면 다음 4주 시작을 막고, 3점 이상 오르면 확인 안내를 띄운다.
+- 상태는 이 탭의 sessionStorage(`demo-program-v1`)에만 있다. 서버·DB 접근 없음. 회원·측정·숙제 기록은 모두 합성 데이터다.
+- 파일: `lib/demo-program.ts`(Zod·전이·리포트), `stores/demo-program-store.ts`, `components/demo/useDemoProgram.ts`, `components/demo/DemoProgramScreen.tsx`, `app/demo/program/page.tsx`, `components/demo/DemoShell.tsx`(탭 추가), `tests/demo-program.test.mjs`.
+- 남은 일: 운동 구성·표현의 전문가 검토, 카카오톡 인앱 실기기 확인. (기존 `tests/data-v2-metrics.test.mjs:111` 실패는 PR #22에서 수정됨.)
+
 ## 2026-12-09: 기본 운동 카탈로그 시드 + 백필 연결 + 원장 RPC anon 권한 회수 — **구현됨 · 로컬 검증됨 · 운영 적용됨 (DB)**
 
 - **상태: 운영 적용됨(DB만).** 사용자 명시 요청. 운영 프로젝트(`qqlztmckqvyhbbnqwoft`)에 `execute_sql` 로 두 파일을 순서대로 실행하고 `schema_migrations` 에 파일명 그대로 기록했다. 이력 24행 = 저장소 `supabase/migrations/*.sql` 24개(1:1, diff 없음). 오류·중복 0건이라 롤백 미실행.

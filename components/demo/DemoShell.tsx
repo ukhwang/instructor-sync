@@ -1,6 +1,6 @@
 "use client";
 
-import { CalendarDays, Smartphone, Users } from "lucide-react";
+import { CalendarDays, ChartLine, Smartphone, Users } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
@@ -13,6 +13,7 @@ import { DemoProvider } from "./DemoProvider";
 const DEMO_TABS = [
   { label: "스케줄", href: "/demo", icon: CalendarDays },
   { label: "회원", href: "/demo/members", icon: Users },
+  { label: "12주", href: "/demo/program", icon: ChartLine },
   { label: "회원 체험", href: "/demo/flow", icon: Smartphone },
 ] as const;
 
@@ -81,7 +82,7 @@ export function DemoShell({ children }: { children: ReactNode }) {
         className="fixed inset-x-0 bottom-0 z-30 border-t border-[var(--ui-border)] bg-white pb-[env(safe-area-inset-bottom)] md:hidden"
         aria-label="체험 메뉴"
       >
-        <div className="grid grid-cols-3">
+        <div className="grid grid-cols-4">
           {DEMO_TABS.map((tab) => (
             <Link
               key={tab.href}
