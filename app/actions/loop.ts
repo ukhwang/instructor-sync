@@ -2,6 +2,7 @@
 
 import crypto from "crypto";
 import { revalidatePath } from "next/cache";
+import { cookies } from "next/headers";
 
 import { isPublicDemoToken, submitHomeworkFeedbackV2Server } from "@/lib/db-server";
 import { composeFeedbackNote, toDiscomfortLevel } from "@/lib/feedback-note";
@@ -34,6 +35,7 @@ import {
   type SavePrecheckInput,
   type SubmitSurveyInput,
 } from "@/lib/loop-schemas";
+import { HOMEWORK_PASS_COOKIE } from "@/lib/member-link-schemas";
 import type { LoopExerciseOption } from "@/lib/loop-types";
 
 /* ────────────────────────────────────────────────────────────
@@ -47,6 +49,11 @@ const PLAN_TTL_MS = 1000 * 60 * 60 * 24 * 7;
 
 function kstToday(): string {
   return new Date(Date.now() + 9 * 60 * 60 * 1000).toISOString().slice(0, 10);
+}
+
+/** 휴대폰 뒷자리 확인증(httpOnly 쿠키, 이 링크 경로에만 붙는다) */
+async function readMemberPass(): Promise<string | null> {
+  return (await cookies()).get(HOMEWORK_PASS_COOKIE)?.value ?? null;
 }
 
 /* ── ① 사전 체크 ───────────────────────────────────────────── */
@@ -66,6 +73,7 @@ export async function savePrecheckAction(input: SavePrecheckInput): Promise<Save
 
   const result = await saveLessonPrecheck({
     token: data.token,
+    pass: await readMemberPass(),
     condition: data.condition,
     pain: data.pain,
     requestId: data.requestId,
@@ -105,6 +113,8 @@ export async function submitSurveyAction(input: SubmitSurveyInput): Promise<Subm
     memo: data.memo,
   });
 
+  const pass = await readMemberPass();
+
   // 1) 새 기록(운동 줄 + 동작별 통증 + 위험 알림). 동작 매핑이 다 있으면 시도한다.
   let savedToWorkouts = false;
   let alerts: string[] = [];
@@ -114,6 +124,7 @@ export async function submitSurveyAction(input: SubmitSurveyInput): Promise<Subm
     const painBodyPartId = data.painBodyPartId;
     const workout = await submitWorkoutRpc({
       token: data.token,
+      pass,
       performedOn: kstToday(),
       items: mappedItems.map((item, index) => ({
         exerciseId: item.exerciseId as string,
@@ -139,6 +150,7 @@ export async function submitSurveyAction(input: SubmitSurveyInput): Promise<Subm
   try {
     const outcome = await submitHomeworkFeedbackV2Server({
       token: data.token,
+      pass,
       completedItemIds: data.items.filter((item) => item.completed).map((item) => item.itemId),
       discomfortLevel: toDiscomfortLevel(data.painBodyPartId ? data.painScore : null),
       note,
@@ -160,7 +172,7 @@ export async function submitSurveyAction(input: SubmitSurveyInput): Promise<Subm
       revalidatePath(`/h/${data.token}`);
       return { ok: true, demo: false, alreadySubmitted: false, alerts, savedToWorkouts };
     }
-    if (outcome.reason === "not_found" || outcome.reason === "revoked" || outcome.reason === "expired") {
+    if (["not_found", "revoked", "expired", "phone_check_required", "consent_required"].includes(outcome.reason)) {
       return { ok: false, message: loopReasonMessage(outcome.reason), retryable: false };
     }
     return { ok: false, message: "전송에 실패했어요. 버튼을 한 번 더 눌러주세요", retryable: true };

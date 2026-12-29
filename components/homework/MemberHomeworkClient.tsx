@@ -1283,12 +1283,13 @@ function ExerciseMedia({ item }: { item: HomeworkItem }) {
       ) : (
         <div className="flex flex-col items-center justify-center gap-2 p-6 text-center text-[#6B7280]">
           <Dumbbell className="size-16 text-[#C9CDD2] stroke-[1.5]" />
-          <p className="text-xs font-medium text-[#6B7280]">정확한 호흡과 코어 정렬에 집중해 주세요</p>
+          <p className="text-[15px] font-semibold leading-relaxed text-[#374151]">
+            수업에서 배운 대로 천천히 해주세요
+          </p>
         </div>
       )}
 
-      {/* GitHub 오픈소스 운동 가이드 실시간 배지 */}
-      {mediaUrl && !loadError && (
+      {isVideo && (
         <div className="absolute left-3 top-3 flex items-center gap-1 rounded-full bg-[#111111]/60 px-2.5 py-1 text-[12px] font-semibold text-white">
           <Repeat className="size-3.5" aria-hidden />
           <span>기본 영상</span>

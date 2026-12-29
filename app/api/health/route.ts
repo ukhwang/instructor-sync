@@ -8,7 +8,7 @@ import { isCronAuthorized } from "@/lib/cron-auth";
  * 왜 필요한가: 무료 플랜은 7일간 DB 활동이 없으면 프로젝트가 멈춘다.
  * Vercel Cron(vercel.json `crons`, 매일 03:00 UTC = 12:00 KST 1회)이 이 경로를 호출한다.
  *
- * 무엇을 하는가: 회원 링크가 쓰는 공개 RPC `open_homework`를 "존재하지 않는 토큰"으로 1회 호출한다.
+ * 무엇을 하는가: 회원 링크가 쓰는 공개 RPC `open_homework_checked`를 "존재하지 않는 토큰"으로 1회 호출한다.
  * - anon 키로 호출 가능한 유일한 읽기 경로다. (members 등 테이블은 anon 권한이 회수돼 있어
  *   테이블 직접 조회는 401로 실패한다 — 20260415000000_exercise_homework_init.sql:540,553)
  * - 응답은 항상 success=false / reason=not_found 이며 회원 데이터는 한 행도 나가지 않는다.
@@ -50,7 +50,7 @@ export async function GET(request: Request) {
       auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
     });
 
-    const query = supabase.rpc("open_homework", { p_token: PING_TOKEN });
+    const query = supabase.rpc("open_homework_checked", { p_token: PING_TOKEN, p_pass: null });
     const { error } = await Promise.race([
       query,
       new Promise<never>((_, reject) => {
