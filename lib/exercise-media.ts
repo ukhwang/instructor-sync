@@ -21,11 +21,7 @@ type HomeworkMediaSource = {
 };
 
 // 출처 기록용 주소. 사용권이 확인되지 않아 화면에는 내보내지 않는다(lib/media-license.ts).
-// 1. hasaneyldrm/exercises-dataset: 1,324개 고품질 180p 무한 루프 애니메이션 GIF
-const GITHUB_GIF_CDN_BASE = "https://raw.githubusercontent.com/hasaneyldrm/exercises-dataset/main/videos";
-const GITHUB_IMAGE_CDN_BASE = "https://raw.githubusercontent.com/hasaneyldrm/exercises-dataset/main/images";
-// 2. yuhonas/free-exercise-db: 876개 고화질 포스터 사진
-const GITHUB_FREE_EXERCISE_DB_BASE = "https://raw.githubusercontent.com/yuhonas/free-exercise-db/main/exercises";
+// 자체 제작 애니메이션 SVG 가이드(/exercise-media/*.svg)로 대체함.
 
 const MEDIA_BY_EXERCISE: Record<string, ExerciseMedia> = {
   // 기존 로컬 시드 호환성 유지
@@ -40,7 +36,7 @@ const MEDIA_BY_EXERCISE: Record<string, ExerciseMedia> = {
 
   // 1. 척추·골반 5분 루틴
   "버드독 (Bird Dog)": {
-    poster: `${GITHUB_FREE_EXERCISE_DB_BASE}/All_Fours_Quad_Stretch/0.jpg`,
+    poster: "/exercise-media/bird-dog.svg",
     alt: "버드독 척추 골반 교차 안정화 동작 안내",
   },
   "글루트 브릿지 (Glute Bridge)": {
@@ -48,61 +44,53 @@ const MEDIA_BY_EXERCISE: Record<string, ExerciseMedia> = {
     alt: "글루트 브릿지 둔근 수축 및 골반 수평 유지 동작 안내",
   },
   "데드버그 (Dead Bug)": {
-    animatedFallback: `${GITHUB_GIF_CDN_BASE}/0276-iny3m5y.gif`,
-    poster: `${GITHUB_FREE_EXERCISE_DB_BASE}/Dead_Bug/0.jpg`,
+    poster: "/exercise-media/dead-bug.svg",
     alt: "데드버그 복부 긴장 및 팔다리 교차 이완 동작 안내",
   },
 
   // 2. 라운드숄더 3분 루틴
   "엎드려 Y-레이즈 (Prone Y-Raise)": {
-    animatedFallback: `${GITHUB_GIF_CDN_BASE}/3541-PbzNu7c.gif`,
+    poster: "/exercise-media/prone-y-raise.svg",
     alt: "엎드려 Y-레이즈 등 하부 승모근 수축 동작 안내",
   },
   "월 슬라이드 (Wall Slide)": {
-    poster: `${GITHUB_IMAGE_CDN_BASE}/0659-LEH9jxP.jpg`,
+    poster: "/exercise-media/wall-slide.svg",
     alt: "월 슬라이드 벽 밀착 어깨 가동성 동작 안내",
   },
 
   // 3. 고관절 가동성 4분 루틴
   "90-90 고관절 회전 스트레칭": {
-    poster: `${GITHUB_FREE_EXERCISE_DB_BASE}/90_90_Hamstring/0.jpg`,
+    poster: "/exercise-media/90-90-hip.svg",
     alt: "90-90 고관절 안팎 회전 가동성 스트레칭 안내",
   },
   "런지 힙 플렉서 스트레칭": {
-    animatedFallback: `${GITHUB_GIF_CDN_BASE}/1559-00fJk9E.gif`,
-    poster: `${GITHUB_FREE_EXERCISE_DB_BASE}/Bodyweight_Walking_Lunge/0.jpg`,
+    poster: "/exercise-media/hip-flexor-lunge.svg",
     alt: "런지 힙 플렉서 골반 앞쪽 장요근 이완 스트레칭 안내",
   },
 
   // 4. 전신 기본 동작
   "스쿼트 (Squat)": {
-    animatedFallback: `${GITHUB_GIF_CDN_BASE}/3132-b63ZzGe.gif`,
-    poster: `${GITHUB_FREE_EXERCISE_DB_BASE}/Barbell_Full_Squat/0.jpg`,
+    poster: "/exercise-media/squat.svg",
     alt: "스쿼트 무릎과 둔근 정렬 동작 안내",
   },
   "스쿼트": {
-    animatedFallback: `${GITHUB_GIF_CDN_BASE}/3132-b63ZzGe.gif`,
-    poster: `${GITHUB_FREE_EXERCISE_DB_BASE}/Barbell_Full_Squat/0.jpg`,
+    poster: "/exercise-media/squat.svg",
     alt: "스쿼트 무릎과 둔근 정렬 동작 안내",
   },
   "플랭크 (Plank)": {
-    animatedFallback: `${GITHUB_GIF_CDN_BASE}/0464-CosupLu.gif`,
-    poster: `${GITHUB_FREE_EXERCISE_DB_BASE}/Plank/0.jpg`,
+    poster: "/exercise-media/plank.svg",
     alt: "플랭크 코어 정렬 및 복부 긴장 동작 안내",
   },
   "플랭크": {
-    animatedFallback: `${GITHUB_GIF_CDN_BASE}/0464-CosupLu.gif`,
-    poster: `${GITHUB_FREE_EXERCISE_DB_BASE}/Plank/0.jpg`,
+    poster: "/exercise-media/plank.svg",
     alt: "플랭크 코어 정렬 및 복부 긴장 동작 안내",
   },
   "런지 (Lunge)": {
-    animatedFallback: `${GITHUB_GIF_CDN_BASE}/3470-kMzUs9Y.gif`,
-    poster: `${GITHUB_FREE_EXERCISE_DB_BASE}/Bodyweight_Walking_Lunge/0.jpg`,
+    poster: "/exercise-media/lunge.svg",
     alt: "런지 하체 균형 및 고관절 굴곡 동작 안내",
   },
   "런지": {
-    animatedFallback: `${GITHUB_GIF_CDN_BASE}/3470-kMzUs9Y.gif`,
-    poster: `${GITHUB_FREE_EXERCISE_DB_BASE}/Bodyweight_Walking_Lunge/0.jpg`,
+    poster: "/exercise-media/lunge.svg",
     alt: "런지 하체 균형 및 고관절 굴곡 동작 안내",
   },
 };

@@ -80,6 +80,9 @@ test('12주: 모든 운동이 카탈로그에 있고 회원 링크로 그대로 
     assert.deepEqual(pick.parseDemoPick(pick.encodeDemoPick(level.items)), level.items);
     const resolved = catalog.resolveDemoPicks(level.items);
     assert.equal(resolved.length, level.items.length);
-    assert.ok(resolved.every((item) => item.gifUrl), level.name);
+    assert.ok(
+      resolved.every((item) => item.posterUrl?.startsWith('/exercise-media/') && item.posterUrl.endsWith('.svg')),
+      level.name,
+    );
   }
 });

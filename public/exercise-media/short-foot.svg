@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 450" role="img" aria-labelledby="t-short-foot d-short-foot">
+  <title id="t-short-foot">단족 운동 동작 가이드</title>
+  <desc id="d-short-foot">발가락을 구부리지 않고 발바닥 안쪽 아치를 위로 끌어올리는 발바닥 운동</desc>
+  <style>
+    .p-active { animation: poseA 2.8s ease-in-out infinite; }
+    .p-ghost { opacity: 0.9; }
+    .pulse { transform-box: fill-box; transform-origin: center; animation: pulseK 2.8s ease-in-out infinite; }
+    .arr { animation: arrK 2.8s ease-in-out infinite; }
+    @keyframes poseA {
+      0%, 100% { opacity: 0.28; }
+      35%, 65% { opacity: 1; }
+    }
+    @keyframes pulseK {
+      0%, 100% { transform: scale(0.85); opacity: 0.25; }
+      40%, 60% { transform: scale(1.22); opacity: 0.7; }
+    }
+    @keyframes arrK {
+      0%, 100% { opacity: 0.35; }
+      40%, 60% { opacity: 1; }
+    }
+    
+    @media (prefers-reduced-motion: reduce) {
+      .p-active, .pulse, .arr { animation: none !important; opacity: 1 !important; transform: none !important; }
+    }
+    </style>
+  <rect width="800" height="450" fill="#F5F6F8"/>
+  <rect x="135" y="92" width="530" height="278" rx="24" fill="#FFFFFF" stroke="#E5E7EB" stroke-width="2"/>
+  <text x="400" y="60" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Noto Sans CJK KR', 'Malgun Gothic', sans-serif" font-size="25" font-weight="700" fill="#111111">발가락 펴고 발바닥 아치만 쏙 업!</text>
+  <g>
+    <line x1="195" y1="326" x2="605" y2="326" stroke="#111111" stroke-width="6" stroke-linecap="round"/>
+  </g>
+  <g class="p-ghost">
+    <path d="M238 314 L548 314 Q562 314 558 302 L485 268 L368 232 L255 268 Q228 282 238 314" fill="none" stroke="#CBD5E1" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="8 7"/>
+  </g>
+  <g class="p-active">
+    <line x1="312" y1="162" x2="312" y2="238" stroke="#111111" stroke-width="26" stroke-linecap="round"/><path d="M240 314 Q230 282 262 264 L368 228 L496 276 L560 302 Q564 316 544 316 L470 316 Q385 262 308 316 Z" fill="#FFFFFF" stroke="#111111" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/><path d="M312 312 Q390 256 468 312" fill="none" stroke="#2563EB" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"/><circle cx="390" cy="286" r="19" fill="#93C5FD" opacity="0.55" class="pulse"/><circle cx="390" cy="286" r="9" fill="#2563EB"/>
+  </g>
+  <g>
+    <g class="arr" fill="none" stroke="#2563EB" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"><line x1="390.0" y1="344.0" x2="390.0" y2="294.0"/><polyline points="398.4,307.6 390.0,294.0 381.6,307.6"/></g><g class="arr" fill="none" stroke="#2563EB" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"><line x1="490.0" y1="240.0" x2="430.0" y2="240.0"/><polyline points="443.6,231.6 430.0,240.0 443.6,248.4"/></g>
+  </g>
+  <g transform="translate(400, 404)">
+    <rect x="-126" y="-17" width="252" height="34" rx="17" fill="#EEF3FF" stroke="#BFDBFE" stroke-width="1.5"/>
+    <text x="0" y="5" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Noto Sans CJK KR', 'Malgun Gothic', sans-serif" font-size="15" font-weight="700" fill="#2563EB">무릎/하체 · 발 아치 안정</text>
+  </g>
+</svg>
