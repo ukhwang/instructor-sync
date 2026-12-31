@@ -7,10 +7,16 @@ import { billingMessage, subscriptionErrorReason } from "./billing/types";
 import { asDataAccessError } from "./data-access-error";
 import {
   memberProgressSchema,
+  reportHomeworkDiscomfortRpcSchema,
   reportHomeworkEventRpcSchema,
   verifyMemberPhoneRpcSchema,
   type MemberLinkProgress,
 } from "./member-link-schemas";
+import {
+  pickTopDiscomfortEntry,
+  toShortPainAreaLabels,
+  type DiscomfortReport,
+} from "./discomfort/body-maps";
 import { normalizeCoachItem } from "./coach";
 import { TEMPO_TIER_SECONDS } from "./exercises/demo-exercise-meta";
 import type { AssignmentPurpose, AssignmentRequirement } from "./homework-assignment";
@@ -382,13 +388,14 @@ export async function createHomework(payload: CreateHomeworkPayload): Promise<Cr
  * ──────────────────────────────────────────────────────────── */
 
 export type SubmitFeedbackOutcome =
-  | { ok: true; result: "complete" | "partial" | "cant" | null }
+  | { ok: true; result: "complete" | "partial" | "cant" | null; alerts?: string[] }
   | { ok: false; reason: string };
 
 const submitFeedbackRpcResultSchema = z.object({
   success: z.boolean(),
   reason: z.string().optional(),
   result: z.enum(["complete", "partial", "cant"]).optional(),
+  alerts: z.array(z.object({ reason: z.string() })).optional(),
 });
 
 export async function submitHomeworkFeedbackV2Server(input: {
@@ -397,6 +404,7 @@ export async function submitHomeworkFeedbackV2Server(input: {
   completedItemIds: string[];
   discomfortLevel: number;
   note: string | null;
+  discomfortReport?: DiscomfortReport | null;
   requestId: string;
 }): Promise<SubmitFeedbackOutcome> {
   const supabase = await createClient();
@@ -407,7 +415,21 @@ export async function submitHomeworkFeedbackV2Server(input: {
     p_note: input.note,
     p_request_id: input.requestId,
   };
-  let { data, error } = await supabase.rpc("submit_homework_feedback_checked", { ...args, p_pass: input.pass });
+  let data: unknown = null;
+  let error: { code?: string | null; message?: string | null } | null = null;
+
+  if (input.discomfortReport) {
+    ({ data, error } = await supabase.rpc("submit_homework_feedback_discomfort_checked", {
+      ...args,
+      p_pass: input.pass,
+      p_discomfort_report: input.discomfortReport,
+    }));
+  }
+
+  // 20261230000000 적용 전 DB 또는 discomfortReport 없음: 기존 확인 가드 RPC로 이어간다.
+  if (!input.discomfortReport || isMissingRpc(error)) {
+    ({ data, error } = await supabase.rpc("submit_homework_feedback_checked", { ...args, p_pass: input.pass }));
+  }
   // 20261225000000 적용 전 DB: 옛 함수로 돌아간다.
   if (isMissingRpc(error)) ({ data, error } = await supabase.rpc("submit_homework_feedback_v2", args));
 
@@ -415,7 +437,11 @@ export async function submitHomeworkFeedbackV2Server(input: {
   const parsed = submitFeedbackRpcResultSchema.safeParse(data);
   if (!parsed.success) return { ok: false, reason: "unexpected_response" };
   if (!parsed.data.success) return { ok: false, reason: parsed.data.reason ?? "rejected" };
-  return { ok: true, result: parsed.data.result ?? null };
+  return {
+    ok: true,
+    result: parsed.data.result ?? null,
+    alerts: parsed.data.alerts?.map((alert) => alert.reason),
+  };
 }
 
 export {
@@ -680,6 +706,54 @@ export async function reportHomeworkEventRpc(input: {
   const parsed = reportHomeworkEventRpcSchema.safeParse(data);
   if (!parsed.success) return { ok: false, reason: "unexpected_response" };
   return parsed.data.success ? { ok: true } : { ok: false, reason: parsed.data.reason };
+}
+
+export type ReportHomeworkDiscomfortRpcOutcome =
+  | { ok: true; alerts: string[]; savedToWorkouts: boolean }
+  | { ok: false; reason: string };
+
+export async function reportHomeworkDiscomfortRpc(input: {
+  token: string;
+  pass: string | null;
+  report: DiscomfortReport;
+  note: string | null;
+  requestId: string;
+}): Promise<ReportHomeworkDiscomfortRpcOutcome> {
+  const supabase = await createClient();
+  const { data, error } = await withTimeout(
+    supabase.rpc("report_homework_discomfort_checked", {
+      p_token: input.token,
+      p_pass: input.pass,
+      p_report: input.report,
+      p_note: input.note,
+      p_request_id: input.requestId,
+    }),
+    6000,
+  );
+  // 20261230000000 적용 전 DB: 기존 운동 중 통증 즉시 기록 RPC로 안전 폴백한다.
+  if (isMissingRpc(error)) {
+    const top = pickTopDiscomfortEntry(input.report.entries);
+    const fallback = await reportHomeworkEventRpc({
+      token: input.token,
+      pass: input.pass,
+      kind: "pain",
+      painAreas: toShortPainAreaLabels(input.report.entries),
+      painScore: Math.max(1, top?.pain_score ?? 3),
+      note: input.note,
+      requestId: input.requestId,
+    });
+    if (!fallback.ok) return fallback;
+    return { ok: true, alerts: [], savedToWorkouts: false };
+  }
+  if (error) return { ok: false, reason: "rpc_failed" };
+  const parsed = reportHomeworkDiscomfortRpcSchema.safeParse(data);
+  if (!parsed.success) return { ok: false, reason: "unexpected_response" };
+  if (!parsed.data.success) return { ok: false, reason: parsed.data.reason };
+  return {
+    ok: true,
+    alerts: (parsed.data.alerts ?? []).map((alert) => alert.reason),
+    savedToWorkouts: Boolean(parsed.data.saved_to_workouts),
+  };
 }
 
 /* ── 회원 동의 (20261225010000) ─────────────────────────────── */

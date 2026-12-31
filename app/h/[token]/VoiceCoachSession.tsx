@@ -244,6 +244,7 @@ export interface VoiceCoachProgress {
 
 /** 위에 띄운 시트가 코치를 다시 움직일 때 쓰는 손잡이 */
 export interface VoiceCoachControls {
+  pause: () => void;
   resume: () => void;
   skipToNextItem: () => void;
   finish: () => void;
@@ -1177,6 +1178,7 @@ export function VoiceCoachSession({
   };
 
   const controls: VoiceCoachControls = {
+    pause: () => pauseSession(),
     resume: () => {
       if (pausedRef.current) void resumeSession();
     },
@@ -1496,7 +1498,7 @@ export function VoiceCoachSession({
                 }}
                 className="min-h-12 rounded-2xl border border-[#C9CDD2] bg-white text-[15px] font-semibold text-[#111111] transition-transform active:scale-[0.98]"
               >
-                아파요 · 질문
+                운동 중 불편함 기록
               </button>
             ) : (
               <span />

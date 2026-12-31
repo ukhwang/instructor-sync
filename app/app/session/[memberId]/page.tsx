@@ -16,7 +16,14 @@ import { generateOpeningLine } from "@/lib/template";
 import { getSeoulDateTimeString } from "@/lib/token";
 import { COPY } from "@/lib/copy";
 import { getMemberLoopSummaryAction } from "@/app/actions/loop";
+import { BodyDiscomfortMap, DiscomfortReportChips } from "@/components/discomfort/BodyDiscomfortMap";
 import { ExercisePicker } from "@/components/exercises/ExercisePicker";
+import {
+  formatDiscomfortOpeningLine,
+  maxDiscomfortSymptom,
+  parseDiscomfortReport,
+  type DiscomfortReport,
+} from "@/lib/discomfort/body-maps";
 import {
   parseStructuredSessionNote,
   serializeStructuredSessionNote,
@@ -201,10 +208,27 @@ export default function NextSessionAlertPage({
     );
   }
 
-  const openingLine = latestHomework
-    ? latestHomework.opening_line ||
-      generateOpeningLine(latestHomework.items || [], latestHomework.logs || [])
-    : `${member.name}님, 오늘 수업 시작 전 지난주 컨디션부터 먼저 확인해볼게요.`;
+  const latestLoopReport = loopSummary?.workouts.find((w) => w.discomfortReport && w.discomfortReport.entries.length > 0)?.discomfortReport ?? null;
+  const latestLogWithReport = (latestHomework?.logs ?? []).reduce<{ report: DiscomfortReport; note: string | null } | null>(
+    (acc, log) => {
+      if (acc || log.kind !== "pain") return acc;
+      const parsed = parseDiscomfortReport(log.payload);
+      if (!parsed) return acc;
+      const note = typeof log.payload?.note === "string" && log.payload.note.trim() ? log.payload.note.trim() : null;
+      return { report: parsed, note };
+    },
+    null,
+  );
+  const latestReport: DiscomfortReport | null = latestLoopReport ?? latestLogWithReport?.report ?? null;
+  const latestReportNote = latestLogWithReport?.note ?? null;
+  const latestTopSymptom = maxDiscomfortSymptom(latestReport);
+
+  const openingLine = latestReport
+    ? formatDiscomfortOpeningLine(member.name, latestReport)
+    : latestHomework
+      ? latestHomework.opening_line ||
+        generateOpeningLine(latestHomework.items || [], latestHomework.logs || [])
+      : `${member.name}님, 오늘 수업 시작 전 지난주 컨디션부터 먼저 확인해볼게요.`;
 
   const isPro = true;
 
@@ -255,7 +279,7 @@ export default function NextSessionAlertPage({
                     <span className="block text-[13px] font-bold tabular-nums">{workout.performedOn.slice(5).replace("-", "/")}</span>
                     <span className="block truncate text-[12px] text-ink-tertiary">
                       {workout.kind === "class" ? "수업" : "집 운동"} · {done}/{workout.items.length}개 완료
-                      {pain?.numbness ? " · 저림" : pain?.painScore != null ? ` · 통증 ${pain.painScore}점` : ""}
+                      {pain?.numbness ? " · 찌릿·저림" : pain?.painScore != null ? ` · 불편 ${pain.painScore}점` : ""}
                     </span>
                   </span>
                   <span className="shrink-0 text-[12px] font-semibold text-ink-tertiary">
@@ -265,6 +289,50 @@ export default function NextSessionAlertPage({
               );
             })}
           </ul>
+        </section>
+      )}
+
+      {/* 불편 부위 체크 / 컨디션 리포트 */}
+      {latestReport && latestReport.entries.length > 0 && (
+        <section aria-label="컨디션 리포트" className="space-y-2.5">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="ds-section-title">컨디션 리포트</h2>
+            <span
+              className={
+                latestTopSymptom === "tingle"
+                  ? "rounded-full bg-rose-600 px-2.5 py-1 text-xs font-bold text-white"
+                  : latestTopSymptom === "sharp"
+                    ? "rounded-full bg-[#FEF3C7] px-2.5 py-1 text-xs font-bold text-[#92400E] ring-1 ring-[#F59E0B]/40"
+                    : "rounded-full bg-subtle px-2.5 py-1 text-xs font-bold text-ink-secondary"
+              }
+            >
+              {latestTopSymptom === "tingle"
+                ? "중단 권장 · 전문가/병원 확인"
+                : latestTopSymptom === "sharp"
+                  ? "관절 부하 주의"
+                  : "불편 부위 체크"}
+            </span>
+          </div>
+          <div className="ds-card flex items-start gap-4 p-4">
+            <BodyDiscomfortMap
+              mode="thumbnail"
+              thumbSize="lg"
+              entries={latestReport.entries}
+            />
+            <div className="min-w-0 flex-1 space-y-2.5">
+              <DiscomfortReportChips report={latestReport} maxChips={6} showExercise />
+              {latestReportNote && (
+                <p className="rounded-xl bg-subtle px-3 py-2 text-[14px] leading-relaxed text-ink">
+                  “{latestReportNote}”
+                </p>
+              )}
+              {latestTopSymptom === "tingle" && (
+                <p className="rounded-xl bg-rose-50 px-3 py-2 text-xs font-bold leading-relaxed text-rose-700">
+                  찌릿·저림 기록이 있어요. 운동 중단 후 전문가/병원 확인을 권장하고 오늘 범위를 조심스럽게 맞춰 주세요.
+                </p>
+              )}
+            </div>
+          </div>
         </section>
       )}
 
@@ -381,34 +449,40 @@ export default function NextSessionAlertPage({
 
               {latestHomework.logs && latestHomework.logs.length > 0 ? (
                 <ul className="space-y-2 border-t border-line pt-3">
-                  {latestHomework.logs.map((log) => (
-                    <li key={log.id} className="space-y-1 rounded-xl bg-subtle px-3.5 py-3">
-                      <div className="flex items-center justify-between text-xs text-ink-tertiary">
-                        <span className={log.kind === "pain" ? "font-bold text-red-600" : "font-semibold text-ink-secondary"}>
-                          {log.kind === "complete"
-                            ? "완료"
-                            : log.kind === "cant"
-                            ? "못 함"
-                            : log.kind === "pain"
-                            ? log.payload?.source === "live"
-                              ? `운동 중 통증${log.payload.pain_level ? ` ${log.payload.pain_level}/10` : ""}`
-                              : "통증 보고"
-                            : log.payload?.question
-                            ? "회원 질문"
-                            : "메모"}
-                        </span>
-                        <span>{getSeoulDateTimeString(log.created_at)}</span>
-                      </div>
-                      {log.payload?.note && (
-                        <p className="text-[15px] font-semibold">“{log.payload.note}”</p>
-                      )}
-                      {log.payload?.pain_area && (
-                        <p className="text-[15px] font-semibold text-red-700">
-                          통증 부위: “{log.payload.pain_area}”
-                        </p>
-                      )}
-                    </li>
-                  ))}
+                  {latestHomework.logs.map((log) => {
+                    const logReport = log.kind === "pain" ? parseDiscomfortReport(log.payload) : null;
+                    return (
+                      <li key={log.id} className="space-y-1 rounded-xl bg-subtle px-3.5 py-3">
+                        <div className="flex items-center justify-between text-xs text-ink-tertiary">
+                          <span className={log.kind === "pain" ? "font-bold text-red-600" : "font-semibold text-ink-secondary"}>
+                            {log.kind === "complete"
+                              ? "완료"
+                              : log.kind === "cant"
+                              ? "못 함"
+                              : log.kind === "pain"
+                              ? logReport
+                                ? "불편 부위 체크"
+                                : log.payload?.source === "live"
+                                  ? `운동 중 불편함${log.payload.pain_level ? ` ${log.payload.pain_level}/10` : ""}`
+                                  : "불편 보고"
+                              : log.payload?.question
+                              ? "회원 질문"
+                              : "메모"}
+                          </span>
+                          <span>{getSeoulDateTimeString(log.created_at)}</span>
+                        </div>
+                        {logReport && <DiscomfortReportChips report={logReport} maxChips={4} showExercise />}
+                        {log.payload?.note && (
+                          <p className="text-[15px] font-semibold">“{log.payload.note}”</p>
+                        )}
+                        {!logReport && log.payload?.pain_area && (
+                          <p className="text-[15px] font-semibold text-red-700">
+                            불편 부위: “{log.payload.pain_area}”
+                          </p>
+                        )}
+                      </li>
+                    );
+                  })}
                 </ul>
               ) : (
                 <p className="text-[13px] text-ink-tertiary">회원이 아직 숙제 기록을 제출하지 않았어요.</p>

@@ -3,6 +3,11 @@
  * 서버(lib/loop-server.ts)와 클라이언트 컴포넌트가 함께 쓴다.
  * ──────────────────────────────────────────────────────────── */
 
+import {
+  maxDiscomfortSymptom,
+  type DiscomfortReport,
+} from "@/lib/discomfort/body-maps";
+
 export type LoopFeel = "good" | "uneasy" | "hurt";
 export type PrecheckCondition = "good" | "ok" | "bad";
 
@@ -37,6 +42,11 @@ export const BODY_PART_LABEL: Record<string, string> = {
   elbow: "팔꿈치",
   wrist: "손목",
   upper_back: "등 상부",
+  trapezius: "목·승모",
+  scapula: "날개뼈 안쪽",
+  si_joint: "골반 위(천장)",
+  glute: "엉덩이(둔근)",
+  other: "기타",
 };
 
 export type FrequencyKind = "daily" | "every_other" | "weekly_n";
@@ -79,10 +89,15 @@ export interface MemberLoop {
 export const RISK_REASON_LABEL: Record<string, string> = {
   pain_high: "통증 7점 이상",
   pain_jump: "지난번보다 통증이 올라감",
-  numbness: "저림",
+  numbness: "찌릿·저림",
+  sharp_discomfort: "시큰·걸림 주의",
 };
 
 export type RiskReason = keyof typeof RISK_REASON_LABEL;
+
+export function alertSeverity(reason: string): "danger" | "warning" {
+  return reason === "sharp_discomfort" ? "warning" : "danger";
+}
 
 export interface ReviewItemSummary {
   name: string;
@@ -90,6 +105,7 @@ export interface ReviewItemSummary {
   painScore: number | null;
   numbness: boolean;
   painBodyPartId: string | null;
+  discomfortReport?: DiscomfortReport | null;
 }
 
 export interface ReviewAlert {
@@ -110,6 +126,7 @@ export interface ReviewWorkout {
   reviewed: boolean;
   items: ReviewItemSummary[];
   alerts: ReviewAlert[];
+  discomfortReport?: DiscomfortReport | null;
 }
 
 /** 2일 넘게 숙제 기록이 없는 회원 (확인할 기록의 ⓐ 예외) */
@@ -127,9 +144,14 @@ export interface ReviewQueue {
 
 export type ReviewPriority = "alert" | "pain" | "normal" | "done";
 
-/** 예외 우선 정렬: 미확인 위험 알림 → 통증(7점 이상·저림·많이 아픔) → 나머지 → 확인 완료 */
+/** 예외 우선 정렬: Red(미확인 위험 알림·찌릿) → Yellow(시큰·통증 주의) → 일반 → 확인 완료 */
 export function reviewPriority(item: ReviewWorkout): ReviewPriority {
-  if (item.alerts.some((alert) => !alert.ackedAt)) return "alert";
+  const unacked = item.alerts.filter((alert) => !alert.ackedAt);
+  if (unacked.some((alert) => alertSeverity(alert.reason) === "danger")) return "alert";
+  const topSymptom = maxDiscomfortSymptom(item.discomfortReport);
+  if (topSymptom === "tingle") return item.reviewed ? "done" : "alert";
+  if (unacked.some((alert) => alertSeverity(alert.reason) === "warning")) return "pain";
+  if (topSymptom === "sharp") return item.reviewed ? "done" : "pain";
   const highPain = item.items.some(
     (entry) => (entry.painScore ?? 0) >= 7 || entry.numbness,
   );

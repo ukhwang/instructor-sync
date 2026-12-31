@@ -6,12 +6,14 @@ import { AlertTriangle, Check, CheckCheck, MessageSquare, Timer } from "lucide-r
 import { toast } from "sonner";
 
 import { ackRiskAlertAction, reviewWorkoutsAction } from "@/app/actions/loop";
+import { BodyDiscomfortMap, DiscomfortReportChips } from "@/components/discomfort/BodyDiscomfortMap";
 import { createRequestId } from "@/lib/homework-assignment";
 import { vibrate } from "@/lib/kakao-share";
 import { ackDemoAlert, buildDemoReviewQueue, ensureDemoSeed, reviewDemoWorkout, useDemoLoop } from "@/lib/demo-loop";
 import {
   LOOP_FEEL_LABEL,
   RISK_REASON_LABEL,
+  alertSeverity,
   reviewPriority,
   sortReviewWorkouts,
   type ReviewQueue,
@@ -43,15 +45,17 @@ function summarize(item: ReviewWorkout): string {
   const pain = item.items.find((entry) => (entry.painScore ?? 0) > 0 || entry.numbness);
   const parts: string[] = [];
   if (total > 0) parts.push(`${done}/${total}개 완료`);
-  if (pain?.numbness) parts.push("저림 있음");
-  else if (pain?.painScore != null) parts.push(`통증 ${pain.painScore}점`);
+  if (!item.discomfortReport) {
+    if (pain?.numbness) parts.push("저림 있음");
+    else if (pain?.painScore != null) parts.push(`통증 ${pain.painScore}점`);
+  }
   if (item.kind === "class") parts.push("수업 기록");
   return parts.join(" · ");
 }
 
 const PRIORITY_CHIP: Record<string, string> = {
   alert: "bg-rose-50 text-rose-700",
-  pain: "bg-[#FDF3E7] text-[#8A4B12]",
+  pain: "bg-[#FEF3C7] text-[#92400E]",
   normal: "bg-subtle text-ink-secondary",
   done: "bg-subtle text-ink-tertiary",
 };
@@ -167,25 +171,34 @@ export function ReviewQueueSection({
             return (
               <li key={item.workoutId} className="py-3">
                 <div className="flex items-start gap-3">
-                  <span
-                    className={cn(
-                      "mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-full",
-                      priority === "alert"
-                        ? "bg-rose-600 text-white"
-                        : priority === "pain"
-                          ? "bg-[#B45309] text-white"
-                          : "bg-subtle text-ink-secondary",
-                    )}
-                    aria-hidden
-                  >
-                    {priority === "alert" ? (
-                      <AlertTriangle className="size-4" />
-                    ) : priority === "pain" ? (
-                      <MessageSquare className="size-4" />
-                    ) : (
-                      <Check className="size-4" />
-                    )}
-                  </span>
+                  {item.discomfortReport && item.discomfortReport.entries.length > 0 ? (
+                    <BodyDiscomfortMap
+                      mode="thumbnail"
+                      thumbSize="sm"
+                      entries={item.discomfortReport.entries}
+                      className="mt-0.5"
+                    />
+                  ) : (
+                    <span
+                      className={cn(
+                        "mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-full",
+                        priority === "alert"
+                          ? "bg-rose-600 text-white"
+                          : priority === "pain"
+                            ? "bg-[#D97706] text-white"
+                            : "bg-subtle text-ink-secondary",
+                      )}
+                      aria-hidden
+                    >
+                      {priority === "alert" ? (
+                        <AlertTriangle className="size-4" />
+                      ) : priority === "pain" ? (
+                        <MessageSquare className="size-4" />
+                      ) : (
+                        <Check className="size-4" />
+                      )}
+                    </span>
+                  )}
 
                   <div className="min-w-0 flex-1">
                     <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
@@ -200,7 +213,7 @@ export function ReviewQueueSection({
                         {priority === "alert"
                           ? "위험 알림"
                           : priority === "pain"
-                            ? "통증 기록"
+                            ? "주의 확인"
                             : item.reviewed
                               ? "확인함"
                               : (item.feel ? LOOP_FEEL_LABEL[item.feel] : "기록")}
@@ -208,21 +221,35 @@ export function ReviewQueueSection({
                     </p>
                     <p className="mt-0.5 truncate text-[13px] text-ink-secondary">{summarize(item)}</p>
 
+                    {item.discomfortReport && item.discomfortReport.entries.length > 0 && (
+                      <div className="mt-1.5">
+                        <DiscomfortReportChips report={item.discomfortReport} maxChips={3} showExercise />
+                      </div>
+                    )}
+
                     {unackedAlerts.length > 0 && (
                       <ul className="mt-1.5 flex flex-wrap gap-1.5">
-                        {unackedAlerts.map((alert) => (
-                          <li key={alert.id}>
-                            <button
-                              type="button"
-                              disabled={busy !== null}
-                              onClick={() => void ack(alert.id)}
-                              className="flex min-h-9 items-center gap-1 rounded-full bg-rose-600 px-3 text-[12px] font-bold text-white transition-transform active:scale-[0.97] disabled:opacity-60"
-                            >
-                              <AlertTriangle className="size-3.5" aria-hidden />
-                              {RISK_REASON_LABEL[alert.reason] ?? alert.reason} · 확인
-                            </button>
-                          </li>
-                        ))}
+                        {unackedAlerts.map((alert) => {
+                          const warning = alertSeverity(alert.reason) === "warning";
+                          return (
+                            <li key={alert.id}>
+                              <button
+                                type="button"
+                                disabled={busy !== null}
+                                onClick={() => void ack(alert.id)}
+                                className={cn(
+                                  "flex min-h-9 items-center gap-1 rounded-full px-3 text-[12px] font-bold transition-transform active:scale-[0.97] disabled:opacity-60",
+                                  warning
+                                    ? "bg-[#FEF3C7] text-[#92400E] ring-1 ring-[#F59E0B]/40"
+                                    : "bg-rose-600 text-white",
+                                )}
+                              >
+                                <AlertTriangle className="size-3.5" aria-hidden />
+                                {RISK_REASON_LABEL[alert.reason] ?? alert.reason} · 확인
+                              </button>
+                            </li>
+                          );
+                        })}
                       </ul>
                     )}
 

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { discomfortReportSchema } from "@/lib/discomfort/body-maps";
 
 /* ────────────────────────────────────────────────────────────
  * 회원 링크 v2 계약 (Server Action ↔ 클라이언트 ↔ RPC 응답)
@@ -80,6 +81,30 @@ export const reportHomeworkEventRpcSchema = z.discriminatedUnion("success", [
 export type ReportHomeworkEventResult =
   | { ok: true; saved: boolean }
   /** deferred: 즉시 저장 기능을 아직 쓸 수 없어 마지막 제출 메모에 함께 보내야 한다 */
+  | { ok: false; message: string; retryable: boolean; deferred: boolean };
+
+/** 운동 중 구조화 불편 부위 체크 / 즉시 중단 입력 */
+export const reportHomeworkDiscomfortInputSchema = z.object({
+  token: tokenSchema,
+  requestId: z.uuid(),
+  report: discomfortReportSchema,
+  note: z.string().max(MAX_EVENT_NOTE_LENGTH).nullable(),
+});
+export type ReportHomeworkDiscomfortInput = z.infer<typeof reportHomeworkDiscomfortInputSchema>;
+
+export const reportHomeworkDiscomfortRpcSchema = z.discriminatedUnion("success", [
+  z.object({
+    success: z.literal(true),
+    log_id: z.string().optional(),
+    workout_id: z.string().nullable().optional(),
+    saved_to_workouts: z.boolean().optional(),
+    alerts: z.array(z.object({ reason: z.string() })).optional(),
+  }),
+  z.object({ success: z.literal(false), reason: z.string() }),
+]);
+
+export type ReportHomeworkDiscomfortResult =
+  | { ok: true; saved: boolean; alerts: string[] }
   | { ok: false; message: string; retryable: boolean; deferred: boolean };
 
 /** open_homework_checked 의 progress (회원 본인 제출 일수 집계) */

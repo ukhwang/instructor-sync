@@ -1,4 +1,5 @@
 import type { Briefing, RiskLevel } from "./briefing/types";
+import type { DiscomfortReport } from "./discomfort/body-maps";
 import type { RenewalMetrics } from "./renewal-metrics";
 import {
   addDays,
@@ -84,6 +85,8 @@ export interface DemoBriefingSeed {
   cautions: string[];
   /** 오늘 계획 3줄 */
   todayPlan: [string, string, string];
+  /** 불편 부위 체크 / 컨디션 리포트 샘플 */
+  discomfortReport?: DiscomfortReport | null;
 }
 
 export interface DemoMilestoneSeed {
@@ -155,6 +158,25 @@ export const DEMO_MEMBER_SEEDS: readonly DemoMemberSeed[] = [
         "데드버그 호흡 패턴 재확인 후 버드독 버티기 늘리기",
         "글루트 브릿지는 2세트로 유지, 통증 0~3 범위 확인",
       ],
+      discomfortReport: {
+        version: 1,
+        entries: [
+          {
+            view: "back_lumbar_pelvis",
+            zone_id: "lumbar_right",
+            body_part_id: "lower_back",
+            side: "R",
+            symptom: "sharp",
+            pain_score: 6,
+            score_source: "mapped",
+            custom_area: null,
+            homework_item_id: null,
+            exercise_id: null,
+            exercise_name: "글루트 브릿지",
+            source: "survey",
+          },
+        ],
+      },
     },
     milestone: {
       sessionNumber: 10,
@@ -239,6 +261,25 @@ export const DEMO_MEMBER_SEEDS: readonly DemoMemberSeed[] = [
         "월 슬라이드 견갑 하강 큐 다시 연습",
         "Y-레이즈 → 무릎 대고 낮은 강도로 조정",
       ],
+      discomfortReport: {
+        version: 1,
+        entries: [
+          {
+            view: "back_neck_shoulder",
+            zone_id: "neck_trap_right",
+            body_part_id: "trapezius",
+            side: "R",
+            symptom: "tight",
+            pain_score: 3,
+            score_source: "mapped",
+            custom_area: null,
+            homework_item_id: null,
+            exercise_id: null,
+            exercise_name: "엎드려 Y-레이즈",
+            source: "survey",
+          },
+        ],
+      },
     },
     milestone: null,
   },
@@ -537,6 +578,7 @@ export function buildDemoBriefing(memberId: string, now: Date): Briefing | null 
       painChips: hw.painArea && hw.painScore !== null && hw.painScore > 0 ? [hw.painArea] : [],
       painScore: hw.painScore,
       memoSummary: hw.memo,
+      discomfortReport: seed.briefing.discomfortReport ?? null,
     },
     modification: {
       avoid: [],

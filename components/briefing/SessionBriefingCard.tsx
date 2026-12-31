@@ -3,6 +3,7 @@
 import { useSyncExternalStore } from 'react';
 import { motion } from 'motion/react';
 import type { Briefing, RiskLevel } from '@/lib/briefing/types';
+import { BodyDiscomfortMap, DiscomfortReportChips } from '@/components/discomfort/BodyDiscomfortMap';
 import { useBriefingCard } from './useBriefingCard';
 import { EASE_OUT, LIST_ITEM_DURATION, LIST_STAGGER, PRESS_SCALE } from '@/lib/motion';
 
@@ -29,7 +30,7 @@ interface SessionBriefingCardProps {
   variant?: 'dashboard' | 'detail';
 }
 
-/* 위험도: 모노톤 + '위험'만 빨강 (파란색은 화면의 행동 버튼 전용) */
+/* 위험도: 괜찮아요(모노톤) · 주의(노랑) · 위험(빨강) */
 const RISK_STYLE: Record<RiskLevel, { chip: string; dot: string; bar: string; label: string }> = {
   Safe: {
     chip: 'bg-white text-ink-secondary ring-line',
@@ -38,9 +39,9 @@ const RISK_STYLE: Record<RiskLevel, { chip: string; dot: string; bar: string; la
     label: '괜찮아요',
   },
   Caution: {
-    chip: 'bg-white text-ink ring-line-strong',
-    dot: 'bg-ink',
-    bar: 'bg-ink',
+    chip: 'bg-[#FEF3C7] text-[#92400E] ring-[#F59E0B]/40',
+    dot: 'bg-[#D97706]',
+    bar: 'bg-[#D97706]',
     label: '주의',
   },
   Danger: {
@@ -142,28 +143,49 @@ export function SessionBriefingCard({
           </div>
         )}
 
-        {(checkpoint.painChips.length > 0 || checkpoint.painScore !== null) && (
-          <div className="mt-3 flex flex-wrap items-center gap-2">
-            {checkpoint.painChips.map((chip) => (
-              <span
-                key={chip}
-                className="rounded-full bg-white px-3 py-1 text-sm font-medium text-ink ring-1 ring-line"
-              >
-                {chip} 불편
-              </span>
-            ))}
-            {checkpoint.painScore !== null && (
-              <span className="text-sm text-ink-secondary">
-                통증 <b className="text-ink">{checkpoint.painScore}/10</b>
-              </span>
-            )}
+        {checkpoint.discomfortReport && checkpoint.discomfortReport.entries.length > 0 ? (
+          <div className="mt-3 flex items-start gap-3 rounded-xl bg-white p-3 ring-1 ring-line">
+            <BodyDiscomfortMap
+              mode="thumbnail"
+              thumbSize="md"
+              entries={checkpoint.discomfortReport.entries}
+            />
+            <div className="min-w-0 flex-1 space-y-2">
+              <p className="text-xs font-bold text-ink-tertiary">불편 부위 체크</p>
+              <DiscomfortReportChips report={checkpoint.discomfortReport} maxChips={4} showExercise />
+              {checkpoint.memoSummary && (
+                <p className="rounded-lg bg-subtle px-2.5 py-2 text-[13px] leading-relaxed text-ink">
+                  “{checkpoint.memoSummary}”
+                </p>
+              )}
+            </div>
           </div>
-        )}
+        ) : (
+          <>
+            {(checkpoint.painChips.length > 0 || checkpoint.painScore !== null) && (
+              <div className="mt-3 flex flex-wrap items-center gap-2">
+                {checkpoint.painChips.map((chip) => (
+                  <span
+                    key={chip}
+                    className="rounded-full bg-white px-3 py-1 text-sm font-medium text-ink ring-1 ring-line"
+                  >
+                    {chip} 불편
+                  </span>
+                ))}
+                {checkpoint.painScore !== null && (
+                  <span className="text-sm text-ink-secondary">
+                    통증 <b className="text-ink">{checkpoint.painScore}/10</b>
+                  </span>
+                )}
+              </div>
+            )}
 
-        {checkpoint.memoSummary && (
-          <p className="mt-3 rounded-xl bg-white px-3 py-2 text-sm leading-relaxed text-ink">
-            “{checkpoint.memoSummary}”
-          </p>
+            {checkpoint.memoSummary && (
+              <p className="mt-3 rounded-xl bg-white px-3 py-2 text-sm leading-relaxed text-ink">
+                “{checkpoint.memoSummary}”
+              </p>
+            )}
+          </>
         )}
       </motion.section>
 

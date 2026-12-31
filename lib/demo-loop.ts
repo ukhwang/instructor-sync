@@ -2,6 +2,12 @@
 
 import { useSyncExternalStore } from "react";
 
+import {
+  deriveDiscomfortAlertReasons,
+  mergeDiscomfortEntries,
+  pickTopDiscomfortEntry,
+  type DiscomfortReport,
+} from "@/lib/discomfort/body-maps";
 import type { FrequencyKind, LoopFeel, PrecheckCondition, ReviewWorkout } from "@/lib/loop-types";
 
 /* ────────────────────────────────────────────────────────────
@@ -31,6 +37,8 @@ export interface DemoLoopWorkout {
   reviewed: boolean;
   comment: string | null;
   alerts: Array<{ id: string; reason: string; ackedAt: string | null }>;
+  discomfortReport?: DiscomfortReport | null;
+  liveOnly?: boolean;
 }
 
 export interface DemoLoopPlan {
@@ -137,6 +145,99 @@ export function resetDemoLoopPlan() {
   commit({ ...current, plan: null });
 }
 
+function buildDemoAlerts(
+  requestId: string,
+  items: DemoLoopWorkout["items"],
+  discomfortReport: DiscomfortReport | null | undefined,
+): DemoLoopWorkout["alerts"] {
+  const reasons = new Set<string>();
+  if (discomfortReport && discomfortReport.entries.length > 0) {
+    for (const reason of deriveDiscomfortAlertReasons(discomfortReport.entries)) {
+      reasons.add(reason);
+    }
+  }
+  if (items.some((item) => (item.painScore ?? 0) >= 7)) {
+    reasons.add("pain_high");
+  }
+  if (items.some((item) => item.numbness)) {
+    reasons.add("numbness");
+  }
+  return [...reasons].sort().map((reason) => ({
+    id: `demo-alert-${reason}-${requestId}`,
+    reason,
+    ackedAt: null,
+  }));
+}
+
+export function recordDemoLiveDiscomfort(input: {
+  memberName: string;
+  requestId: string;
+  report: DiscomfortReport;
+  note: string | null;
+  performedOn: string;
+}): DemoLoopWorkout {
+  const current = readDemoLoop();
+  const existingIdx = current.workouts.findIndex(
+    (workout) => workout.memberName === input.memberName && workout.performedOn === input.performedOn && !workout.reviewed,
+  );
+  const existing = existingIdx >= 0 ? current.workouts[existingIdx] : null;
+  const mergedEntries = mergeDiscomfortEntries(existing?.discomfortReport?.entries ?? [], input.report.entries);
+  const mergedReport: DiscomfortReport = { version: 1, entries: mergedEntries };
+  const top = pickTopDiscomfortEntry(mergedEntries);
+  const feelsHurt = mergedEntries.some((entry) => entry.symptom === "tingle");
+  const feelsUneasy = !feelsHurt && mergedEntries.some((entry) => entry.symptom === "sharp");
+  const feel: LoopFeel = feelsHurt ? "hurt" : feelsUneasy ? "uneasy" : existing?.feel ?? "uneasy";
+
+  const baseItems: DemoLoopWorkout["items"] = existing?.items.length
+    ? existing.items
+    : [
+        {
+          name: top?.exercise_name ?? "오늘 운동",
+          completed: false,
+          painBodyPartId: top?.body_part_id ?? null,
+          painScore: top?.pain_score ?? null,
+          numbness: top?.symptom === "tingle",
+        },
+      ];
+
+  const derivedAlerts = buildDemoAlerts(input.requestId, baseItems, mergedReport);
+  const existingAlerts = existing?.alerts ?? [];
+  const mergedAlerts = [...existingAlerts];
+  for (const alert of derivedAlerts) {
+    if (!mergedAlerts.some((prev) => prev.reason === alert.reason && !prev.ackedAt)) {
+      mergedAlerts.push(alert);
+    }
+  }
+
+  const nextNote = input.note?.trim()
+    ? existing?.note && !existing.note.includes(input.note.trim())
+      ? `${existing.note} / ${input.note.trim()}`
+      : input.note.trim()
+    : existing?.note ?? null;
+
+  const updated: DemoLoopWorkout = {
+    requestId: existing?.requestId ?? input.requestId,
+    memberName: input.memberName,
+    performedOn: input.performedOn,
+    createdAt: existing?.createdAt ?? new Date().toISOString(),
+    feel,
+    items: baseItems,
+    note: nextNote,
+    reviewed: false,
+    comment: existing?.comment ?? null,
+    alerts: mergedAlerts,
+    discomfortReport: mergedReport,
+    liveOnly: existing ? existing.liveOnly : true,
+  };
+
+  const nextWorkouts =
+    existingIdx >= 0
+      ? [updated, ...current.workouts.filter((_, idx) => idx !== existingIdx)]
+      : [updated, ...current.workouts];
+  commit({ ...current, workouts: nextWorkouts.slice(0, 12) });
+  return updated;
+}
+
 export function submitDemoWorkout(input: {
   memberName: string;
   requestId: string;
@@ -144,28 +245,37 @@ export function submitDemoWorkout(input: {
   performedOn: string;
   items: DemoLoopWorkout["items"];
   note: string | null;
+  discomfortReport?: DiscomfortReport | null;
 }): DemoLoopWorkout {
   const current = readDemoLoop();
   const existing = current.workouts.find((workout) => workout.requestId === input.requestId);
   if (existing) return existing;
 
+  const isSameDayLiveOnly = (w: DemoLoopWorkout) =>
+    w.liveOnly === true && w.memberName === input.memberName && w.performedOn === input.performedOn;
+  const priorLiveOnly = current.workouts.find(isSameDayLiveOnly) ?? null;
+  const carriedEntries = priorLiveOnly?.discomfortReport?.entries ?? [];
+  const nextReport: DiscomfortReport | null =
+    input.discomfortReport && input.discomfortReport.entries.length > 0
+      ? input.discomfortReport
+      : carriedEntries.length > 0
+        ? { version: 1, entries: carriedEntries }
+        : null;
+
   // 위험 알림은 운동 1건당 사유별로 한 번만 (서버 규칙과 같다).
-  const alerts: DemoLoopWorkout["alerts"] = [];
-  if (input.items.some((item) => (item.painScore ?? 0) >= 7)) {
-    alerts.push({ id: `demo-alert-h-${input.requestId}`, reason: "pain_high", ackedAt: null });
-  }
-  if (input.items.some((item) => item.numbness)) {
-    alerts.push({ id: `demo-alert-n-${input.requestId}`, reason: "numbness", ackedAt: null });
-  }
+  const alerts = buildDemoAlerts(input.requestId, input.items, nextReport);
 
   const workout: DemoLoopWorkout = {
     ...input,
+    discomfortReport: nextReport,
+    liveOnly: false,
     createdAt: new Date().toISOString(),
     reviewed: false,
     comment: null,
     alerts,
   };
-  commit({ ...current, workouts: [workout, ...current.workouts].slice(0, 12) });
+  const remaining = current.workouts.filter((w) => !isSameDayLiveOnly(w));
+  commit({ ...current, workouts: [workout, ...remaining].slice(0, 12) });
   return workout;
 }
 
@@ -192,10 +302,11 @@ export function ackDemoAlert(alertId: string) {
   });
 }
 
-/** 데모 목록에 기본으로 깔아 두는 합성 기록 — 발표에서 예외 알림이 먼저 보이도록. */
+/** 데모 목록에 기본으로 깔아 두는 합성 기록 — Red → Yellow → Normal 순으로 예외 알림이 먼저 보이도록. */
 export function demoSeedWorkouts(): DemoLoopWorkout[] {
   const today = new Date();
   const dayBefore = new Date(today.getTime() - 86_400_000);
+  const twoDaysBefore = new Date(today.getTime() - 2 * 86_400_000);
   const iso = (date: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Seoul" }).format(date);
   const stamp = (date: Date) => date.toISOString();
 
@@ -210,19 +321,82 @@ export function demoSeedWorkouts(): DemoLoopWorkout[] {
         { name: "버드독", completed: true, painBodyPartId: "lower_back", painScore: 8, numbness: true },
         { name: "데드버그", completed: false, painBodyPartId: null, painScore: null, numbness: false },
       ],
-      note: "허리가 아파서 두 번째 동작은 못 했어요",
+      note: "버드독 할 때 오른쪽 허리가 찌릿해서 멈췄어요",
       reviewed: false,
       comment: null,
-      alerts: [
-        { id: "demo-seed-alert-1", reason: "pain_high", ackedAt: null },
-        { id: "demo-seed-alert-2", reason: "numbness", ackedAt: null },
-      ],
+      alerts: [{ id: "demo-seed-alert-numbness-1", reason: "numbness", ackedAt: null }],
+      discomfortReport: {
+        version: 1,
+        entries: [
+          {
+            view: "back_lumbar_pelvis",
+            zone_id: "lumbar_right",
+            body_part_id: "lower_back",
+            side: "R",
+            symptom: "tingle",
+            pain_score: 8,
+            score_source: "mapped",
+            custom_area: null,
+            homework_item_id: null,
+            exercise_id: null,
+            exercise_name: "버드독",
+            source: "live",
+          },
+          {
+            view: "back_lumbar_pelvis",
+            zone_id: "glute_right",
+            body_part_id: "glute",
+            side: "R",
+            symptom: "tight",
+            pain_score: 3,
+            score_source: "mapped",
+            custom_area: null,
+            homework_item_id: null,
+            exercise_id: null,
+            exercise_name: "버드독",
+            source: "survey",
+          },
+        ],
+      },
     },
     {
       requestId: "demo-seed-workout-2",
-      memberName: "최영자",
+      memberName: "이서연",
       performedOn: iso(dayBefore),
       createdAt: stamp(dayBefore),
+      feel: "uneasy",
+      items: [
+        { name: "엎드려 Y-레이즈", completed: true, painBodyPartId: "trapezius", painScore: 6, numbness: false },
+      ],
+      note: "오른쪽 목·승모 쪽이 시큰한 느낌이 있었어요",
+      reviewed: false,
+      comment: null,
+      alerts: [{ id: "demo-seed-alert-sharp-2", reason: "sharp_discomfort", ackedAt: null }],
+      discomfortReport: {
+        version: 1,
+        entries: [
+          {
+            view: "back_neck_shoulder",
+            zone_id: "neck_trap_right",
+            body_part_id: "trapezius",
+            side: "R",
+            symptom: "sharp",
+            pain_score: 6,
+            score_source: "mapped",
+            custom_area: null,
+            homework_item_id: null,
+            exercise_id: null,
+            exercise_name: "엎드려 Y-레이즈",
+            source: "survey",
+          },
+        ],
+      },
+    },
+    {
+      requestId: "demo-seed-workout-3",
+      memberName: "최영자",
+      performedOn: iso(twoDaysBefore),
+      createdAt: stamp(twoDaysBefore),
       feel: "good",
       items: [
         { name: "미니 스쿼트 (벽 지지)", completed: true, painBodyPartId: null, painScore: null, numbness: false },
@@ -232,6 +406,7 @@ export function demoSeedWorkouts(): DemoLoopWorkout[] {
       reviewed: false,
       comment: null,
       alerts: [],
+      discomfortReport: null,
     },
   ];
 }
@@ -256,6 +431,7 @@ export function buildDemoReviewQueue(): ReviewWorkout[] {
       painBodyPartId: item.painBodyPartId,
     })),
     alerts: workout.alerts,
+    discomfortReport: workout.discomfortReport ?? null,
   }));
 }
 
