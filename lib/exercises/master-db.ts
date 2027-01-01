@@ -1491,7 +1491,7 @@ function hydrateRehab(item: RehabExerciseItem): MasterExercise {
     equipmentDetail: fix.equipmentDetail,
     target: null,
     gifUrl: fix.code ? gifUrlOf(fix.code) : null,
-    posterUrl: fix.code ? imgUrlOf(fix.code) : fix.keepPoster,
+    posterUrl: usableMediaUrl(item.posterUrl) ?? (fix.code ? imgUrlOf(fix.code) : fix.keepPoster),
     altGifUrl: null,
     mediaMatch: fix.match,
     datasetId: fix.datasetId,

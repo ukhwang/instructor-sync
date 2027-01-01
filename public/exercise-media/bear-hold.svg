@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 450" role="img" aria-labelledby="t-bear-hold d-bear-hold">
+  <title id="t-bear-hold">베어 홀드 동작 가이드</title>
+  <desc id="d-bear-hold">네발기기에서 무릎만 바닥에서 3cm 띄워 척추를 평평하게 유지하는 동작</desc>
+  <style>
+    .p-active { animation: poseA 2.8s ease-in-out infinite; }
+    .p-ghost { opacity: 0.9; }
+    .pulse { transform-box: fill-box; transform-origin: center; animation: pulseK 2.8s ease-in-out infinite; }
+    .arr { animation: arrK 2.8s ease-in-out infinite; }
+    @keyframes poseA {
+      0%, 100% { opacity: 0.28; }
+      35%, 65% { opacity: 1; }
+    }
+    @keyframes pulseK {
+      0%, 100% { transform: scale(0.85); opacity: 0.25; }
+      40%, 60% { transform: scale(1.22); opacity: 0.7; }
+    }
+    @keyframes arrK {
+      0%, 100% { opacity: 0.35; }
+      40%, 60% { opacity: 1; }
+    }
+    
+    @media (prefers-reduced-motion: reduce) {
+      .p-active, .pulse, .arr { animation: none !important; opacity: 1 !important; transform: none !important; }
+    }
+    </style>
+  <rect width="800" height="450" fill="#F5F6F8"/>
+  <rect x="135" y="92" width="530" height="278" rx="24" fill="#FFFFFF" stroke="#E5E7EB" stroke-width="2"/>
+  <text x="400" y="60" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Noto Sans CJK KR', 'Malgun Gothic', sans-serif" font-size="25" font-weight="700" fill="#111111">무릎만 바닥에서 3cm 띄우고 버티기</text>
+  <g>
+    <line x1="155" y1="345" x2="645" y2="345" stroke="#111111" stroke-width="6" stroke-linecap="round"/><rect x="170" y="341" width="460" height="8" rx="4" fill="#E5E7EB"/>
+  </g>
+  <g class="p-ghost">
+    <circle cx="275" cy="206" r="20" fill="none" stroke="#CBD5E1" stroke-width="4" stroke-dasharray="7 6"/><line x1="298" y1="224" x2="438" y2="232" stroke="#CBD5E1" stroke-width="10" stroke-linecap="round" stroke-dasharray="8 7"/><line x1="316" y1="230" x2="314" y2="336" stroke="#CBD5E1" stroke-width="8" stroke-linecap="round" stroke-dasharray="8 7"/><line x1="434" y1="236" x2="434" y2="330" stroke="#CBD5E1" stroke-width="8" stroke-linecap="round" stroke-dasharray="8 7"/><line x1="434" y1="330" x2="512" y2="336" stroke="#CBD5E1" stroke-width="8" stroke-linecap="round" stroke-dasharray="8 7"/>
+  </g>
+  <g class="p-active">
+    <circle cx="275" cy="194" r="20" fill="#FACC15" stroke="#111111" stroke-width="6"/><line x1="298" y1="212" x2="438" y2="220" stroke="#111111" stroke-width="16" stroke-linecap="round"/><line x1="316" y1="218" x2="314" y2="336" stroke="#111111" stroke-width="13" stroke-linecap="round"/><line x1="434" y1="224" x2="442" y2="306" stroke="#2563EB" stroke-width="14" stroke-linecap="round"/><line x1="442" y1="306" x2="518" y2="334" stroke="#111111" stroke-width="13" stroke-linecap="round"/><circle cx="442" cy="306" r="19" fill="#93C5FD" opacity="0.55" class="pulse"/><circle cx="442" cy="306" r="9" fill="#2563EB"/>
+  </g>
+  <g>
+    <g class="arr" fill="none" stroke="#2563EB" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"><line x1="475.0" y1="338.0" x2="475.0" y2="294.0"/><polyline points="483.4,307.6 475.0,294.0 466.6,307.6"/></g>
+  </g>
+  <g transform="translate(400, 404)">
+    <rect x="-126" y="-17" width="252" height="34" rx="17" fill="#EEF3FF" stroke="#BFDBFE" stroke-width="1.5"/>
+    <text x="0" y="5" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Noto Sans CJK KR', 'Malgun Gothic', sans-serif" font-size="15" font-weight="700" fill="#2563EB">허리/코어 · 전신 복압</text>
+  </g>
+</svg>
