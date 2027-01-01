@@ -49,6 +49,8 @@ export interface SubmissionSummary {
   painAreas: string[];
   /** 운동 중 '아파요'로 바로 보낸 기록이 반영됐는지 (최종 제출 전에도 원장 화면에 보이게) */
   live?: true;
+  discomfortTone?: "danger" | "warning" | null;
+  discomfortSummary?: string | null;
 }
 
 /** 회원이 운동 중 바로 보낸 통증 기록 (homework_logs, payload.source = 'live') */
@@ -57,16 +59,38 @@ export interface LivePainRow {
   created_at: string;
   pain_level: number;
   pain_areas: string[];
+  discomfortTone?: "danger" | "warning" | null;
+  discomfortSummary?: string | null;
 }
 
 /** 제출 요약에 실시간 통증 기록을 겹친다. 더 높은 통증 점수와 부위 합집합을 쓴다. */
 export function mergeLivePain(submission: SubmissionSummary | null, live: LivePainRow | null): SubmissionSummary | null {
   if (!live) return submission;
   const level = Math.max(0, Math.min(10, Math.round(live.pain_level)));
-  if (!submission) return { result: null, painScore: level, painAreas: [...live.pain_areas], live: true };
+  const toneRank = (tone: "danger" | "warning" | null | undefined) => (tone === "danger" ? 2 : tone === "warning" ? 1 : 0);
+  if (!submission) {
+    return {
+      result: null,
+      painScore: level,
+      painAreas: [...live.pain_areas],
+      live: true,
+      discomfortTone: live.discomfortTone ?? null,
+      discomfortSummary: live.discomfortSummary ?? null,
+    };
+  }
   const painScore = Math.max(submission.painScore ?? 0, level);
   const painAreas = [...new Set([...submission.painAreas, ...live.pain_areas])];
-  return { ...submission, painScore, painAreas, live: true };
+  const pickLiveTone = toneRank(live.discomfortTone) >= toneRank(submission.discomfortTone);
+  return {
+    ...submission,
+    painScore,
+    painAreas,
+    live: true,
+    discomfortTone: pickLiveTone ? (live.discomfortTone ?? submission.discomfortTone ?? null) : (submission.discomfortTone ?? null),
+    discomfortSummary: pickLiveTone
+      ? (live.discomfortSummary ?? submission.discomfortSummary ?? null)
+      : (submission.discomfortSummary ?? null),
+  };
 }
 
 function asRecord(value: unknown): Record<string, unknown> | null {
@@ -98,7 +122,11 @@ export function deriveHomeworkBadge(input: {
 }): HomeworkBadge {
   if (!input.hasHomework) return "none";
   const submission = input.submission;
-  if (submission?.painScore !== null && submission?.painScore !== undefined && submission.painScore >= PAIN_ALERT_THRESHOLD) {
+  if (
+    submission?.discomfortTone === "danger" ||
+    submission?.discomfortTone === "warning" ||
+    (submission?.painScore !== null && submission?.painScore !== undefined && submission.painScore >= PAIN_ALERT_THRESHOLD)
+  ) {
     return "pain";
   }
   if (submission?.result === "complete") return "done";
@@ -116,9 +144,11 @@ export function describeHomework(input: {
   if (submission.result === "complete") parts.push("숙제 완료");
   else if (submission.result === "partial") parts.push("일부 수행");
   else if (submission.result === "cant") parts.push("수행 못 함");
-  else if (submission.live) parts.push("운동 중 통증 보고");
+  else if (submission.live) parts.push(submission.discomfortSummary ? "운동 중 불편함 기록" : "운동 중 통증 보고");
   else parts.push("제출됨");
-  if (submission.painScore !== null && submission.painScore > 0) {
+  if (submission.discomfortSummary) {
+    parts.push(submission.discomfortSummary);
+  } else if (submission.painScore !== null && submission.painScore > 0) {
     const areas = submission.painAreas.length > 0 ? ` · ${submission.painAreas.join(", ")}` : "";
     parts.push(`통증 ${submission.painScore}/10${areas}`);
   }
@@ -183,6 +213,8 @@ export function assembleWeekBoard(input: {
       badge: deriveHomeworkBadge(badgeInput),
       homeworkSummary: describeHomework(badgeInput),
       latestPainScore: submission?.painScore ?? null,
+      discomfortTone: submission?.discomfortTone ?? null,
+      discomfortSummary: submission?.discomfortSummary ?? null,
       packageRemaining: Math.max(0, member.package_remaining ?? 0),
       packageTotal: Math.max(0, member.package_total ?? 0),
       pending: false,

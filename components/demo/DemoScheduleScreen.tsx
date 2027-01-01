@@ -28,8 +28,16 @@ import { useDemo } from "./DemoProvider";
 import { LessonLoopSheet } from "@/components/schedules/LessonLoopSheet";
 import { ExerciseTempoTags } from "./ExerciseTempoTags";
 import { ReviewQueueSection } from "@/components/review/ReviewQueueSection";
+import { UrgentBanner } from "@/components/dashboard/UrgentBanner";
+import { useDemoLoop } from "@/lib/demo-loop";
+import {
+  formatDiscomfortEntryTag,
+  formatDiscomfortOpeningLine,
+  maxDiscomfortSymptom,
+  pickTopDiscomfortEntry,
+} from "@/lib/discomfort/body-maps";
 import { DEMO_MEMBER_SEEDS, demoUuid } from "@/lib/demo-seed";
-import type { LoopExerciseOption } from "@/lib/loop-types";
+import { alertSeverity, type LoopExerciseOption } from "@/lib/loop-types";
 import { useIsDesktop, useNow } from "./useDemoView";
 
 const BRIEFING_LEAD_MINUTES = 10;
@@ -69,6 +77,7 @@ function initialDayIndex(weekStart: string, now: Date): number {
 
 export function DemoScheduleScreen() {
   const demo = useDemo();
+  const demoLoop = useDemoLoop();
   const isDesktop = useIsDesktop();
   const now = useNow();
   const { weekStart, board } = demo;
@@ -108,9 +117,84 @@ export function DemoScheduleScreen() {
   );
 
   const detailLesson = sheet.kind === "detail" ? lessons.find((lesson) => lesson.id === sheet.lessonId) ?? null : null;
-  const briefing = detailLesson
-    ? demo.getBriefing(detailLesson.memberId)
-    : ({ status: "loading" } as const);
+  const briefing = useMemo(() => {
+    if (!detailLesson) return { status: "loading" } as const;
+    const base = demo.getBriefing(detailLesson.memberId);
+    if (base.status !== "success") return base;
+    const liveWorkout = demoLoop.workouts.find(
+      (workout) =>
+        workout.memberName === detailLesson.memberName &&
+        workout.discomfortReport &&
+        workout.discomfortReport.entries.length > 0,
+    );
+    if (!liveWorkout?.discomfortReport) return base;
+    const topSymptom = maxDiscomfortSymptom(liveWorkout.discomfortReport);
+    const nextRisk =
+      topSymptom === "tingle"
+        ? ("Danger" as const)
+        : topSymptom === "sharp" && base.data.risk === "Safe"
+          ? ("Caution" as const)
+          : base.data.risk;
+    const nextReasons =
+      topSymptom === "tingle"
+        ? ["불편 부위 체크 · 찌릿·저림 (운동 중단 후 전문가/병원 확인 권장)"]
+        : topSymptom === "sharp"
+          ? ["불편 부위 체크 · 시큰·걸림 (관절 부하 주의)"]
+          : base.data.riskReasons;
+    return {
+      status: "success" as const,
+      data: {
+        ...base.data,
+        risk: nextRisk,
+        riskReasons: nextReasons,
+        basedOnFeedbackAt: liveWorkout.createdAt,
+        checkpoint: {
+          ...base.data.checkpoint,
+          memoSummary: liveWorkout.note ?? base.data.checkpoint.memoSummary,
+          discomfortReport: liveWorkout.discomfortReport,
+        },
+        mentalCare: {
+          opening: formatDiscomfortOpeningLine(detailLesson.memberName, liveWorkout.discomfortReport),
+        },
+      },
+    };
+  }, [demo, demoLoop.workouts, detailLesson]);
+
+  const demoUrgentBanner = useMemo<{ tone: "danger" | "warning"; href: string; message: string } | null>(() => {
+    const activeWorkouts = demoLoop.workouts.filter((w) => !w.reviewed || w.alerts.some((a) => !a.ackedAt));
+    const dangerWorkout = activeWorkouts.find(
+      (w) =>
+        maxDiscomfortSymptom(w.discomfortReport) === "tingle" ||
+        w.alerts.some((a) => !a.ackedAt && alertSeverity(a.reason) === "danger"),
+    );
+    const warningWorkout = activeWorkouts.find(
+      (w) =>
+        maxDiscomfortSymptom(w.discomfortReport) === "sharp" ||
+        w.alerts.some((a) => !a.ackedAt && alertSeverity(a.reason) === "warning"),
+    );
+    const target = dangerWorkout ?? warningWorkout;
+    if (!target) return null;
+    const matchedMember =
+      demo.members.find((member) => member.name === target.memberName) ?? demo.members[0];
+    const href = matchedMember ? `/demo/members/${matchedMember.id}` : "/demo/members";
+    const top = target.discomfortReport ? pickTopDiscomfortEntry(target.discomfortReport.entries) : null;
+    if (dangerWorkout) {
+      return {
+        tone: "danger",
+        href,
+        message: top
+          ? `${target.memberName}님 · ${formatDiscomfortEntryTag(top)} (운동 중단 후 전문가/병원 확인 권장)`
+          : `${target.memberName}님 · 확인이 필요한 불편 기록이 도착했어요`,
+      };
+    }
+    return {
+      tone: "warning",
+      href,
+      message: top
+        ? `${target.memberName}님 · ${formatDiscomfortEntryTag(top)} 주의 확인`
+        : `${target.memberName}님 · 시큰·걸림 주의 기록이 있어요`,
+    };
+  }, [demo.members, demoLoop.workouts]);
 
   // 다음 수업 (오늘, 아직 끝나지 않은 예정 수업) — 프로덕션과 동일 규칙
   const nextLesson = useMemo(() => {
@@ -224,6 +308,14 @@ export function DemoScheduleScreen() {
 
   return (
     <div className="space-y-6">
+      {demoUrgentBanner && (
+        <UrgentBanner
+          href={demoUrgentBanner.href}
+          message={demoUrgentBanner.message}
+          tone={demoUrgentBanner.tone}
+        />
+      )}
+
       {/* 3단계: 회원이 /h/demo-token 에서 남긴 기록이 여기에 먼저 보인다 */}
       <ReviewQueueSection mode="demo" />
 

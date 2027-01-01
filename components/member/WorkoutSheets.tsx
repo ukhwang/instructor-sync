@@ -4,11 +4,15 @@ import { useEffect, useState } from "react";
 import { motion, useReducedMotion } from "motion/react";
 import { Check, Loader2, Mic, Square } from "lucide-react";
 
-import { reportHomeworkEventAction } from "@/app/actions/member-link";
+import { reportHomeworkDiscomfortAction, reportHomeworkEventAction } from "@/app/actions/member-link";
+import { DiscomfortPicker } from "@/components/discomfort/DiscomfortPicker";
 import { useChekiStore } from "@/stores/cheki-store";
+import {
+  formatDiscomfortEntryTag,
+  type DiscomfortEntry,
+} from "@/lib/discomfort/body-maps";
 import { vibrate } from "@/lib/kakao-share";
 import { createRequestId } from "@/lib/homework-assignment";
-import { MEMBER_BODY_AREAS, PAIN_INTENSITY, type PainIntensity } from "@/lib/member-link-schemas";
 import { BACKDROP_TRANSITION, SHEET_SPRING } from "@/lib/motion";
 import type { HomeworkItem } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -16,7 +20,7 @@ import { PencilBuddy } from "./PencilBuddy";
 import { useVoiceMemo } from "./useVoiceMemo";
 
 /* ────────────────────────────────────────────────────────────
- * 운동 중 바텀시트 (Figma 6-1 아파요 · 6-2 질문 있어요 · 7 좀 있다 할게요)
+ * 운동 중 바텀시트 (불편함 기록 · 질문 있어요 · 좀 있다 할게요)
  * ──────────────────────────────────────────────────────────── */
 
 function Sheet({ children, label, onDismiss }: { children: React.ReactNode; label: string; onDismiss: () => void }) {
@@ -44,22 +48,6 @@ function Sheet({ children, label, onDismiss }: { children: React.ReactNode; labe
         {children}
       </motion.div>
     </motion.div>
-  );
-}
-
-function Chip({ active, onClick, children }: { active: boolean; onClick: () => void; children: React.ReactNode }) {
-  return (
-    <button
-      type="button"
-      aria-pressed={active}
-      onClick={onClick}
-      className={cn(
-        "min-h-11 rounded-full border px-4 text-[15px] font-semibold transition-colors duration-150 active:scale-[0.98]",
-        active ? "border-[#111111] bg-[#111111] text-white" : "border-[#C9CDD2] bg-white text-[#111111]",
-      )}
-    >
-      {children}
-    </button>
   );
 }
 
@@ -108,26 +96,38 @@ function VoiceNoteField({
 
 export type IssueTab = "pain" | "question";
 
-/** 6-1 · 6-2 */
+/** 운동 중 불편함 기록 · 질문 있어요 */
 export function IssueSheet({
   token,
   item,
   onResume,
   onSkipToNextItem,
   onDeferred,
+  initialEntries = [],
+  onStopToday,
+  onRecorded,
+  onRedFlag,
 }: {
   token: string;
   item: HomeworkItem | null;
   /** 시트를 닫고 운동을 이어간다 */
   onResume: () => void;
-  /** 통증을 보낸 뒤 다음 동작으로 */
+  /** 불편함 기록을 보낸 뒤 다음 동작으로 */
   onSkipToNextItem: () => void;
   /** 즉시 저장을 쓸 수 없을 때: 마지막 제출 메모에 붙일 문장 */
   onDeferred: (line: string) => void;
+  /** 이미 운동 중 남긴 기록(수정·추가용) */
+  initialEntries?: DiscomfortEntry[];
+  /** 찌릿·저림(레드플래그) 시 오늘 운동 즉시 종료 → 완료 화면 프리필 */
+  onStopToday?: () => void;
+  /** 기록 성공(또는 오프라인 유예) 시 완료 설문 프리필용 콜백 */
+  onRecorded?: (entries: DiscomfortEntry[], note: string | null) => void;
+  /** 찌릿·저림 선택 시 음성 코치 즉시 일시정지 등 */
+  onRedFlag?: () => void;
 }) {
   const [tab, setTab] = useState<IssueTab>("pain");
-  const [areas, setAreas] = useState<string[]>([]);
-  const [intensity, setIntensity] = useState<PainIntensity | null>(null);
+  const [entries, setEntries] = useState<DiscomfortEntry[]>(() => initialEntries);
+  const [userPainScore, setUserPainScore] = useState<number | null>(null);
   const [sending, setSending] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [sentQuestion, setSentQuestion] = useState(false);
@@ -136,42 +136,64 @@ export function IssueSheet({
   const [questionRequestId] = useState(() => createRequestId());
   const voice = useVoiceMemo();
 
-  // 체키 '반창고' — 시트가 '아파요' 탭으로 열릴 때(기본값)와 질문에서 되돌아올 때
+  // 체키 '반창고' — 시트가 '불편함 기록' 탭으로 열릴 때(기본값)와 질문에서 되돌아올 때
   useEffect(() => {
     if (tab === "pain") useChekiStore.getState().emit({ type: "painSelected" });
   }, [tab]);
 
   const exerciseName = item?.exerciseName || item?.name || "운동";
-  const score = PAIN_INTENSITY.find((option) => option.value === intensity)?.score ?? null;
   const note = voice.text.trim() || null;
+  const hasTingle = entries.some((entry) => entry.symptom === "tingle");
 
   const send = async (kind: IssueTab) => {
     if (sending) return;
     setSending(true);
     setMessage(null);
     try {
+      if (kind === "pain") {
+        const result = await reportHomeworkDiscomfortAction({
+          token,
+          requestId: painRequestId,
+          report: { version: 1, entries },
+          note: note ? `${exerciseName}: ${note}` : null,
+        });
+        if (result.ok) {
+          vibrate([20, 40, 20]);
+          onRecorded?.(entries, note);
+          if (hasTingle && onStopToday) onStopToday();
+          else onSkipToNextItem();
+          return;
+        }
+        if (result.deferred) {
+          const tags = entries.map(formatDiscomfortEntryTag).join(", ");
+          const line = `[운동 중 불편함] ${exerciseName} · ${tags}${note ? ` · ${note}` : ""}`;
+          onDeferred(line);
+          onRecorded?.(entries, note);
+          if (hasTingle && onStopToday) onStopToday();
+          else onSkipToNextItem();
+          return;
+        }
+        vibrate([30, 40, 30]);
+        setMessage(result.message);
+        return;
+      }
+
       const result = await reportHomeworkEventAction({
         token,
-        requestId: kind === "pain" ? painRequestId : questionRequestId,
-        kind,
-        painAreas: kind === "pain" ? areas : [],
-        painScore: kind === "pain" ? score : null,
-        note: kind === "pain" && note ? `${exerciseName}: ${note}` : note,
+        requestId: questionRequestId,
+        kind: "question",
+        painAreas: [],
+        painScore: null,
+        note,
       });
       if (result.ok) {
         vibrate([20, 40, 20]);
-        if (kind === "pain") onSkipToNextItem();
-        else setSentQuestion(true);
+        setSentQuestion(true);
         return;
       }
       if (result.deferred) {
-        const line =
-          kind === "pain"
-            ? `[운동 중 통증] ${exerciseName} · ${areas.join(", ")} · ${score}/10${note ? ` · ${note}` : ""}`
-            : `[질문] ${note ?? ""}`;
-        onDeferred(line);
-        if (kind === "pain") onSkipToNextItem();
-        else setSentQuestion(true);
+        onDeferred(`[질문] ${note ?? ""}`);
+        setSentQuestion(true);
         return;
       }
       vibrate([30, 40, 30]);
@@ -184,7 +206,7 @@ export function IssueSheet({
   };
 
   return (
-    <Sheet label={tab === "pain" ? "아파요" : "질문 있어요"} onDismiss={onResume}>
+    <Sheet label={tab === "pain" ? "불편함 기록" : "질문 있어요"} onDismiss={onResume}>
       <div role="tablist" className="grid grid-cols-2 gap-1 rounded-2xl bg-[#F5F6F8] p-1">
         {(["pain", "question"] as const).map((value) => (
           <button
@@ -204,57 +226,39 @@ export function IssueSheet({
             {tab === value && (
               <motion.span layoutId="issue-tab" className="absolute inset-0 rounded-xl bg-white" transition={SHEET_SPRING} />
             )}
-            <span className="relative">{value === "pain" ? "아파요" : "질문 있어요"}</span>
+            <span className="relative">{value === "pain" ? "불편함 기록" : "질문 있어요"}</span>
           </button>
         ))}
       </div>
 
       {tab === "pain" ? (
-        <div className="mt-5 space-y-5">
-          <section>
-            <h3 className="text-[18px] font-bold">어디가 불편해요?</h3>
-            <div className="mt-3 flex flex-wrap gap-2">
-              {MEMBER_BODY_AREAS.map((area) => (
-                <Chip
-                  key={area}
-                  active={areas.includes(area)}
-                  onClick={() => {
-                    vibrate(8);
-                    setAreas((current) => (current.includes(area) ? current.filter((a) => a !== area) : [...current, area]));
-                  }}
-                >
-                  {area}
-                </Chip>
-              ))}
-            </div>
-          </section>
-          <section>
-            <h3 className="text-[18px] font-bold">얼마나요?</h3>
-            <div className="mt-3 flex flex-wrap gap-2">
-              {PAIN_INTENSITY.map((option) => (
-                <Chip
-                  key={option.value}
-                  active={intensity === option.value}
-                  onClick={() => {
-                    vibrate(8);
-                    setIntensity(option.value);
-                  }}
-                >
-                  {option.label}
-                </Chip>
-              ))}
-            </div>
-          </section>
-          <VoiceNoteField voice={voice} placeholder="예: 데드버그 할 때 허리 아래쪽이 찌릿해요" />
+        <div className="mt-4 space-y-4">
+          <DiscomfortPicker
+            entries={entries}
+            onChange={setEntries}
+            source="live"
+            contextItem={{
+              homeworkItemId: item?.id ?? null,
+              exerciseId: item?.exerciseId ?? null,
+              exerciseName: item?.exerciseName || item?.name || null,
+            }}
+            userPainScore={userPainScore}
+            onUserPainScoreChange={setUserPainScore}
+            onRedFlag={onRedFlag}
+          />
+          <VoiceNoteField voice={voice} placeholder="예: 글루트 브릿지 할 때 오른쪽 허리가 시큰해요" />
           {message && <p role="alert" className="text-[15px] font-semibold text-red-600">{message}</p>}
           <button
             type="button"
             onClick={() => void send("pain")}
-            disabled={sending || areas.length === 0 || score === null}
-            className="flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl bg-[#2563EB] text-[17px] font-bold text-white transition-transform active:scale-[0.98] disabled:bg-[#ECEEF1] disabled:text-[#6B7280]"
+            disabled={sending || entries.length === 0}
+            className={cn(
+              "flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl text-[17px] font-bold text-white transition-transform active:scale-[0.98] disabled:bg-[#ECEEF1] disabled:text-[#6B7280]",
+              hasTingle ? "bg-rose-600" : "bg-[#2563EB]",
+            )}
           >
             {sending ? <Loader2 className="size-5 animate-spin" aria-hidden /> : null}
-            {sending ? "보내는 중…" : "보내고 다음 동작으로"}
+            {sending ? "보내는 중…" : hasTingle ? "기록 보내고 운동 멈추기" : "보내고 다음 동작으로"}
           </button>
           <button type="button" onClick={onResume} className="min-h-11 w-full text-[15px] font-semibold text-[#374151]">
             괜찮아요, 계속할게요

@@ -126,6 +126,8 @@ export const lessonBlockSchema = z.object({
   /** 뱃지 옆 한 줄 요약 (예: "통증 7/10 · 허리") */
   homeworkSummary: z.string(),
   latestPainScore: z.number().int().min(0).max(10).nullable(),
+  discomfortTone: z.enum(["danger", "warning"]).nullable().optional(),
+  discomfortSummary: z.string().nullable().optional(),
   packageRemaining: z.number().int().min(0),
   packageTotal: z.number().int().min(0),
   /** true = 서버 저장 전 낙관적 블록 */

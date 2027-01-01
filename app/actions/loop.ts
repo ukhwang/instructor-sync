@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { cookies } from "next/headers";
 
 import { isPublicDemoToken, submitHomeworkFeedbackV2Server } from "@/lib/db-server";
+import { deriveDiscomfortAlertReasons, pickTopDiscomfortEntry } from "@/lib/discomfort/body-maps";
 import { composeFeedbackNote, toDiscomfortLevel } from "@/lib/feedback-note";
 import {
   ackRiskAlertRpc,
@@ -98,10 +99,21 @@ export async function submitSurveyAction(input: SubmitSurveyInput): Promise<Subm
   const data = parsed.data;
 
   if (isPublicDemoToken(data.token)) {
-    const demoAlerts: string[] = [];
-    if ((data.painScore ?? 0) >= 7) demoAlerts.push("pain_high");
-    if (data.numbness) demoAlerts.push("numbness");
-    return { ok: true, demo: true, alreadySubmitted: false, alerts: demoAlerts, savedToWorkouts: false };
+    const demoAlerts = new Set<string>();
+    if ((data.painScore ?? 0) >= 7) demoAlerts.add("pain_high");
+    if (data.numbness) demoAlerts.add("numbness");
+    if (data.discomfortReport) {
+      for (const reason of deriveDiscomfortAlertReasons(data.discomfortReport.entries)) {
+        demoAlerts.add(reason);
+      }
+    }
+    return {
+      ok: true,
+      demo: true,
+      alreadySubmitted: false,
+      alerts: [...demoAlerts].sort(),
+      savedToWorkouts: false,
+    };
   }
 
   const note = composeFeedbackNote({
@@ -118,10 +130,18 @@ export async function submitSurveyAction(input: SubmitSurveyInput): Promise<Subm
   // 1) 새 기록(운동 줄 + 동작별 통증 + 위험 알림). 동작 매핑이 다 있으면 시도한다.
   let savedToWorkouts = false;
   let alerts: string[] = [];
+  const discomfortReport = data.discomfortReport ?? null;
+  const topEntry = discomfortReport ? pickTopDiscomfortEntry(discomfortReport.entries) : null;
+  const effectivePainBodyPartId = topEntry?.body_part_id ?? data.painBodyPartId;
+  const effectivePainScore = topEntry?.pain_score ?? data.painScore;
+  const effectiveNumbness = discomfortReport
+    ? discomfortReport.entries.some((entry) => entry.symptom === "tingle")
+    : data.numbness;
+
   const mappedItems = data.items.filter((item) => item.exerciseId !== null);
   if (mappedItems.length === data.items.length && mappedItems.length > 0) {
-    // 화면 설문의 통증은 한 벌이라 첫 동작 기록에 붙인다 (부위·점수는 설문 단위).
-    const painBodyPartId = data.painBodyPartId;
+    // 화면 설문의 통증은 한 벌이라 첫 동작 기록에 붙인다 (복수 구역×증상은 discomfort_report 로 전체 보존).
+    const painBodyPartId = effectivePainBodyPartId;
     const workout = await submitWorkoutRpc({
       token: data.token,
       pass,
@@ -130,9 +150,10 @@ export async function submitSurveyAction(input: SubmitSurveyInput): Promise<Subm
         exerciseId: item.exerciseId as string,
         completed: item.completed,
         painBodyPartId: index === 0 ? painBodyPartId : null,
-        painScore: index === 0 && painBodyPartId ? data.painScore : null,
-        numbness: index === 0 ? data.numbness : false,
+        painScore: index === 0 && painBodyPartId ? effectivePainScore : null,
+        numbness: index === 0 ? effectiveNumbness : false,
       })),
+      discomfortReport,
       feel: data.feel,
       note: data.memo,
       requestId: data.requestId,
@@ -147,17 +168,24 @@ export async function submitSurveyAction(input: SubmitSurveyInput): Promise<Subm
 
   // 2) 기존 제출 경로(숙제 상태·로그·트레이너 화면)를 그대로 유지한다.
   //    이미 운동 줄이 있으면 트리거가 중복 기록을 만들지 않는다 (ON CONFLICT DO NOTHING).
+  //    exercise_id IS NULL 숙제에서도 discomfort_report 와 risk_reasons 가 homework_logs.payload 에 보존된다.
   try {
     const outcome = await submitHomeworkFeedbackV2Server({
       token: data.token,
       pass,
       completedItemIds: data.items.filter((item) => item.completed).map((item) => item.itemId),
-      discomfortLevel: toDiscomfortLevel(data.painBodyPartId ? data.painScore : null),
+      discomfortLevel: toDiscomfortLevel(effectivePainBodyPartId ? effectivePainScore : null),
       note,
+      discomfortReport,
       requestId: data.requestId,
     });
 
     if (outcome.ok) {
+      if (!savedToWorkouts && outcome.alerts && outcome.alerts.length > 0) {
+        alerts = outcome.alerts;
+      } else if (!savedToWorkouts && discomfortReport) {
+        alerts = deriveDiscomfortAlertReasons(discomfortReport.entries);
+      }
       revalidatePath(`/h/${data.token}`);
       revalidatePath("/app");
       revalidatePath("/app/schedules");

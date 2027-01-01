@@ -2,14 +2,24 @@
 
 import { cookies } from "next/headers";
 import { revalidatePath } from "next/cache";
-import { isPublicDemoToken, recordMemberConsentRpc, reportHomeworkEventRpc, verifyMemberPhoneRpc } from "@/lib/db-server";
+import {
+  isPublicDemoToken,
+  recordMemberConsentRpc,
+  reportHomeworkDiscomfortRpc,
+  reportHomeworkEventRpc,
+  verifyMemberPhoneRpc,
+} from "@/lib/db-server";
+import { deriveDiscomfortAlertReasons } from "@/lib/discomfort/body-maps";
 import { LEGAL_VERSION } from "@/lib/legal";
 import {
   HOMEWORK_PASS_COOKIE,
   memberConsentInputSchema,
   type MemberConsentInput,
+  reportHomeworkDiscomfortInputSchema,
   reportHomeworkEventInputSchema,
   verifyMemberPhoneInputSchema,
+  type ReportHomeworkDiscomfortInput,
+  type ReportHomeworkDiscomfortResult,
   type ReportHomeworkEventInput,
   type ReportHomeworkEventResult,
   type VerifyMemberPhoneInput,
@@ -130,6 +140,60 @@ export async function reportHomeworkEventAction(input: ReportHomeworkEventInput)
     return { ok: false, message: "보내지 못했어요. 한 번 더 눌러주세요.", retryable: true, deferred: false };
   } catch {
     console.error("[reportHomeworkEventAction] failed");
+    return { ok: false, message: "보내지 못했어요. 한 번 더 눌러주세요.", retryable: true, deferred: false };
+  }
+}
+
+export async function reportHomeworkDiscomfortAction(
+  input: ReportHomeworkDiscomfortInput,
+): Promise<ReportHomeworkDiscomfortResult> {
+  const parsed = reportHomeworkDiscomfortInputSchema.safeParse(input);
+  if (!parsed.success) {
+    return {
+      ok: false,
+      message: parsed.error.issues[0]?.message ?? "불편한 부위를 다시 확인해주세요",
+      retryable: false,
+      deferred: false,
+    };
+  }
+  const data = parsed.data;
+
+  // 체험 링크는 DB에 쓰지 않는다.
+  if (isPublicDemoToken(data.token)) {
+    return {
+      ok: true,
+      saved: false,
+      alerts: deriveDiscomfortAlertReasons(data.report.entries),
+    };
+  }
+
+  try {
+    const store = await cookies();
+    const pass = store.get(HOMEWORK_PASS_COOKIE)?.value ?? null;
+    const outcome = await reportHomeworkDiscomfortRpc({
+      token: data.token,
+      pass,
+      report: data.report,
+      note: data.note?.trim() || null,
+      requestId: data.requestId,
+    });
+    if (outcome.ok) {
+      revalidatePath("/app", "layout");
+      return { ok: true, saved: true, alerts: outcome.alerts };
+    }
+    if (outcome.reason === "unsupported") {
+      return {
+        ok: false,
+        message: "마지막 기록과 함께 원장님께 보낼게요.",
+        retryable: false,
+        deferred: true,
+      };
+    }
+    const known = EVENT_MESSAGE[outcome.reason];
+    if (known) return { ok: false, ...known, deferred: false };
+    return { ok: false, message: "보내지 못했어요. 한 번 더 눌러주세요.", retryable: true, deferred: false };
+  } catch {
+    console.error("[reportHomeworkDiscomfortAction] failed");
     return { ok: false, message: "보내지 못했어요. 한 번 더 눌러주세요.", retryable: true, deferred: false };
   }
 }

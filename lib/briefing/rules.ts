@@ -1,3 +1,7 @@
+import {
+  formatDiscomfortOpeningLine,
+  maxDiscomfortSymptom,
+} from '@/lib/discomfort/body-maps';
 import type {
   Briefing,
   FeedbackInput,
@@ -9,7 +13,7 @@ import type {
  * 규칙 기반 브리핑 생성 (순수 함수, I/O 없음).
  *
  * 원칙
- * - 회원이 보고한 사실만 사용한다. 진단·원인 추정 금지.
+ * - 회원이 보고한 사실만 사용한다. 단정·원인 추정 금지.
  * - 티칭 팁은 "제안"이다. 운동 변경 여부는 원장이 결정한다.
  * - Safe/Caution/Danger 는 의료 위험도가 아니라 "확인 우선순위" 표시다.
  * - 피드백이 없으면 '미응답'이며 수행하지 않았다고 단정하지 않는다.
@@ -71,9 +75,13 @@ export function assessRisk(feedback: FeedbackInput | null): {
 
   const memo = feedback.voiceMemo ?? '';
   const rate = completionRate(feedback);
+  const topSymptom = maxDiscomfortSymptom(feedback.discomfortReport);
   const dangerReasons: string[] = [];
   const cautionReasons: string[] = [];
 
+  if (topSymptom === 'tingle') {
+    dangerReasons.push('불편 부위 체크 · 찌릿·저림 (운동 중단 후 전문가/병원 확인 권장)');
+  }
   if (feedback.painScore !== null && feedback.painScore >= 7) {
     dangerReasons.push(`통증 ${feedback.painScore}/10 보고`);
   }
@@ -82,9 +90,12 @@ export function assessRisk(feedback: FeedbackInput | null): {
   }
 
   if (dangerReasons.length > 0) {
-    return { level: 'Danger', reasons: dangerReasons };
+    return { level: 'Danger', reasons: unique(dangerReasons) };
   }
 
+  if (topSymptom === 'sharp') {
+    cautionReasons.push('불편 부위 체크 · 시큰·걸림 (관절 부하 주의)');
+  }
   if (feedback.painScore !== null && feedback.painScore >= 4) {
     cautionReasons.push(`통증 ${feedback.painScore}/10 보고`);
   }
@@ -129,7 +140,7 @@ function buildModification(
   if (level === 'Danger') {
     note =
       '부하 동작 전에 증상 위치와 시작 시점을 먼저 확인해 주세요. 수업 범위 조정은 원장님이 판단해 주세요.';
-  } else if (areas.length > 0) {
+  } else if (areas.length > 0 || maxDiscomfortSymptom(feedback?.discomfortReport) === 'sharp') {
     note = '아래는 제안이에요. 실제 조정은 원장님이 판단해 주세요.';
   } else if (!feedback) {
     note = '회원 응답이 없어요. 수업 시작 때 컨디션을 먼저 물어봐 주세요.';
@@ -146,6 +157,9 @@ export function buildOpeningLine(
 ): string {
   if (!feedback) {
     return `${memberName} 님, 지난 숙제는 어떠셨어요? 편하게 말씀해 주세요.`;
+  }
+  if (feedback.discomfortReport && feedback.discomfortReport.entries.length > 0) {
+    return formatDiscomfortOpeningLine(memberName, feedback.discomfortReport);
   }
   if (feedback.painAreas.length > 0) {
     const areas = unique(feedback.painAreas).join('·');
@@ -187,6 +201,7 @@ export function buildBriefing(args: BuildBriefingArgs): Briefing {
       painChips: feedback ? unique(feedback.painAreas) : [],
       painScore: feedback?.painScore ?? null,
       memoSummary: summarizeMemo(feedback?.voiceMemo ?? null),
+      discomfortReport: feedback?.discomfortReport ?? null,
     },
     modification: buildModification(feedback, level),
     mentalCare: { opening: buildOpeningLine(memberName, feedback) },

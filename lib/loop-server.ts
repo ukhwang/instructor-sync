@@ -3,6 +3,7 @@ import "server-only";
 import { createClient } from "@/lib/supabase/server";
 import { billingMessage, subscriptionErrorReason } from "./billing/types";
 import { asDataAccessError } from "./data-access-error";
+import { parseDiscomfortReport, type DiscomfortReport } from "./discomfort/body-maps";
 import type {
   ClassItemInput,
   IdleMember,
@@ -219,36 +220,47 @@ export async function submitWorkoutRpc(input: {
     painScore?: number | null;
     numbness?: boolean;
   }>;
+  discomfortReport?: DiscomfortReport | null;
   feel: LoopFeel | null;
   note: string | null;
   requestId: string;
 }): Promise<LoopResult<{ alerts: Array<{ reason: string }> }>> {
-  return callMemberRpc(
-    "submit_workout_checked",
-    "submit_workout",
-    input.pass,
-    {
-      p_token: input.token,
-      p_performed_on: input.performedOn,
-      p_items: input.items.map((item) => ({
-        exercise_id: item.exerciseId,
-        completed: item.completed,
-        done_sets: item.doneSets ?? null,
-        done_reps: item.doneReps ?? null,
-        done_seconds: item.doneSeconds ?? null,
-        measured_value: item.measuredValue ?? null,
-        pain_body_part_id: item.painBodyPartId ?? null,
-        pain_score: item.painScore ?? null,
-        numbness: item.numbness ?? false,
-      })),
-      p_feel: input.feel,
-      p_note: input.note,
-      p_request_id: input.requestId,
-    },
-    (payload) => ({
-      alerts: Array.isArray(payload.alerts) ? (payload.alerts as Array<{ reason: string }>) : [],
-    }),
-  );
+  const baseArgs = {
+    p_token: input.token,
+    p_performed_on: input.performedOn,
+    p_items: input.items.map((item) => ({
+      exercise_id: item.exerciseId,
+      completed: item.completed,
+      done_sets: item.doneSets ?? null,
+      done_reps: item.doneReps ?? null,
+      done_seconds: item.doneSeconds ?? null,
+      measured_value: item.measuredValue ?? null,
+      pain_body_part_id: item.painBodyPartId ?? null,
+      pain_score: item.painScore ?? null,
+      numbness: item.numbness ?? false,
+    })),
+    p_feel: input.feel,
+    p_note: input.note,
+    p_request_id: input.requestId,
+  };
+  const pickAlerts = (payload: Record<string, unknown>) => ({
+    alerts: Array.isArray(payload.alerts) ? (payload.alerts as Array<{ reason: string }>) : [],
+  });
+
+  if (input.discomfortReport) {
+    const extended = await callRpc(
+      "submit_workout_discomfort_checked",
+      {
+        ...baseArgs,
+        p_pass: input.pass,
+        p_discomfort_report: input.discomfortReport,
+      },
+      pickAlerts,
+    );
+    if (extended.ok || extended.reason !== "unsupported") return extended;
+  }
+
+  return callMemberRpc("submit_workout_checked", "submit_workout", input.pass, baseArgs, pickAlerts);
 }
 
 /* ── 원장: 수업 완료 + 숙제(플랜) ───────────────────────────── */
@@ -385,6 +397,7 @@ type WorkoutRow = {
   member_note: string | null;
   trainer_comment: string | null;
   reviewed_at: string | null;
+  discomfort_entries?: unknown;
 };
 
 type ItemRow = {
@@ -395,8 +408,14 @@ type ItemRow = {
   pain_score: number | null;
   numbness: boolean;
   pain_body_part_id: string | null;
+  discomfort_entries?: unknown;
   exercise: { id: string; name: string } | { id: string; name: string }[] | null;
 };
+
+function isMissingColumn(error: { code?: string | null; message?: string | null } | null): boolean {
+  if (!error) return false;
+  return error.code === "42703" || /column .* does not exist/i.test(error.message ?? "");
+}
 
 export type ReviewQueueResult = { supported: boolean; queue: ReviewQueue };
 
@@ -408,16 +427,28 @@ export async function getReviewQueue(): Promise<ReviewQueueResult> {
   const empty: ReviewQueueResult = { supported: false, queue: { workouts: [], idleMembers: [] } };
   try {
     const supabase = await createClient();
-    const { data: workoutData, error: workoutError } = await supabase
+    const initialWorkoutResult = await supabase
       .from("workouts")
-      .select("id,homework_id,performed_on,kind,feel,member_note,trainer_comment,reviewed_at")
+      .select("id,homework_id,performed_on,kind,feel,member_note,trainer_comment,reviewed_at,discomfort_entries")
       .order("performed_on", { ascending: false })
       .order("created_at", { ascending: false })
       .limit(20);
+    let workoutData: WorkoutRow[] = (initialWorkoutResult.data ?? []) as WorkoutRow[];
+    let workoutError = initialWorkoutResult.error;
+    if (isMissingColumn(workoutError)) {
+      const fallbackWorkoutResult = await supabase
+        .from("workouts")
+        .select("id,homework_id,performed_on,kind,feel,member_note,trainer_comment,reviewed_at")
+        .order("performed_on", { ascending: false })
+        .order("created_at", { ascending: false })
+        .limit(20);
+      workoutData = (fallbackWorkoutResult.data ?? []) as WorkoutRow[];
+      workoutError = fallbackWorkoutResult.error;
+    }
     if (isMissing(workoutError)) return empty;
     if (workoutError) throw asDataAccessError("loop.reviewQueue", workoutError);
 
-    const workouts = (workoutData ?? []) as WorkoutRow[];
+    const workouts = workoutData;
     if (workouts.length === 0) {
       return { supported: true, queue: { workouts: [], idleMembers: await getIdleMembers(supabase, new Map()) } };
     }
@@ -425,14 +456,29 @@ export async function getReviewQueue(): Promise<ReviewQueueResult> {
     const workoutIds = workouts.map((row) => row.id);
     const homeworkIds = [...new Set(workouts.map((row) => row.homework_id))];
 
-    const [homeworkResult, itemResult, planResult] = await Promise.all([
+    const [homeworkResult, initialItemResult, planResult] = await Promise.all([
       supabase.from("homework").select("id,member_id,member:members(id,name)").in("id", homeworkIds),
       supabase
         .from("workout_items")
-        .select("id,workout_id,exercise_id,completed,pain_score,numbness,pain_body_part_id,exercise:exercise_catalog(id,name)")
+        .select("id,workout_id,exercise_id,completed,pain_score,numbness,pain_body_part_id,discomfort_entries,exercise:exercise_catalog(id,name)")
         .in("workout_id", workoutIds),
       supabase.from("homework").select("id,member_id,member:members(id,name)").eq("plan_state", "active"),
     ]);
+
+    let itemResult: { data: ItemRow[] | null; error: typeof initialItemResult.error } = {
+      data: (initialItemResult.data ?? null) as ItemRow[] | null,
+      error: initialItemResult.error,
+    };
+    if (isMissingColumn(itemResult.error)) {
+      const fallbackItemResult = await supabase
+        .from("workout_items")
+        .select("id,workout_id,exercise_id,completed,pain_score,numbness,pain_body_part_id,exercise:exercise_catalog(id,name)")
+        .in("workout_id", workoutIds);
+      itemResult = {
+        data: (fallbackItemResult.data ?? null) as ItemRow[] | null,
+        error: fallbackItemResult.error,
+      };
+    }
 
     if (isMissing(itemResult.error)) return empty;
     if (homeworkResult.error) throw asDataAccessError("loop.reviewQueue.homework", homeworkResult.error);
@@ -481,6 +527,7 @@ export async function getReviewQueue(): Promise<ReviewQueueResult> {
         painScore: row.pain_score,
         numbness: row.numbness,
         painBodyPartId: row.pain_body_part_id,
+        discomfortReport: parseDiscomfortReport(row.discomfort_entries),
       });
       itemsByWorkout.set(row.workout_id, list);
       const alertsForWorkout = alertListByWorkout.get(row.workout_id) ?? [];
@@ -490,6 +537,8 @@ export async function getReviewQueue(): Promise<ReviewQueueResult> {
 
     const queue: ReviewWorkout[] = workouts.map((row) => {
       const member = memberByHomework.get(row.homework_id);
+      const workoutItems = itemsByWorkout.get(row.id) ?? [];
+      const fallbackItemReport = workoutItems.find((entry) => entry.discomfortReport)?.discomfortReport ?? null;
       return {
         workoutId: row.id,
         memberId: member?.id ?? "",
@@ -500,8 +549,9 @@ export async function getReviewQueue(): Promise<ReviewQueueResult> {
         memberNote: row.member_note,
         trainerComment: row.trainer_comment,
         reviewed: row.reviewed_at !== null,
-        items: itemsByWorkout.get(row.id) ?? [],
+        items: workoutItems,
         alerts: alertListByWorkout.get(row.id) ?? [],
+        discomfortReport: parseDiscomfortReport(row.discomfort_entries) ?? fallbackItemReport,
       };
     });
 
@@ -719,6 +769,7 @@ export interface MemberLoopSummary {
     feel: LoopFeel | null;
     reviewed: boolean;
     trainerComment: string | null;
+    discomfortReport?: DiscomfortReport | null;
     items: Array<{ name: string; completed: boolean; painScore: number | null; numbness: boolean }>;
   }>;
   openAlertCount: number;
@@ -739,22 +790,34 @@ export async function getMemberLoopSummary(memberId: string): Promise<MemberLoop
     const homeworkIds = ((homeworkData ?? []) as Array<{ id: string }>).map((row) => row.id);
     if (homeworkIds.length === 0) return { supported: true, workouts: [], openAlertCount: 0 };
 
-    const { data: workoutData, error: workoutError } = await supabase
-      .from("workouts")
-      .select("id,performed_on,kind,feel,reviewed_at,trainer_comment")
-      .in("homework_id", homeworkIds)
-      .order("performed_on", { ascending: false })
-      .limit(5);
-    if (workoutError) return empty;
-
-    const workouts = (workoutData ?? []) as Array<{
+    type WorkoutSummaryRow = {
       id: string;
       performed_on: string;
       kind: "class" | "home";
       feel: LoopFeel | null;
       reviewed_at: string | null;
       trainer_comment: string | null;
-    }>;
+      discomfort_entries?: unknown;
+    };
+    const initialWorkoutResult = await supabase
+      .from("workouts")
+      .select("id,performed_on,kind,feel,reviewed_at,trainer_comment,discomfort_entries")
+      .in("homework_id", homeworkIds)
+      .order("performed_on", { ascending: false })
+      .limit(5);
+    let workouts: WorkoutSummaryRow[] = (initialWorkoutResult.data ?? []) as WorkoutSummaryRow[];
+    let workoutError = initialWorkoutResult.error;
+    if (isMissingColumn(workoutError)) {
+      const fallbackWorkoutResult = await supabase
+        .from("workouts")
+        .select("id,performed_on,kind,feel,reviewed_at,trainer_comment")
+        .in("homework_id", homeworkIds)
+        .order("performed_on", { ascending: false })
+        .limit(5);
+      workouts = (fallbackWorkoutResult.data ?? []) as WorkoutSummaryRow[];
+      workoutError = fallbackWorkoutResult.error;
+    }
+    if (workoutError) return empty;
     if (workouts.length === 0) return { supported: true, workouts: [], openAlertCount: 0 };
 
     const { data: itemData } = await supabase
@@ -787,6 +850,7 @@ export async function getMemberLoopSummary(memberId: string): Promise<MemberLoop
         feel: row.feel,
         reviewed: row.reviewed_at !== null,
         trainerComment: row.trainer_comment,
+        discomfortReport: parseDiscomfortReport(row.discomfort_entries),
         items: items
           .filter((item) => item.workout_id === row.id)
           .map((item) => {

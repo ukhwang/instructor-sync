@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { discomfortReportSchema } from '@/lib/discomfort/body-maps';
 
 /**
  * 브리핑 전용 타입. 기존 lib/types.ts 와 이름이 겹치지 않도록
@@ -19,6 +20,7 @@ export const FeedbackInputSchema = z.object({
   painAreas: z.array(PainAreaSchema),
   painScore: z.number().int().min(0).max(10).nullable(),
   voiceMemo: z.string().nullable(),
+  discomfortReport: discomfortReportSchema.nullable().optional(),
 });
 export type FeedbackInput = z.infer<typeof FeedbackInputSchema>;
 
@@ -42,6 +44,7 @@ export const BriefingSchema = z.object({
     painChips: z.array(z.string()),
     painScore: z.number().int().min(0).max(10).nullable(),
     memoSummary: z.string().nullable(),
+    discomfortReport: discomfortReportSchema.nullable().optional(),
   }),
   modification: z.object({
     avoid: z.array(z.string()),

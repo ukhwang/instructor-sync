@@ -1,6 +1,12 @@
 import "server-only";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
+import {
+  formatDiscomfortEntryTag,
+  parseDiscomfortReport,
+  pickTopDiscomfortEntry,
+  toShortPainAreaLabels,
+} from "./discomfort/body-maps";
 import { asDataAccessError } from "./data-access-error";
 import { assembleWeekBoard, type HomeworkRow, type LessonRow, type LivePainRow, type MemberRow, type SubmissionRow } from "./schedule-board";
 import {
@@ -110,10 +116,27 @@ const livePainPayloadSchema = z.object({
 
 function parseLivePainLogs(homeworkId: string, logs: unknown): LivePainRow[] {
   if (!Array.isArray(logs)) return [];
-  return logs.flatMap((log: unknown) => {
+  return logs.flatMap<LivePainRow>((log: unknown) => {
     if (!log || typeof log !== "object") return [];
     const entry = log as { kind?: unknown; payload?: unknown; created_at?: unknown };
     if (entry.kind !== "pain" || typeof entry.created_at !== "string") return [];
+
+    const report = parseDiscomfortReport(entry.payload);
+    if (report) {
+      const top = pickTopDiscomfortEntry(report.entries);
+      if (!top) return [];
+      const discomfortTone: "danger" | "warning" | null =
+        top.symptom === "tingle" ? "danger" : top.symptom === "sharp" ? "warning" : null;
+      return [{
+        homework_id: homeworkId,
+        created_at: entry.created_at,
+        pain_level: top.pain_score,
+        pain_areas: toShortPainAreaLabels(report.entries),
+        discomfortTone,
+        discomfortSummary: formatDiscomfortEntryTag(top),
+      }];
+    }
+
     const payload = livePainPayloadSchema.safeParse(entry.payload);
     if (!payload.success) return [];
     return [{
@@ -121,6 +144,8 @@ function parseLivePainLogs(homeworkId: string, logs: unknown): LivePainRow[] {
       created_at: entry.created_at,
       pain_level: payload.data.pain_level,
       pain_areas: payload.data.pain_areas,
+      discomfortTone: null,
+      discomfortSummary: null,
     }];
   });
 }

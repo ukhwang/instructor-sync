@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { discomfortReportSchema } from "@/lib/discomfort/body-maps";
 
 /* ────────────────────────────────────────────────────────────
  * 운동 루프(3단계) Server Action 입력 검증.
@@ -35,6 +36,7 @@ export const submitSurveyInputSchema = z.object({
   painAreaLabels: z.array(z.string().min(1).max(10)).max(8),
   painScore: z.number().int().min(0).max(10).nullable(),
   numbness: z.boolean(),
+  discomfortReport: discomfortReportSchema.nullable().optional(),
   completedSets: z.number().int().nonnegative(),
   totalSets: z.number().int().positive(),
   memo: z.string().max(500).nullable(),

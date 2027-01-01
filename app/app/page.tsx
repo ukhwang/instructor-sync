@@ -14,6 +14,12 @@ import { formatTime } from "@/lib/schedule-display";
 import { MemberAvatar } from "@/components/design/MemberAvatar";
 import { UrgentBanner } from "@/components/dashboard/UrgentBanner";
 import { ReviewQueueSection } from "@/components/review/ReviewQueueSection";
+import {
+  formatDiscomfortEntryTag,
+  maxDiscomfortSymptom,
+  pickTopDiscomfortEntry,
+} from "@/lib/discomfort/body-maps";
+import { alertSeverity } from "@/lib/loop-types";
 import { getReviewQueue } from "@/lib/loop-server";
 import type { HomeworkStatus } from "@/lib/types";
 
@@ -88,15 +94,69 @@ export default async function TrainerDashboardPage() {
   const logRate =
     openedHomeworks > 0 ? Math.round((loggedHomeworks / openedHomeworks) * 100) : 0;
 
-  // 긴급: 오늘 수업 회원 중 통증 기록이 있는 사람 (기존 스케줄 뱃지 값 그대로 사용)
-  const painLesson = todayLessons.find((lesson) => lesson.badge === "pain" && lesson.status === "scheduled");
+  // 긴급 배너: tingle/danger(빨강) → sharp/warning(노랑) → 기존 통증 뱃지
+  const scheduledLessons = todayLessons.filter((lesson) => lesson.status === "scheduled");
+  const painLesson = scheduledLessons.find((lesson) => lesson.badge === "pain");
+  const unackedWorkouts = review.queue.workouts.filter((w) => !w.reviewed || w.alerts.some((a) => !a.ackedAt));
+  const dangerWorkout = unackedWorkouts.find(
+    (w) =>
+      maxDiscomfortSymptom(w.discomfortReport) === "tingle" ||
+      w.alerts.some((a) => !a.ackedAt && alertSeverity(a.reason) === "danger"),
+  );
+  const warningWorkout = unackedWorkouts.find(
+    (w) =>
+      maxDiscomfortSymptom(w.discomfortReport) === "sharp" ||
+      w.alerts.some((a) => !a.ackedAt && alertSeverity(a.reason) === "warning"),
+  );
+  const dangerLesson = scheduledLessons.find((lesson) => lesson.discomfortTone === "danger");
+  const warningLesson = scheduledLessons.find((lesson) => lesson.discomfortTone === "warning");
+
+  let urgentBanner: { tone: "danger" | "warning" | "default"; href: string; message: string } | null = null;
+  if (dangerWorkout) {
+    const top = dangerWorkout.discomfortReport ? pickTopDiscomfortEntry(dangerWorkout.discomfortReport.entries) : null;
+    urgentBanner = {
+      tone: "danger",
+      href: `/app/session/${dangerWorkout.memberId}`,
+      message: top
+        ? `${dangerWorkout.memberName}님 · ${formatDiscomfortEntryTag(top)} (운동 중단 후 전문가/병원 확인 권장)`
+        : `${dangerWorkout.memberName}님 · 확인이 필요한 불편 기록이 도착했어요`,
+    };
+  } else if (dangerLesson) {
+    urgentBanner = {
+      tone: "danger",
+      href: `/app/session/${dangerLesson.memberId}`,
+      message: `${dangerLesson.memberName}님 · ${dangerLesson.discomfortSummary ?? "찌릿·저림"} (운동 중단 후 전문가/병원 확인 권장)`,
+    };
+  } else if (warningWorkout) {
+    const top = warningWorkout.discomfortReport ? pickTopDiscomfortEntry(warningWorkout.discomfortReport.entries) : null;
+    urgentBanner = {
+      tone: "warning",
+      href: `/app/session/${warningWorkout.memberId}`,
+      message: top
+        ? `${warningWorkout.memberName}님 · ${formatDiscomfortEntryTag(top)} 주의 확인`
+        : `${warningWorkout.memberName}님 · 시큰·걸림 주의 기록이 있어요`,
+    };
+  } else if (warningLesson) {
+    urgentBanner = {
+      tone: "warning",
+      href: `/app/session/${warningLesson.memberId}`,
+      message: `${warningLesson.memberName}님 · ${warningLesson.discomfortSummary ?? "시큰·걸림"} 주의 확인`,
+    };
+  } else if (painLesson) {
+    urgentBanner = {
+      tone: "default",
+      href: `/app/session/${painLesson.memberId}`,
+      message: `${painLesson.memberName}님이 불편 기록을 남겼어요${painLesson.homeworkSummary ? ` · ${painLesson.homeworkSummary}` : ""}`,
+    };
+  }
+
   // 체키(AI 부원장) 한마디 — 숫자만 넘기고 표정·대사는 lib/cheki/trainer.ts 가 고른다.
   const chekiCue = dashboardCue({
     memberCount: members.length,
     careCount: careQueue.length,
-    painCount: todayLessons.filter((lesson) => lesson.badge === "pain" && lesson.status === "scheduled").length,
+    painCount: scheduledLessons.filter((lesson) => lesson.badge === "pain").length,
     lessonCount: todayLessons.length,
-    remainingLessonCount: todayLessons.filter((lesson) => lesson.status === "scheduled").length,
+    remainingLessonCount: scheduledLessons.length,
     pendingHomeworkCount: homeworks.filter(
       (homework) =>
         homework.status === "sent" ||
@@ -138,10 +198,11 @@ export default async function TrainerDashboardPage() {
         </div>
       </header>
 
-      {painLesson && (
+      {urgentBanner && (
         <UrgentBanner
-          href={`/app/session/${painLesson.memberId}`}
-          message={`${painLesson.memberName}님이 통증을 남겼어요${painLesson.homeworkSummary ? ` · ${painLesson.homeworkSummary}` : ""}`}
+          href={urgentBanner.href}
+          message={urgentBanner.message}
+          tone={urgentBanner.tone}
         />
       )}
 
